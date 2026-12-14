@@ -908,7 +908,7 @@ function put(m, i, x, y, z, sx, sy, sz, ry, rx) {
 function tint(m, i, r, g, b) { tmpC.setRGB(r, g, b); m.setColorAt(i, tmpC); }
 function fin(m, c) { m.count = c; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
 
-var imFog = inst(gBox, rockMat, N, true), imRock = inst(gBox, rockMat, N, true), imBrick = inst(gBox, brickMat, N, true), imBed = inst(gBox, bedMat, N, false);
+var imNuggetDim = inst(gOct, lam(0x7a5a18), N * 3, false), imFog = inst(gBox, rockMat, N, true), imRock = inst(gBox, rockMat, N, true), imBrick = inst(gBox, brickMat, N, true), imBed = inst(gBox, bedMat, N, false);
 var roomFloorTex = mkTex(128, function (c, s) {
   var r = mulberry(61);
   c.fillStyle = "#d8cfc2"; c.fillRect(0, 0, s, s);
@@ -1028,10 +1028,15 @@ function playAct(ud, name) {
 
 /* walls */
 function rebuildWalls() {
-  var cr = 0, cb = 0, cbed = 0, cn = 0, cg = 0, cm = 0, cfo = 0, k;
+  var cr = 0, cb = 0, cbed = 0, cn = 0, cg = 0, cm = 0, cfo = 0, cnd = 0, k;
   for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
     var n = y * W + x, t = tiles[n], cx = x + 0.5, cz = y + 0.5;
-    if (t !== T_BED && !seen(n)) { if (mark[n] && impDiggable(t)) put(imMark, cm++, cx, WALL_H + 0.012, cz, 1, 1, 1); put(imFog, cfo, cx, 0, cz, 1, WALL_H, 1); var fv = 0.13 + hash(x, y, 1) * 0.04; tint(imFog, cfo, fv, fv * 0.9, fv * 0.85); cfo++; continue; }
+    if (t !== T_BED && !seen(n)) { if (mark[n] && impDiggable(t)) put(imMark, cm++, cx, WALL_H + 0.012, cz, 1, 1, 1); put(imFog, cfo, cx, 0, cz, 1, WALL_H, 1); var fv = 0.13 + hash(x, y, 1) * 0.04;
+      if (t === T_GOLD) {
+        tint(imFog, cfo, 0.27, 0.2, 0.09);
+        for (k = 0; k < 3; k++) { var ds = 0.05 + hash(x, y, 80 + k) * 0.04; put(imNuggetDim, cnd++, cx + (hash(x, y, 60 + k) - 0.5) * 0.7, WALL_H, cz + (hash(x, y, 65 + k) - 0.5) * 0.7, ds, ds, ds, hash(x, y, 95 + k) * 3); }
+      } else tint(imFog, cfo, fv, fv * 0.9, fv * 0.85);
+      cfo++; continue; }
     if (t === T_FLOOR || t === T_LAVA) continue;
     if (t === T_BED) { put(imBed, cbed++, cx, 0, cz, 1, WALL_H + 0.3, 1); continue; }
     var h = wallH(n), mk = mark[n];
@@ -1061,7 +1066,7 @@ function rebuildWalls() {
     }
     if (mk) put(imMark, cm++, cx, h + 0.012, cz, 1, 1, 1);
   }
-  fin(imFog, cfo); fin(imRock, cr); fin(imBrick, cb); fin(imBed, cbed); fin(imNugget, cn); fin(imGem, cg); fin(imMark, cm);
+  fin(imFog, cfo); fin(imNuggetDim, cnd); fin(imRock, cr); fin(imBrick, cb); fin(imBed, cbed); fin(imNugget, cn); fin(imGem, cg); fin(imMark, cm);
 }
 function rebuildFloors() {
   var cf = 0, ce = 0, cl = 0, crf = 0, ctr = 0;
@@ -2641,7 +2646,7 @@ var mm = $("minimap"), mctx = mm.getContext("2d"), MMS = mm.width / W;
 function drawMinimap() {
   for (var n = 0; n < N; n++) {
     var t = tiles[n], c;
-    if (!seen(n)) { mctx.fillStyle = t === T_BED ? "#000" : "#100c0a"; mctx.fillRect((n % W) * MMS, ((n / W) | 0) * MMS, MMS, MMS); continue; }
+    if (!seen(n)) { mctx.fillStyle = t === T_BED ? "#000" : t === T_GOLD ? "#4a3712" : "#100c0a"; mctx.fillRect((n % W) * MMS, ((n / W) | 0) * MMS, MMS, MMS); continue; }
     if (t === T_BED) c = "#000";
     else if (t === T_ROCK) c = mark[n] ? "#9a6a3a" : "#3b322c";
     else if (t === T_GOLD) c = mark[n] ? "#c99a4a" : "#8a6d2a";
@@ -2690,6 +2695,7 @@ function statusText(e) {
 }
 function tileText(n) {
   var t = tiles[n];
+  if (!seen(n) && t === T_GOLD) return "<b>Gold seam</b><br><span class='dim'>Unexplored. You can sense the gold through the rock</span>" + (mark[n] ? "<br><span class='dim'>Marked for digging</span>" : "");
   if (!seen(n) && t !== T_BED) return "<b>Unexplored</b><br><span class='dim'>Dig closer or send creatures nearby to see what's here</span>" + (mark[n] ? "<br><span class='dim'>Marked for digging</span>" : "");
   if (struct[n] === S_HEART) return "<b>Dungeon heart</b><br><span class='dim'>" + Math.ceil(heart.hp) + " / " + heart.maxhp + " · holds " + Math.floor(heartGold) + " gold</span>";
   if (struct[n] === S_ALTAR) return "<b>Sun Altar</b><br><span class='dim'>" + Math.max(0, Math.ceil(altar.hp)) + " / " + altar.maxhp + ". Destroy it to win</span>";
