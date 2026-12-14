@@ -479,6 +479,8 @@ function live(n) { if (room[n] >= R_BRIDGE) return owner[n] === 1; return owner[
 function roomTier(n) { if (!room[n] || room[n] >= R_BRIDGE || roomComp[n] < 0) return 0; var z = compSize[roomComp[n]]; return z >= 36 ? 3 : z >= 16 ? 2 : z >= MIN_ROOM ? 1 : 0; }
 function tierBonus(n) { var t = roomTier(n); return t === 3 ? 1.3 : t === 2 ? 1.15 : 1; }
 var TIER_NAMES = ["", "", "Great ", "Grand "];
+var TIER_PERKS = { 1: "Each tile holds more gold", 2: "Creatures sleep and heal faster", 3: "Creatures eat faster", 4: "Research is faster", 5: "Training is faster",
+  6: "More ember income and storage", 7: "Prisoners turn faster", 8: "Supports more traps" };
 function complete(n) { if (room[n] >= R_BRIDGE) return true; return room[n] > 0 && roomComp[n] >= 0 && compSize[roomComp[n]] >= MIN_ROOM; }
 function buildComps() {
   roomComp.fill(-1); compSize.length = 0; compTiles.length = 0;
@@ -522,7 +524,8 @@ function updateVision() {
   }
 }
 function rebuildTrapList() { trapTiles.length = 0; for (var n = 0; n < N; n++) if (trap[n]) trapTiles.push(n); }
-function trapCap() { return roomCount[R_WORK] * 2; }
+var shrinePower = 0, workPower = 0;
+function trapCap() { return Math.floor(workPower * 2); }
 
 var seed = 1, heartGold = 0, mana = 0, maxMana = 500, ownedCount = 0, treasTiles = [];
 var unlocked = {}, researchIdx = 0, researchPts = 0;
@@ -608,11 +611,14 @@ function recount() {
     roomTotal[room[n]]++;
     if (live(n)) { roomCount[room[n]]++; if (room[n] === R_TREAS) treasTiles.push(n); }
   }
-  maxMana = 500 + 150 * roomCount[R_SHRINE];
+  shrinePower = 0; workPower = 0;
+  for (n = 0; n < N; n++) { if (room[n] === R_SHRINE && live(n)) shrinePower += tierBonus(n); else if (room[n] === R_WORK && live(n)) workPower += tierBonus(n); }
+  maxMana = 500 + Math.round(150 * shrinePower);
   rebuildTrapList();
 }
 function totalGold() { var g = heartGold; for (var i = 0; i < treasTiles.length; i++) g += tgold[treasTiles[i]]; return Math.floor(g + 1e-6); }
-function goldCap() { return HEART_STORE + TILE_STORE * treasTiles.length; }
+function tileStore(n) { return Math.round(TILE_STORE * tierBonus(n)); }
+function goldCap() { var c = HEART_STORE; for (var i = 0; i < treasTiles.length; i++) c += tileStore(treasTiles[i]); return c; }
 function spendGold(a) {
   if (totalGold() < a) return false;
   for (var i = 0; i < treasTiles.length && a > 0; i++) { var n = treasTiles[i], take = Math.min(tgold[n], a); tgold[n] -= take; a -= take; }
@@ -622,7 +628,7 @@ function spendGold(a) {
 function addGoldAny(a) {
   var got = 0;
   for (var i = 0; i < treasTiles.length && a > 0; i++) {
-    var n = treasTiles[i], put = Math.min(TILE_STORE - tgold[n], a);
+    var n = treasTiles[i], put = Math.min(tileStore(n) - tgold[n], a);
     if (put > 0) { tgold[n] += put; a -= put; got += put; }
   }
   var hp = Math.min(HEART_STORE - heartGold, a);
@@ -1287,7 +1293,7 @@ function rebuildDecor() {
     var cx = x + 0.5, cz = y + 0.5, rot = hash(x, y, 9) * TAU;
     switch (room[n]) {
       case R_TREAS:
-        if (tgold[n] > 0.5) { var f = tgold[n] / TILE_STORE; if (!pp(f > 0.66 ? "coinL" : f > 0.33 ? "coinM" : "coinS", cx, 0, cz, 0.3, rot)) put(imCoin, cc++, cx, 0, cz, 0.22 + 0.16 * f, 0.05 + 0.4 * f, 0.22 + 0.16 * f, rot); }
+        if (tgold[n] > 0.5) { var f = tgold[n] / tileStore(n); if (!pp(f > 0.66 ? "coinL" : f > 0.33 ? "coinM" : "coinS", cx, 0, cz, 0.3, rot)) put(imCoin, cc++, cx, 0, cz, 0.22 + 0.16 * f, 0.05 + 0.4 * f, 0.22 + 0.16 * f, rot); }
         break;
       case R_LAIR: if (!pp("bed", cx, 0, cz, 0.28, Math.floor(hash(x, y, 9) * 2) * Math.PI / 2)) put(imStraw, cs++, cx, 0.04, cz, 0.38, 0.1, 0.3, rot); break;
       case R_HATCH: put(imNest, cn++, cx + 0.18, 0.04, cz - 0.15, 0.14, 0.14, 0.14); henList.push(n); if ((x * 3 + y) % 5 === 0) pp("keg", cx - 0.25, 0, cz + 0.25, 0.14, rot); break;
@@ -1872,7 +1878,7 @@ function fightUpdate(e, dt) {
 
 /* ---------- Scuttlers ---------- */
 function storageFor(c) {
-  if (room[c] === R_TREAS && live(c) && tgold[c] < TILE_STORE - 0.5) return c;
+  if (room[c] === R_TREAS && live(c) && tgold[c] < tileStore(c) - 0.5) return c;
   if (heartGold < HEART_STORE - 0.5 && adj4(c, heart.tile)) return -2;
   return -1;
 }
@@ -1888,7 +1894,7 @@ function deposit(e) {
   var s = storageFor(ti(e)), amt = 0;
   if (s === -1) return;
   if (s === -2) { amt = Math.min(e.carry, HEART_STORE - heartGold); heartGold += amt; }
-  else { amt = Math.min(e.carry, TILE_STORE - tgold[s]); tgold[s] += amt; decorDirty = true; }
+  else { amt = Math.min(e.carry, tileStore(s) - tgold[s]); tgold[s] += amt; decorDirty = true; }
   e.carry -= amt;
   if (amt >= 1) floater(e.x, 0.9, e.z, "+" + Math.floor(amt), "#f2b544");
 }
@@ -2108,8 +2114,8 @@ function crThink(e) {
 }
 function crArrive(e) {
   var g = e.goal, n = ti(e);
-  if (g === "sleep" && e.bed === n && room[n] === R_LAIR && live(n)) { e.goal = null; e.st = "sleep"; e.t = 9; return; }
-  if (g === "eat" && room[n] === R_HATCH && live(n)) { e.goal = null; e.st = "eat"; e.t = 3; return; }
+  if (g === "sleep" && e.bed === n && room[n] === R_LAIR && live(n)) { e.goal = null; e.st = "sleep"; e.t = 9 / tierBonus(n); e.restMul = tierBonus(n); return; }
+  if (g === "eat" && room[n] === R_HATCH && live(n)) { e.goal = null; e.st = "eat"; e.t = 3 / tierBonus(n); return; }
   if ((g === "research" || g === "train") && e.work === n && workValid(e)) { e.st = g; e.goal = null; e.think = 0.8; e.t = 3; return; }
   if (g === "leave") { if (n === portalTile || adj4(n, portalTile)) { vanish(e); return; } }
   e.goal = null;
@@ -2151,7 +2157,7 @@ function updateCreature(e, dt) {
       break;
     case "fight": fightUpdate(e, dt); break;
     case "sleep":
-      e.t -= dt; e.tired = Math.max(0, e.tired - dt / 6); e.hp = Math.min(e.maxhp, e.hp + dt * 6);
+      e.t -= dt; e.tired = Math.max(0, e.tired - dt * (e.restMul || 1) / 6); e.hp = Math.min(e.maxhp, e.hp + dt * 6 * (e.restMul || 1));
       e.think -= dt; if (e.think <= 0) { e.think = 0.8; if (crInterrupt(e)) break; }
       if (e.t <= 0) { e.tired = 0; e.st = "idle"; e.think = 0.2; }
       break;
@@ -2310,7 +2316,7 @@ function updateKo(e, dt) {
   if (e.prison >= 0) {
     var n = e.prison;
     if (room[n] !== R_PRISON || !live(n)) { escapePrison(e); return; }
-    e.convert += dt / 45; e.hp = Math.min(e.maxhp, e.hp + dt * 2);
+    e.convert += dt * tierBonus(n) / 45; e.hp = Math.min(e.maxhp, e.hp + dt * 2);
     if (e.convert >= 1) convertHero(e);
     return;
   }
@@ -2431,7 +2437,7 @@ function simStep(dt) {
   updateTraps(dt);
   reap();
   heart.flash -= dt; altar.flash -= dt;
-  mana = Math.min(maxMana, mana + dt * cfg.manaMul * (0.03 * ownedCount + 0.4 * roomCount[R_SHRINE]));
+  mana = Math.min(maxMana, mana + dt * cfg.manaMul * (0.03 * ownedCount + 0.4 * shrinePower));
   var threat = false;
   for (i = 0; i < ents.length; i++) if (ents[i].side === "hero" && !ents[i].ko && Math.hypot(ents[i].x - heart.x, ents[i].z - heart.z) < 6) { threat = true; break; }
   if (!threat && heart.hp > 0) heart.hp = Math.min(heart.maxhp, heart.hp + 4 * dt);
@@ -2945,12 +2951,12 @@ function tileText(n) {
   var o = owner[n], r = room[n];
   if (r && r < R_BRIDGE && o === 1 && complete(n)) {
     var tr = roomTier(n), sz = compSize[roomComp[n]];
-    return "<b>" + TIER_NAMES[tr] + ROOMS[r].name + "</b><br><span class='dim'>" + sz + " tiles" + (tr === 3 ? " · works 30% better" : tr === 2 ? " · works 15% better. Grows grand at 36 tiles" : " · grows great at 16 tiles") + (r === R_TREAS ? " · " + Math.floor(tgold[n]) + " / " + TILE_STORE + " gold here" : "") + "</span>";
+    return "<b>" + TIER_NAMES[tr] + ROOMS[r].name + "</b><br><span class='dim'>" + sz + " tiles" + (tr === 3 ? " · 30% bonus" : tr === 2 ? " · 15% bonus. Grows grand at 36 tiles" : " · grows great at 16 tiles") + (r === R_TREAS ? " · " + Math.floor(tgold[n]) + " / " + tileStore(n) + " gold here" : "") + (tr >= 2 ? "<br>" + TIER_PERKS[r] : "") + "</span>";
   }
   var base = r ? ROOMS[r].name : o === 1 ? "Ember floor" : o === 2 ? "Hero ground" : "Cold floor";
   if (trap[n]) return "<b>" + TRAPS[trap[n]].name + "</b><br><span class='dim'>" + (trap[n] === 3 ? Math.ceil(doorHp[n]) + " / 320 strength" : trap[n] === 1 && owner[n] !== 1 ? "Doused, so it won't fire" : "Armed") + "</span>";
   if (r && o === 1 && !complete(n)) return "<b>" + ROOMS[r].name + " (unfinished)</b><br><span class='dim'>Join " + MIN_ROOM + " or more tiles together to make it work. This one has " + compSize[roomComp[n]] + "</span>";
-  var extra = r === R_TREAS ? Math.floor(tgold[n]) + " / " + TILE_STORE + " gold" : (r && o !== 1) ? "Doused. Reclaim it to use it" : o === 0 ? "Scuttlers will claim it" : "";
+  var extra = r === R_TREAS ? Math.floor(tgold[n]) + " / " + tileStore(n) + " gold" : (r && o !== 1) ? "Doused. Reclaim it to use it" : o === 0 ? "Scuttlers will claim it" : "";
   return "<b>" + base + "</b>" + (extra ? "<br><span class='dim'>" + extra + "</span>" : "");
 }
 
