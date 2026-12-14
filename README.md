@@ -18,7 +18,7 @@ Every tile your Scuttlers claim catches ember. Ember pays for your spells. On em
 - 5 creatures, 5 hero types, raids that tunnel toward you, and a garrisoned hero fortress
 - Research, 6 spells, prisoners who turn to your side, and traps and doors
 - Fog of war: unexplored rock and hidden heroes are revealed as your Scuttlers and creatures explore
-- Saves progress in the browser
+- Autosave, plus 3 manual save slots (Save game and Load game in the pause menu, Load game on the main menu)
 
 ## Controls
 | Mouse and keyboard | Touch |

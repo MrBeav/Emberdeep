@@ -202,6 +202,7 @@ button.choice:hover { border-color: var(--ember); box-shadow: inset 0 0 0 1px va
 .pips i { width: 16px; height: 5px; border-radius: 2px; background: #3a2a1f; }
 .pips i.on { background: var(--ember); }
 .up button { flex: none; height: 40px; min-width: 70px; padding: 0 12px; border-radius: 7px; background: var(--ember); color: var(--ember-deep); border: 0; font: 700 15px/1 var(--font-ui); cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 7px; }
+.up button.del { background: transparent; color: var(--muted); border: 1px solid var(--line); min-width: 0; }
 .up button:disabled { background: var(--panel); color: var(--muted); border: 1px solid var(--line); cursor: default; }
 .shards { display: inline-flex; align-items: center; gap: 7px; font: 700 18px/1 var(--font-ui); color: #ffb37a; font-variant-numeric: tabular-nums; vertical-align: -2px; }
 .shard { display: inline-block; width: 10px; height: 10px; background: #ff8a3a; transform: rotate(45deg); border-radius: 2px; box-shadow: 0 0 8px rgba(255,120,40,.7); flex: none; }
@@ -3056,6 +3057,7 @@ var SCREENS = {
       (cl ? '<button class="mbtn primary" data-act="continue">Continue<small>' + cl + "</small></button>" : "") +
       '<button class="mbtn' + (cl ? "" : " primary") + '" data-act="campaign">Campaign<small>Roguelite runs</small></button>' +
       '<button class="mbtn" data-act="skirmish">Skirmish<small>One dungeon, your rules</small></button>' +
+      (anySlots() ? '<button class="mbtn" data-act="slots" data-arg="load">Load game<small>' + slotCount() + ' saved</small></button>' : "") +
       '<button class="mbtn" data-act="multiplayer">Multiplayer<small>Planned</small></button>' +
       '<button class="mbtn" data-act="options">Options</button>' +
       '<button class="mbtn" data-act="help">How to play</button></div>' +
@@ -3063,7 +3065,9 @@ var SCREENS = {
   },
   pause: function () {
     return '<h2>Paused</h2><p class="dim-p">' + (mode === "campaign" && run ? "Campaign, depth " + run.depth + " of " + RUN_DEPTHS + ": " + cfg.label : "Skirmish") + '</p><div class="menu-list">' +
-      '<button class="mbtn primary" data-act="resume">Resume</button><button class="mbtn" data-act="options">Options</button>' +
+      '<button class="mbtn primary" data-act="resume">Resume</button>' +
+      '<button class="mbtn" data-act="slots" data-arg="save">Save game</button><button class="mbtn" data-act="slots" data-arg="load">Load game</button>' +
+      '<button class="mbtn" data-act="options">Options</button>' +
       '<button class="mbtn" data-act="help">How to play</button><button class="mbtn" data-act="leave">' + (mode === "campaign" ? "Abandon run" : "Leave skirmish") + "</button></div>";
   },
   campaign: function () {
@@ -3135,6 +3139,19 @@ var SCREENS = {
       statsHtml([["Depth reached", a.depth], ["Heroes slain", a.kills], ["Bargains struck", a.bargains], ["Embershards", fmt(meta.shards)]]) +
       '<div class="sheet-actions"><button class="btn-sec" data-act="main">Main menu</button><button class="btn-main" data-act="campaign">Spend embershards</button></div>';
   },
+  slots: function (kind) {
+    var h = "<h2>" + (kind === "save" ? "Save game" : "Load game") + "</h2><p>" +
+      (kind === "save" ? "Pick a slot. Saves are kept in this browser on this device." : "Pick a save to carry on from. The game you're playing now will be replaced.") + '</p><div class="ups">';
+    for (var i = 1; i <= SLOTS; i++) {
+      var sl = readJSON(SLOT_KEY + i), info = sl ? sl.label + " · " + new Date(sl.when).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "Empty";
+      var main = kind === "save"
+        ? '<button data-act="saveSlot" data-arg="' + i + '">' + (pendingSlot === i ? "Overwrite?" : sl ? "Save over" : "Save") + "</button>"
+        : '<button data-act="loadSlot" data-arg="' + i + '"' + (sl ? "" : " disabled") + ">Load</button>";
+      h += '<div class="up"><div><b>Slot ' + i + "</b><span>" + info + "</span></div>" +
+        (sl ? '<button class="del" data-act="delSlot" data-arg="' + i + '" aria-label="Delete slot ' + i + '">' + (pendingDel === i ? "Sure?" : "Delete") + "</button>" : "") + main + "</div>";
+    }
+    return h + '</div><div class="sheet-actions"><button class="btn-sec" data-act="slotsBack">Back</button></div>';
+  },
   skEnd: function (win) {
     return "<h2>" + (win ? "The altar burns" : "The heart is broken") + "</h2><p>" +
       (win ? "The heroes' light goes out of the deep. The dungeon is yours." : "The heroes shattered your dungeon heart and the ember goes cold.") + "</p>" +
@@ -3151,7 +3168,33 @@ function showScreen(name, arg) {
   if (lastType === "mouse") { var f = menuSheet.querySelector("button:not([disabled])"); if (f) try { f.focus({ preventScroll: true }); } catch (e) {} }
 }
 function hideMenu() { menuOv.hidden = true; screenName = ""; try { cv.focus({ preventScroll: true }); } catch (e) {} }
+var SLOTS = 3, SLOT_KEY = "emberdeep-slot-", pendingSlot = 0, pendingDel = 0, slotKind = "load";
+function anySlots() { return slotCount() > 0; }
+function slotCount() { var c = 0; for (var i = 1; i <= SLOTS; i++) if (readJSON(SLOT_KEY + i)) c++; return c; }
+function saveLabel() {
+  return (mode === "campaign" && run ? "Campaign, depth " + run.depth + " of " + RUN_DEPTHS + " (" + cfg.label + ")" : "Skirmish") + ", " + fmtTime(elapsed) + " in";
+}
 var ACTS = {
+  slots: function (kind) { slotKind = kind; pendingSlot = 0; pendingDel = 0; showScreen("slots", kind); },
+  slotsBack: function () { showScreen(mode !== "none" && !gameOver ? "pause" : "main"); },
+  saveSlot: function (a) {
+    var i = +a;
+    if (readJSON(SLOT_KEY + i) && pendingSlot !== i) { pendingSlot = i; showScreen("slots", "save"); return; }
+    pendingSlot = 0;
+    try { localStorage.setItem(SLOT_KEY + i, JSON.stringify({ when: Date.now(), label: saveLabel(), data: serialize() })); toast("Saved to slot " + i + ".", "good"); }
+    catch (e) { toast("Couldn't save. This browser's storage may be full or turned off.", "warn"); }
+    showScreen("slots", "save");
+  },
+  loadSlot: function (a) {
+    var sl = readJSON(SLOT_KEY + a);
+    if (!sl || !load(sl.data)) { toast("That save couldn't be loaded.", "warn"); return; }
+    gameOver = false; save(); hideMenu(); toast("Loaded slot " + a + ".", "good");
+  },
+  delSlot: function (a) {
+    var i = +a;
+    if (pendingDel !== i) { pendingDel = i; showScreen("slots", slotKind); return; }
+    pendingDel = 0; removeKey(SLOT_KEY + i); showScreen("slots", slotKind);
+  },
   main: function () { if (mode !== "none") toAttract(); showScreen("main"); },
   campaign: function () { showScreen("campaign"); },
   skirmish: function () { showScreen("skirmish"); },
