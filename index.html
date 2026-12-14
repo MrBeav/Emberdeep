@@ -329,6 +329,7 @@ button.choice:hover { border-color: var(--ember); box-shadow: inset 0 0 0 1px va
             <dt>H, B, T, V</dt><dd>Hand, Slap, Dig, Sell</dd>
             <dt>Tab, 1 to 7</dt><dd>Switch panel, pick a card</dd>
             <dt>Space, F, period</dt><dd>Pause, go to heart, game speed</dd>
+            <dt>M</dt><dd>Mute or unmute sound</dd>
           </dl>
         </section>
         <section>
@@ -1652,6 +1653,7 @@ function spawnProj(src, f, dmg, color, kind) {
   var m = new THREE.Mesh(projGeo, bas(color, true)), s = kind === 2 ? 0.14 : kind === 1 ? 0.05 : 0.09;
   m.scale.set(s, s, kind === 1 ? s * 4 : s);
   m.position.set(src.x, 0.6, src.z); scene.add(m);
+  snd(kind === 1 ? "shoot" : kind === 2 || color === 0xff8a2a ? "fire" : "magic", src.x, src.z);
   projs.push({ x: src.x, y: 0.6, z: src.z, t: f, dmg: dmg, src: src, m: m, sp: kind === 2 ? 7 : 10, color: color });
 }
 function updateProjs(dt) {
@@ -1693,6 +1695,156 @@ function updateFloats(dt) {
     f.el.style.transform = "translate3d(" + s[0].toFixed(1) + "px," + s[1].toFixed(1) + "px,0) translate(-50%,-50%)";
     f.el.style.opacity = Math.min(1, f.life * 1.6);
   }
+}
+
+/* =========================================================
+   Audio: every sound and the music are synthesised here
+   ========================================================= */
+var AU = { ctx: null, master: null, sfx: null, music: null, noise: null, last: {}, tension: 0, tensionT: 0, next: 0, step: 0, drone: null };
+function audioInit() {
+  if (AU.ctx) { if (AU.ctx.state === "suspended") AU.ctx.resume(); return; }
+  var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+  try { AU.ctx = new AC(); } catch (e) { return; }
+  var c = AU.ctx;
+  AU.master = c.createGain(); AU.master.connect(c.destination);
+  var comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.connect(AU.master);
+  AU.sfx = c.createGain(); AU.sfx.connect(comp);
+  AU.music = c.createGain(); AU.music.connect(comp);
+  var len = c.sampleRate * 1.5, buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
+  for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  AU.noise = buf;
+  applyVolumes(); startMusic();
+}
+["pointerdown", "keydown", "touchstart"].forEach(function (ev) { window.addEventListener(ev, audioInit, { capture: true, passive: true }); });
+function applyVolumes() {
+  if (!AU.ctx) return;
+  AU.master.gain.value = opts.vol; AU.sfx.gain.value = opts.sfxVol; AU.music.gain.value = opts.musVol * 0.55;
+}
+function env(g, t, a, peak, dur) {
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), t + a);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+}
+function outNode(vol, pan, dest) {
+  var c = AU.ctx, g = c.createGain(), node = g;
+  if (pan && c.createStereoPanner) { var p = c.createStereoPanner(); p.pan.value = clamp(pan, -1, 1); g.connect(p); p.connect(dest || AU.sfx); }
+  else g.connect(dest || AU.sfx);
+  return node;
+}
+function tone(f, dur, type, vol, o) {
+  o = o || {}; var c = AU.ctx, t = c.currentTime + (o.delay || 0);
+  var osc = c.createOscillator(), g = outNode(vol, o.pan, o.dest);
+  osc.type = type || "sine"; osc.frequency.setValueAtTime(f, t);
+  if (o.to) osc.frequency.exponentialRampToValueAtTime(Math.max(20, o.to), t + dur);
+  if (o.detune) osc.detune.value = o.detune;
+  var last = osc;
+  if (o.lp) { var fl = c.createBiquadFilter(); fl.type = "lowpass"; fl.frequency.value = o.lp; osc.connect(fl); last = fl; }
+  last.connect(g); env(g, t, o.a || 0.005, vol, dur);
+  osc.start(t); osc.stop(t + dur + 0.05);
+}
+function noise(dur, vol, type, freq, o) {
+  o = o || {}; var c = AU.ctx, t = c.currentTime + (o.delay || 0);
+  var src = c.createBufferSource(); src.buffer = AU.noise; src.playbackRate.value = o.rate || 1;
+  var fl = c.createBiquadFilter(); fl.type = type || "lowpass"; fl.frequency.setValueAtTime(freq || 1000, t); fl.Q.value = o.q || 1;
+  if (o.to) fl.frequency.exponentialRampToValueAtTime(o.to, t + dur);
+  var g = outNode(vol, o.pan, o.dest); src.connect(fl); fl.connect(g); env(g, t, o.a || 0.004, vol, dur);
+  src.start(t, Math.random()); src.stop(t + dur + 0.05);
+}
+var SND_GAP = { dig: 0.09, swing: 0.05, impact: 0.05, coin: 0.06, claim: 0.12, shoot: 0.06, fire: 0.08, death: 0.1, hurt: 0.08, door: 0.1, thud: 0.15, fortify: 0.2, build: 0.04 };
+function snd(name, x, z) {
+  if (!AU.ctx || AU.ctx.state !== "running" || opts.vol <= 0) return;
+  var now = AU.ctx.currentTime, gap = SND_GAP[name] || 0.03;
+  if (AU.last[name] && now - AU.last[name] < gap) return;
+  var v = 1, pan = 0;
+  if (x !== undefined) {
+    var dd = Math.hypot(x - cam.tx, z - cam.tz);
+    if (dd > 22) return;
+    v = clamp(1.15 - dd / 20, 0.12, 1) * clamp(18 / cam.dist, 0.55, 1.1);
+    var sp = project(x, 0.5, z); if (sp) pan = clamp((sp[0] / vw) * 2 - 1, -1, 1) * 0.7;
+  }
+  AU.last[name] = now;
+  var o = { pan: pan };
+  switch (name) {
+    case "dig": noise(0.07, 0.22 * v, "bandpass", 1500 + Math.random() * 900, { q: 2, pan: pan }); tone(240 + Math.random() * 60, 0.04, "square", 0.04 * v, { to: 150, pan: pan }); break;
+    case "rockbreak": noise(0.32, 0.45 * v, "lowpass", 1100, { to: 240, pan: pan }); tone(95, 0.25, "triangle", 0.25 * v, { to: 45, pan: pan }); break;
+    case "claim": tone(520, 0.14, "sine", 0.07 * v, { to: 820, pan: pan }); tone(1040, 0.1, "sine", 0.03 * v, { delay: 0.05, pan: pan }); break;
+    case "coin": tone(1320, 0.09, "triangle", 0.1 * v, o); tone(1760, 0.12, "triangle", 0.08 * v, { delay: 0.05, pan: pan }); break;
+    case "build": tone(260, 0.06, "square", 0.06 * v, { to: 200, pan: pan }); noise(0.06, 0.12 * v, "highpass", 2500, o); break;
+    case "sell": tone(700, 0.12, "triangle", 0.08 * v, { to: 330, pan: pan }); break;
+    case "swing": noise(0.08, 0.25 * v, "bandpass", 2600, { q: 1.5, to: 900, pan: pan }); tone(170, 0.09, "sawtooth", 0.1 * v, { to: 80, lp: 900, pan: pan }); break;
+    case "impact": noise(0.1, 0.25 * v, "lowpass", 2200, { to: 500, pan: pan }); tone(140, 0.08, "triangle", 0.12 * v, { to: 70, pan: pan }); break;
+    case "hurt": tone(320, 0.12, "sawtooth", 0.06 * v, { to: 130, lp: 1500, pan: pan }); break;
+    case "thud": tone(70, 0.35, "sine", 0.4 * v, { to: 40, pan: pan }); noise(0.2, 0.2 * v, "lowpass", 400, o); break;
+    case "shoot": noise(0.09, 0.18 * v, "highpass", 3500, { to: 7000, pan: pan }); tone(900, 0.05, "triangle", 0.04 * v, { to: 500, pan: pan }); break;
+    case "fire": noise(0.35, 0.22 * v, "lowpass", 350, { to: 1800, a: 0.04, pan: pan }); tone(160, 0.25, "sawtooth", 0.05 * v, { to: 90, lp: 700, pan: pan }); break;
+    case "magic": tone(660, 0.25, "sine", 0.07 * v, { to: 1320, pan: pan }); tone(990, 0.3, "sine", 0.04 * v, { delay: 0.04, to: 1480, pan: pan }); break;
+    case "lash": noise(0.45, 0.5 * v, "lowpass", 3000, { to: 300, pan: pan }); tone(70, 0.5, "sawtooth", 0.2 * v, { to: 35, lp: 600, pan: pan }); break;
+    case "mend": [660, 880, 1100, 1320].forEach(function (f, i) { tone(f, 0.35, "sine", 0.06 * v, { delay: i * 0.06, pan: pan }); }); break;
+    case "spell": tone(440, 0.3, "triangle", 0.07 * v, { to: 880, pan: pan }); noise(0.3, 0.1 * v, "bandpass", 2000, { to: 5000, q: 3, pan: pan }); break;
+    case "summon": noise(0.4, 0.15 * v, "bandpass", 400, { to: 2400, q: 4, pan: pan }); tone(220, 0.4, "sine", 0.08 * v, { to: 440, pan: pan }); break;
+    case "slap": noise(0.05, 0.45 * v, "highpass", 1600, o); tone(1000, 0.05, "square", 0.06 * v, { to: 400, pan: pan }); break;
+    case "pick": tone(420, 0.09, "sine", 0.09, { to: 840 }); break;
+    case "drop": tone(620, 0.1, "sine", 0.09, { to: 300 }); noise(0.08, 0.12, "lowpass", 600); break;
+    case "horn":
+      [147, 220.5].forEach(function (f, i) { tone(f, 1.6, "sawtooth", 0.13, { a: 0.25, lp: 900, detune: i ? 6 : -6 }); });
+      tone(147, 1.6, "sawtooth", 0.08, { a: 0.25, lp: 600, delay: 1.7 }); tone(196, 1.2, "sawtooth", 0.1, { a: 0.2, lp: 800, delay: 1.7 }); break;
+    case "portal": tone(330, 0.7, "sine", 0.1 * v, { to: 660, a: 0.1, pan: pan }); tone(495, 0.7, "sine", 0.06 * v, { to: 990, a: 0.15, delay: 0.1, pan: pan }); break;
+    case "death": tone(220, 0.45, "sawtooth", 0.09 * v, { to: 55, lp: 1200, pan: pan }); noise(0.3, 0.14 * v, "lowpass", 800, { to: 200, pan: pan }); break;
+    case "level": [523, 659, 784, 1046].forEach(function (f, i) { tone(f, 0.18, "triangle", 0.07 * v, { delay: i * 0.07, pan: pan }); }); break;
+    case "door": noise(0.14, 0.3 * v, "lowpass", 700, o); tone(80, 0.15, "square", 0.08 * v, { to: 55, lp: 500, pan: pan }); break;
+    case "vent": noise(0.5, 0.35 * v, "bandpass", 500, { to: 2200, q: 0.8, a: 0.03, pan: pan }); break;
+    case "boom": noise(0.9, 0.6 * v, "lowpass", 900, { to: 120, pan: pan }); tone(60, 0.7, "sine", 0.45 * v, { to: 28, pan: pan }); break;
+    case "clank": tone(1250, 0.12, "square", 0.05 * v, { lp: 3000, pan: pan }); tone(830, 0.18, "square", 0.04 * v, { delay: 0.06, lp: 2500, pan: pan }); break;
+    case "fortify": tone(190, 0.08, "square", 0.05 * v, { lp: 1200, pan: pan }); tone(190, 0.08, "square", 0.05 * v, { lp: 1200, delay: 0.14, pan: pan }); break;
+    case "ko": tone(400, 0.3, "triangle", 0.08 * v, { to: 150, pan: pan }); break;
+    case "payday": [784, 988, 1175, 1568].forEach(function (f, i) { tone(f, 0.12, "triangle", 0.07, { delay: i * 0.05 }); }); break;
+    case "click": tone(880, 0.035, "triangle", 0.05); break;
+    case "win": [392, 494, 587, 784, 988].forEach(function (f, i) { tone(f, 0.5, "triangle", 0.09, { delay: i * 0.14 }); }); break;
+    case "lose": [294, 262, 220, 147].forEach(function (f, i) { tone(f, 0.7, "sawtooth", 0.07, { delay: i * 0.3, lp: 900 }); }); break;
+  }
+}
+/* adaptive music: a low drone, sparse dark notes, and drums when heroes are close */
+var SCALE = [0, 3, 5, 7, 10, 12, 15, 17];
+function startMusic() {
+  var c = AU.ctx, g = c.createGain(); g.gain.value = 0.22; g.connect(AU.music);
+  var lp = c.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 380; lp.connect(g);
+  [36.71, 36.71 * 1.5, 73.42].forEach(function (f, i) {
+    var o = c.createOscillator(); o.type = i === 2 ? "triangle" : "sawtooth"; o.frequency.value = f; o.detune.value = (i - 1) * 7;
+    var og = c.createGain(); og.gain.value = i === 2 ? 0.25 : 0.4; o.connect(og); og.connect(lp); o.start();
+  });
+  var lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = 0.07; lg.gain.value = 140; lfo.connect(lg); lg.connect(lp.frequency); lfo.start();
+  AU.drone = { lp: lp };
+  AU.next = c.currentTime + 0.5;
+  setInterval(musicTick, 120);
+}
+function musicTick() {
+  var c = AU.ctx; if (!c || c.state !== "running") return;
+  var tension = AU.tension, beat = tension > 0.5 ? 0.33 : 0.66;
+  AU.drone.lp.frequency.setTargetAtTime(380 + tension * 500, c.currentTime, 2);
+  while (AU.next < c.currentTime + 0.4) {
+    var t = AU.next - c.currentTime, st = AU.step++;
+    if (tension > 0.3 && st % 2 === 0) { tone(55, 0.3, "sine", 0.35 * tension, { to: 35, delay: t, dest: AU.music }); }
+    if (tension > 0.6 && st % 2 === 1) noise(0.08, 0.12 * tension, "highpass", 5000, { delay: t, dest: AU.music });
+    var chance = 0.18 + tension * 0.45;
+    if (Math.random() < chance) {
+      var deg = SCALE[Math.floor(Math.random() * SCALE.length)], oct = tension > 0.5 && Math.random() < 0.5 ? 2 : 1;
+      var f = 146.83 * Math.pow(2, deg / 12) * oct;
+      tone(f, 1.4, "triangle", 0.06 + tension * 0.03, { delay: t, a: 0.02, lp: 1800, dest: AU.music });
+      if (Math.random() < 0.3) tone(f * 1.5, 1.6, "sine", 0.03, { delay: t + beat / 2, a: 0.05, dest: AU.music });
+    }
+    if (Math.random() < 0.025) tone(1800 + Math.random() * 1200, 0.18, "sine", 0.03, { delay: t, to: 900, dest: AU.music });
+    AU.next += beat;
+  }
+}
+function updateTension(dt) {
+  AU.tensionT -= dt; if (AU.tensionT > 0 || !heart) return; AU.tensionT = 0.5;
+  var near = 0, raid = 0;
+  ents.forEach(function (e) {
+    if (e.dead || e.side !== "hero" || e.ko || e.guard >= 0) return;
+    raid++; if (Math.hypot(e.x - heart.x, e.z - heart.z) < 14 || (cfg.fog ? visNow(e) : false)) near++;
+  });
+  var target = mode === "none" ? 0 : near ? 0.9 : raid || pending.length ? 0.45 : raidT < 25 ? 0.3 : 0;
+  AU.tension += (target - AU.tension) * 0.35;
 }
 
 /* =========================================================
@@ -1797,7 +1949,7 @@ function gainXp(e, amt) {
   while (e.level < 10 && e.xp >= 60 * e.level) {
     e.xp -= 60 * e.level; e.level++;
     var ratio = e.hp / e.maxhp; e.maxhp = Math.round(UT[e.type].hp * lvlMul(e.level) * cfg.crHpMul); e.hp = Math.max(1, e.maxhp * ratio);
-    floater(e.x, 1.1, e.z, "Level " + e.level, "#ffd36b"); burst(e.x, 0.6, e.z, 8, 0xffd36b, 2);
+    snd("level", e.x, e.z); floater(e.x, 1.1, e.z, "Level " + e.level, "#ffd36b"); burst(e.x, 0.6, e.z, 8, 0xffd36b, 2);
   }
 }
 function isEnemy(a, b) { return a.side === "hero" ? b.side !== "hero" : b.side === "hero"; }
@@ -1839,6 +1991,7 @@ function doAttack(e, f) {
 function hit(src, f, dmg) {
   if (!f || f.dead || f.hp <= 0 || f.ko) return;
   f.hp -= dmg; f.flash = 0.15;
+  if (f.struct) snd("thud", f.x, f.z); else snd(src && !src.struct && UT[src.type].range > 0 ? "impact" : "swing", f.x, f.z);
   if (f.struct) { burst(f.x, 1, f.z, 3, f.kind === "heart" ? 0xff5a2a : 0xffe7a0, 1.5); return; }
   f.lastHit = elapsed;
   burst(f.x, 0.5, f.z, 3, f.side === "hero" ? 0xcfe4ff : 0xb3362f, 1.4);
@@ -1896,6 +2049,7 @@ function deposit(e) {
   if (s === -2) { amt = Math.min(e.carry, HEART_STORE - heartGold); heartGold += amt; }
   else { amt = Math.min(e.carry, tileStore(s) - tgold[s]); tgold[s] += amt; decorDirty = true; }
   e.carry -= amt;
+  if (amt >= 1) snd("coin", e.x, e.z);
   if (amt >= 1) floater(e.x, 0.9, e.z, "+" + Math.floor(amt), "#f2b544");
 }
 function findDig(e) {
@@ -2002,13 +2156,14 @@ function impArrive(e) {
     var hj = entById[e.carryHero];
     if (hj && hj.ko && ti(e) === hj.cell && room[hj.cell] === R_PRISON && live(hj.cell)) {
       hj.prison = hj.cell; hj.carriedBy = 0; hj.claimBy = 0; hj.x = tcx(hj.cell); hj.z = tcz(hj.cell); e.carryHero = 0;
-      floater(hj.x, 0.9, hj.z, "Jailed", "#c8ccd4");
+      snd("clank", hj.x, hj.z); floater(hj.x, 0.9, hj.z, "Jailed", "#c8ccd4");
     } else dropCaptive(e);
   }
   e.st = "idle"; e.think = g === "wander" ? e.think : 0.05;
 }
 function finishImpDig(e, n) {
   var t = tiles[n];
+  snd(t === T_GEM ? "coin" : "rockbreak", tcx(n), tcz(n));
   burst(tcx(n), 0.6, tcz(n), 10, t === T_GOLD ? 0xf2b544 : t === T_GEM ? 0xb57cff : 0x6b5a4b, 2);
   if (t === T_GEM) { digP[n] = 0; e.carry += Math.round(25 * cfg.goldMul); }
   else {
@@ -2036,7 +2191,7 @@ function updateImp(e, dt) {
       if (n < 0 || !mark[n] || !impDiggable(tiles[n])) { releaseJob(e); e.st = "idle"; e.think = 0; break; }
       e.think -= dt; if (e.think <= 0) { e.think = 0.5; if (impFlee(e)) break; }
       digP[n] += dt * rate / (DIG_TIME[tiles[n]] * (fort[n] ? 2 : 1)); wallDirty = true;
-      e.t -= dt; if (e.t <= 0) { e.t = 0.18; burst(tcx(n), 0.5, tcz(n), 1, 0x6b5a4b, 1.2); }
+      e.t -= dt; if (e.t <= 0) { e.t = 0.18; burst(tcx(n), 0.5, tcz(n), 1, 0x6b5a4b, 1.2); snd("dig", tcx(n), tcz(n)); }
       if (digP[n] >= 1) finishImpDig(e, n);
       break;
     case "claim":
@@ -2045,7 +2200,7 @@ function updateImp(e, dt) {
       claimP[c] += dt * rate * cfg.claimMul / (owner[c] === 2 ? 2.6 : 1.2);
       e.t -= dt; if (e.t <= 0) { e.t = 0.25; burst(e.x, 0.15, e.z, 1, 0xff8a3a, 1.5); }
       if (claimP[c] >= 1) {
-        owner[c] = 1; claimP[c] = 0; mapDirty = true; releaseJob(e); e.st = "idle"; e.think = 0;
+        owner[c] = 1; claimP[c] = 0; mapDirty = true; snd("claim", tcx(c), tcz(c)); releaseJob(e); e.st = "idle"; e.think = 0;
         burst(tcx(c), 0.1, tcz(c), 6, 0xff7a2f, 1.8);
         if (c === portalTile) toast("The portal is yours. Creatures will come once you have a Lair.", "good");
       }
@@ -2056,7 +2211,7 @@ function updateImp(e, dt) {
       e.think -= dt; if (e.think <= 0) { e.think = 0.5; if (impFlee(e)) break; }
       claimP[w] += dt * rate / 3;
       e.t -= dt; if (e.t <= 0) { e.t = 0.3; burst(tcx(w), 0.7, tcz(w), 1, 0xd8743a, 1.2); }
-      if (claimP[w] >= 1) { claimP[w] = 0; fort[w] = 1; wallDirty = true; releaseJob(e); e.st = "idle"; e.think = 0; burst(tcx(w), 0.9, tcz(w), 6, 0xff8a3a, 1.6); }
+      if (claimP[w] >= 1) { claimP[w] = 0; fort[w] = 1; snd("fortify", tcx(w), tcz(w)); wallDirty = true; releaseJob(e); e.st = "idle"; e.think = 0; burst(tcx(w), 0.9, tcz(w), 6, 0xff8a3a, 1.6); }
       break;
     case "fight": e.st = "idle"; break;
   }
@@ -2270,7 +2425,7 @@ function updateHero(e, dt) {
       e.think -= dt;
       if (e.think <= 0) { e.think = 0.6; var df = findFoe(e, 2.5); if (df) { startFight(e, df); break; } }
       if (e.cd <= 0) {
-        e.cd = u.cd; e.atkAnim = 0.35; doorHp[dn] -= u.dmg * lvlMul(e.level); decorDirty = true; burst(tcx(dn), 0.6, tcz(dn), 3, 0x9aa0a8, 1.4);
+        e.cd = u.cd; e.atkAnim = 0.35; snd("door", tcx(dn), tcz(dn)); doorHp[dn] -= u.dmg * lvlMul(e.level); decorDirty = true; burst(tcx(dn), 0.6, tcz(dn), 3, 0x9aa0a8, 1.4);
         if (doorHp[dn] <= 0) { doorHp[dn] = 0; trap[dn] = 0; rebuildTrapList(); toast("Heroes smashed through an Iron Door.", "warn"); e.st = "walk"; }
       }
       break;
@@ -2285,7 +2440,7 @@ function tryCapture(e) {
   if (e.side !== "hero" || e.ko || e.noCapture || e.type === "paladin") return false;
   if (owner[ti(e)] !== 1 || freeCells() <= 0) return false;
   e.ko = true; e.hp = 1; e.koT = 0; e.st = "ko"; e.path = []; e.target = null; e.guard = -1; e.convert = 0; e.cell = -1; e.prison = -1;
-  kills++; floater(e.x, 1, e.z, "Knocked out", "#c8ccd4");
+  kills++; snd("ko", e.x, e.z); floater(e.x, 1, e.z, "Knocked out", "#c8ccd4");
   if (!toldCapture) { toldCapture = true; toast("A hero is down. Your Scuttlers will drag it to the Prison.", "good"); }
   return true;
 }
@@ -2333,10 +2488,10 @@ function updateTraps(dt) {
     var h = ents[i]; if (h.dead || h.side !== "hero" || h.ko) continue;
     n = ti(h); var t = trap[n];
     if (t === 1 && trapCd[n] <= 0 && owner[n] === 1) {
-      trapCd[n] = 2.5; beam(tcx(n), tcz(n), 0xff7a2f, 0.32); burst(tcx(n), 0.2, tcz(n), 8, 0xffa040, 2.5);
+      snd("vent", tcx(n), tcz(n)); trapCd[n] = 2.5; beam(tcx(n), tcz(n), 0xff7a2f, 0.32); burst(tcx(n), 0.2, tcz(n), 8, 0xffa040, 2.5);
       heroesNear(tcx(n), tcz(n), 0.9).forEach(function (o) { hit(null, o, 35); });
     } else if (t === 2) {
-      trap[n] = 0; rebuildTrapList(); decorDirty = true;
+      trap[n] = 0; rebuildTrapList(); decorDirty = true; snd("boom", tcx(n), tcz(n));
       beam(tcx(n), tcz(n), 0xff5a1a, 1.0); burst(tcx(n), 0.3, tcz(n), 20, 0xff8a2a, 3.5);
       heroesNear(tcx(n), tcz(n), 1.6).forEach(function (o) { hit(null, o, 120); });
     }
@@ -2354,6 +2509,7 @@ function placeTrap(n, k, first) {
 
 /* ---------- world events ---------- */
 function launchRaid() {
+  snd("horn");
   waveNo++; raidWarned = false; raidT = cfg.raidInterval;
   var n = clamp(2 + waveNo + cfg.raidSize, 1, 12), lvl = clamp(1 + Math.floor((waveNo - 1) / 2) + cfg.raidLvl, 1, 10);
   for (var i = 0; i < n; i++) { var ty = PARTY[i % PARTY.length]; if (cfg.partyLantern && i % 2 === 1) ty = "lantern"; pending.push({ type: ty, level: lvl }); }
@@ -2379,6 +2535,7 @@ function attract() {
   for (var i = 0; i < pool.length; i++) { r -= UT[pool[i]].weight; if (r <= 0) { pick = pool[i]; break; } }
   spawnUnit(pick, tcx(portalTile), tcz(portalTile), 1);
   burst(tcx(portalTile), 0.6, tcz(portalTile), 14, 0xa070ff, 2);
+  snd("portal", tcx(portalTile), tcz(portalTile));
   toast("A " + UT[pick].name + " has come through the portal.", "good");
 }
 function payday() {
@@ -2388,6 +2545,7 @@ function payday() {
     var w = wageOf(c);
     if (spendGold(w)) paid += w; else { unpaid++; c.happy -= 0.3; }
   });
+  if (paid) snd("payday");
   if (paid || unpaid) toast("Payday: " + fmt(paid) + " gold in wages." + (unpaid ? " " + unpaid + " went unpaid and are angry." : ""), unpaid ? "warn" : "");
 }
 function wageOf(c) { return Math.round((UT[c.type].wage || 70) * (1 + 0.1 * (c.level - 1)) * cfg.wageMul); }
@@ -2400,6 +2558,7 @@ function researchTick() {
   }
 }
 function die(e) {
+  snd("death", e.x, e.z);
   burst(e.x, 0.5, e.z, 14, e.side === "hero" ? 0xdfefff : 0x8a2a22, 2.2);
   if (e.side === "hero") {
     kills++;
@@ -2474,21 +2633,21 @@ function pickUp(e) {
   if (held.length >= 8) { toast("Your hand is full. Drop a creature first."); return false; }
   releaseJob(e); releaseWork(e); dropCaptive(e);
   e.held = true; e.st = "idle"; e.path = []; e.target = null; e.goal = null;
-  e.mesh.visible = false; e.bar.visible = false; held.push(e); updateTray();
+  snd("pick"); e.mesh.visible = false; e.bar.visible = false; held.push(e); updateTray();
   return true;
 }
 function dropAt(n) {
   if (!held.length) return false;
   if (!passable(n) || owner[n] !== 1) { toast("Drop creatures onto your own ember floor."); return false; }
   var e = held.pop(); e.held = false; e.x = tcx(n); e.z = tcz(n); e.stunT = 0.4; e.st = "idle"; e.think = 0.4;
-  e.mesh.visible = true; burst(e.x, 0.2, e.z, 6, 0xff8a3a, 1.5); updateTray();
+  e.mesh.visible = true; snd("drop"); burst(e.x, 0.2, e.z, 6, 0xff8a3a, 1.5); updateTray();
   return true;
 }
 function slap(e) {
   if (e.side === "hero" || e.held) return;
   e.slapT = 12; e.hp = Math.max(1, e.hp - e.maxhp * 0.04); e.flash = 0.25; e.stunT = 0.25;
   if (e.side === "cr") e.happy -= 0.03;
-  floater(e.x, 0.9, e.z, "Slap!", "#ffb347"); burst(e.x, 0.5, e.z, 5, 0xffb347, 1.5);
+  snd("slap", e.x, e.z); floater(e.x, 0.9, e.z, "Slap!", "#ffb347"); burst(e.x, 0.5, e.z, 5, 0xffb347, 1.5);
 }
 function buildTile(n, r, first) {
   var R = ROOMS[r];
@@ -2505,7 +2664,7 @@ function buildTile(n, r, first) {
   if (room[n] === r) return;
   if (room[n]) { if (first) toast("Sell this room tile first."); return; }
   if (!spendGold(roomCost(r))) { if (!paint.warned) { paint.warned = true; toast("A " + R.name + " tile costs " + roomCost(r) + " gold."); } return; }
-  room[n] = r; mapDirty = true; paint.built = r; burst(tcx(n), 0.1, tcz(n), 4, 0xf2b544, 1.4);
+  room[n] = r; mapDirty = true; paint.built = r; snd("build", tcx(n), tcz(n)); burst(tcx(n), 0.1, tcz(n), 4, 0xf2b544, 1.4);
 }
 function sellTile(n, first) {
   if (trap[n]) {
@@ -2525,7 +2684,7 @@ function sellTile(n, first) {
   if (bedOwner[n]) { var b = entById[bedOwner[n]]; if (b) b.bed = -1; bedOwner[n] = 0; }
   recount(); mapDirty = true;
   var back = addGoldAny(Math.floor(roomCost(r) / 2) + g);
-  floater(tcx(n), 0.6, tcz(n), "+" + back, "#f2b544");
+  snd("sell", tcx(n), tcz(n)); floater(tcx(n), 0.6, tcz(n), "+" + back, "#f2b544");
 }
 function castSpell(id, n) {
   var S = SPELLS[id];
@@ -2562,10 +2721,11 @@ function castSpell(id, n) {
       if (!count) { toast("No creatures there to quicken."); return; }
       break;
   }
-  mana -= cost;
+  mana -= cost; snd(id === "lash" ? "lash" : id === "mend" ? "mend" : id === "summon" ? "summon" : "spell", cx, cz);
 }
 function endGame(win) {
   if (gameOver) return;
+  snd(win ? "win" : "lose");
   gameOver = true; endWin = win;
   try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
   if (mode === "campaign" && run) { if (win) depthCleared(); else runOver(false); return; }
@@ -2701,7 +2861,7 @@ function addCard(o) {
   b.className = "card";
   b.innerHTML = '<span class="card-ico">' + o.icon + '</span><span class="card-name"></span><span class="card-sub"></span><span class="card-meta"></span>' + (o.key ? "<kbd>" + o.key + "</kbd>" : "");
   o.el = b; o.nameEl = b.querySelector(".card-name"); o.subEl = b.querySelector(".card-sub"); o.metaEl = b.querySelector(".card-meta");
-  if (o.act) b.addEventListener("click", function () { o.act(); updateCards(); });
+  if (o.act) b.addEventListener("click", function () { snd("click"); o.act(); updateCards(); });
   stripEl.appendChild(b); cards.push(o); o.update();
 }
 function setText(el, html) { if (el._h !== html) { el._h = html; el.innerHTML = html; } }
@@ -2828,6 +2988,7 @@ function toast(msg, kind) {
   setTimeout(function () { el.classList.add("out"); setTimeout(function () { el.remove(); }, 450); }, kind === "warn" ? 4500 : 3200);
 }
 function setTool(t) {
+  if (t !== tool) snd("click");
   tool = t; endPaint();
   Array.prototype.forEach.call(toolsEl.children, function (b) { b.setAttribute("aria-pressed", b.dataset.tool === t ? "true" : "false"); });
   updateCards(); updateHint();
@@ -3114,6 +3275,7 @@ window.addEventListener("keydown", function (ev) {
   if (c === "KeyB") { setTool("slap"); return; }
   if (c === "KeyT") { setTool("dig"); return; }
   if (c === "KeyV") { setTool("sell"); return; }
+  if (c === "KeyM") { opts.vol = opts.vol > 0 ? 0 : 0.8; saveOpts(); applyVolumes(); toast(opts.vol ? "Sound on." : "Sound muted. Press M to turn it back on."); return; }
   if (c === "KeyF") { focusOn(heart.x, heart.z - 2); return; }
   if (c === "Period" || c === "NumpadDecimal") { cycleSpeed(); return; }
   if (ev.key === "?" || c === "F1") { ev.preventDefault(); openHelp(); return; }
@@ -3143,7 +3305,8 @@ function handleKeys(dt) {
 
 /* buttons */
 var pauseBtn = $("btnPause"), speedBtn = $("btnSpeed"), pausedBadge = $("pausedBadge");
-function togglePause() { paused = !paused; pauseBtn.setAttribute("aria-pressed", paused ? "true" : "false"); pausedBadge.hidden = !paused; }
+function togglePause() {
+  snd("click"); paused = !paused; pauseBtn.setAttribute("aria-pressed", paused ? "true" : "false"); pausedBadge.hidden = !paused; }
 function cycleSpeed() { speed = speed % 3 + 1; speedBtn.innerHTML = "&times;" + speed; }
 pauseBtn.addEventListener("click", togglePause);
 speedBtn.addEventListener("click", cycleSpeed);
@@ -3335,7 +3498,7 @@ function freshMeta() { return { shards: 0, up: {}, runs: 0, best: 0, wins: 0 }; 
 var meta = Object.assign(freshMeta(), readJSON(META_KEY) || {});
 function saveMeta() { writeJSON(META_KEY, meta); }
 function upLvl(id) { return meta.up[id] || 0; }
-var opts = Object.assign({ quality: "high", particles: "full", hints: true, speed: 1, sk: null }, readJSON(OPT_KEY) || {});
+var opts = Object.assign({ quality: "high", particles: "full", hints: true, speed: 1, sk: null, vol: 0.8, sfxVol: 0.85, musVol: 0.6 }, readJSON(OPT_KEY) || {});
 opts.sk = Object.assign({ diff: "normal", gold: "normal", map: "normal", win: "altar", seed: "" }, opts.sk || {});
 function saveOpts() { writeJSON(OPT_KEY, opts); }
 function applyOpts() {
@@ -3488,6 +3651,9 @@ var SCREENS = {
   },
   options: function () {
     return "<h2>Options</h2>" +
+      field("Volume", segHtml("vol", opts.vol, [[0, "Off"], [0.4, "Low"], [0.8, "Medium"], [1, "High"]], "opt")) +
+      field("Music", segHtml("musVol", opts.musVol, [[0, "Off"], [0.3, "Low"], [0.6, "Medium"], [1, "High"]], "opt")) +
+      field("Sound effects", segHtml("sfxVol", opts.sfxVol, [[0, "Off"], [0.4, "Low"], [0.85, "Medium"], [1, "High"]], "opt")) +
       field("Graphics", segHtml("quality", opts.quality, [["low", "Low"], ["medium", "Medium"], ["high", "High"]], "opt")) +
       field("Particles", segHtml("particles", opts.particles, [["full", "Full"], ["low", "Reduced"]], "opt")) +
       field("Control hints", segHtml("hints", opts.hints ? "on" : "off", [["on", "Shown"], ["off", "Hidden"]], "opt")) +
@@ -3610,7 +3776,8 @@ var ACTS = {
   startsk: function () { startSkirmish(); },
   opt: function (arg) {
     var p = arg.split(":"), k = p[0], v = p[1];
-    opts[k] = k === "hints" ? v === "on" : k === "speed" ? +v : v;
+    opts[k] = k === "hints" ? v === "on" : (k === "speed" || /vol$|Vol$/.test(k)) ? +v : v;
+    applyVolumes();
     saveOpts(); applyOpts(); showScreen("options");
   },
   reset: function () {
@@ -3632,6 +3799,7 @@ var ACTS = {
 menuOv.addEventListener("click", function (ev) {
   var b = ev.target.closest ? ev.target.closest("[data-act]") : null;
   if (!b || b.disabled) return;
+  audioInit(); snd("click");
   var f = ACTS[b.dataset.act]; if (f) f(b.dataset.arg, b);
 });
 menuOv.addEventListener("input", function (ev) {
@@ -3731,6 +3899,7 @@ function frame(now) {
   var rdt = Math.min(0.1, (now - last) / 1000 || 0); last = now;
   handleKeys(rdt);
   if (mode === "none") cam.yawT += rdt * 0.06;
+  updateTension(rdt);
   var hudVis = mode === "none" ? "hidden" : ""; if (hudEl.style.visibility !== hudVis) hudEl.style.visibility = hudVis;
   updateCamera(rdt);
   if (!paused && !gameOver && !overlayOpen()) {
@@ -3779,6 +3948,7 @@ window.__ed = {
   },
   trapAt: function (k, x, y) { var t0 = tool; tool = "trap:" + k; paint.warned = false; placeTrap(idx(x, y), k, true); tool = t0; return trap[idx(x, y)]; },
   bridge: function (r, x, y) { paint.warned = false; buildTile(idx(x, y), r, true); recount(); return { t: tiles[idx(x, y)], r: room[idx(x, y)], o: owner[idx(x, y)] }; },
+  audio: function () { return { state: AU.ctx && AU.ctx.state, played: Object.keys(AU.last), tension: Math.round(AU.tension * 100) / 100 }; },
   rich: function () { HEART_STORE = 1e7; heartGold = 1e7; },
   tile: function (x, y) { var n = idx(x, y); return { t: tiles[n], o: owner[n], r: room[n], s: struct[n], m: mark[n] }; },
   giveGold: function (a) { return addGoldAny(a); },

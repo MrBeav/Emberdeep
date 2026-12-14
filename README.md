@@ -22,6 +22,7 @@ Every tile your Scuttlers claim catches ember. Ember pays for your spells. On em
 - Research, 6 spells, prisoners who turn to your side, and traps and doors
 - Scuttlers fortify the rock walls around your territory. Raiders can still break through, but it takes them about five times longer
 - Fog of war: unexplored rock and hidden heroes are revealed as your Scuttlers and creatures explore
+- Synthesised sound effects for digging, combat, spells, traps and raids, plus adaptive music that builds as heroes close in. Volume, music and effects levels in Options, and M to mute
 - Autosave, plus 3 manual save slots (Save game and Load game in the pause menu, Load game on the main menu)
 
 ## Controls
@@ -32,7 +33,7 @@ Every tile your Scuttlers claim catches ember. Ember pays for your spells. On em
 | WASD or arrows, right drag: pan | Two fingers: pan, pinch to zoom, twist to rotate |
 | Q and E: rotate. Wheel, Z and X: zoom | Tap the minimap to jump |
 | H, B, T, V: Hand, Slap, Dig, Sell. Tab and 1 to 9: panels | |
-| Space: pause. Escape: menu | |
+| Space: pause. Escape: menu. M: mute | |
 
 ## Tech
 `index.html` plus models in `assets/models/`. Uses [Three.js r128](https://threejs.org/) and its GLTFLoader from a CDN. There is no build step. If the models can't load, the game falls back to its built-in shapes.
