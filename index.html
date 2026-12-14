@@ -389,14 +389,14 @@ viewEl.appendChild(cv);
 /* =========================================================
    Constants and tables
    ========================================================= */
-var W = 40, H = 40, N = W * H, WALL_H = 1.25, TAU = Math.PI * 2;
+var W = 56, H = 56, N = W * H, DX = W - 40, DY = H - 40, AREA = (W * H) / 1600, WALL_H = 1.25, TAU = Math.PI * 2;
 var T_BED = 0, T_ROCK = 1, T_GOLD = 2, T_GEM = 3, T_HWALL = 4, T_LAVA = 5, T_FLOOR = 6;
 var R_TREAS = 1, R_LAIR = 2, R_HATCH = 3, R_LIB = 4, R_TRAIN = 5, R_SHRINE = 6, R_PRISON = 7, R_WORK = 8;
 var S_HEART = 1, S_PORTAL = 2, S_GATE = 3, S_ALTAR = 4;
 var DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 var DIG_TIME = [0, 1.6, 2.6, 3.4, 7, 0, 0];
 var HEART_STORE = 1500, TILE_STORE = 400, RUN_KEY = "emberdeep-run", META_KEY = "emberdeep-meta", OPT_KEY = "emberdeep-opts";
-var SAVE_KEY = "emberdeep-v1", HELP_KEY = "emberdeep-help-v1";
+var SAVE_KEY = "emberdeep-v2", HELP_KEY = "emberdeep-help-v1";
 var sysReduce = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches), reduceMotion = sysReduce;
 
 var ROOMS = [null,
@@ -463,7 +463,7 @@ var tiles = new Uint8Array(N), owner = new Uint8Array(N), room = new Uint8Array(
 var claimP = new Float32Array(N), digP = new Float32Array(N), tgold = new Float32Array(N), douseP = new Float32Array(N);
 var reserved = new Int32Array(N), workRes = new Int32Array(N), bedOwner = new Int32Array(N);
 var occP = new Uint8Array(N), occH = new Uint8Array(N);
-var trap = new Uint8Array(N), trapCd = new Float32Array(N), doorHp = new Float32Array(N), cellOwner = new Int32Array(N), occK = new Int32Array(N), trapTiles = [];
+var fort = new Uint8Array(N), trap = new Uint8Array(N), trapCd = new Float32Array(N), doorHp = new Float32Array(N), cellOwner = new Int32Array(N), occK = new Int32Array(N), trapTiles = [];
 var roomComp = new Int32Array(N), compSize = [], compTiles = [], roomTotal = [0, 0, 0, 0, 0, 0, 0, 0, 0], MIN_ROOM = 4;
 function live(n) { return owner[n] === 1 && room[n] > 0 && roomComp[n] >= 0 && compSize[roomComp[n]] >= MIN_ROOM; }
 function complete(n) { return room[n] > 0 && roomComp[n] >= 0 && compSize[roomComp[n]] >= MIN_ROOM; }
@@ -645,7 +645,7 @@ var dj = new Float32Array(N), dprev = new Int32Array(N), heapN = new Int32Array(
 function heroCost(n) {
   var t = tiles[n];
   if (t === T_FLOOR) return passable(n) ? (doorHp[n] > 0 ? 9 : 1) : -1;
-  if (heroDiggable(t)) return 7;
+  if (heroDiggable(t)) return fort[n] ? 22 : 7;
   return -1;
 }
 function dijkstra(start, goalFn) {
@@ -696,14 +696,14 @@ function genMap(s) {
   var r = mulberry(s), x, y, i;
   tiles.fill(T_ROCK); owner.fill(0); room.fill(0); struct.fill(0); mark.fill(0);
   claimP.fill(0); digP.fill(0); tgold.fill(0); douseP.fill(0); reserved.fill(0); workRes.fill(0); bedOwner.fill(0);
-  trap.fill(0); trapCd.fill(0); doorHp.fill(0); cellOwner.fill(0);
+  trap.fill(0); trapCd.fill(0); doorHp.fill(0); cellOwner.fill(0); fort.fill(0);
   for (x = 0; x < W; x++) { tiles[idx(x, 0)] = T_BED; tiles[idx(x, H - 1)] = T_BED; }
   for (y = 0; y < H; y++) { tiles[idx(0, y)] = T_BED; tiles[idx(W - 1, y)] = T_BED; }
   function free(x, y) {
     if (x < 2 || y < 2 || x > W - 3 || y > H - 3) return false;
-    if (x >= 23 && y <= 17) return false;
-    if (Math.abs(x - 7) < 5 && Math.abs(y - 32) < 5) return false;
-    if (Math.abs(x - 8) < 3 && Math.abs(y - 20) < 3) return false;
+    if (x >= 23 + DX && y <= 17) return false;
+    if (Math.abs(x - 7) < 5 && Math.abs(y - 32 - DY) < 5) return false;
+    if (Math.abs(x - 8) < 3 && Math.abs(y - 20 - DY) < 3) return false;
     return true;
   }
   function walk(x, y, len, type) {
@@ -712,27 +712,29 @@ function genMap(s) {
       var d = DIRS[Math.floor(r() * 4)]; x += d[0]; y += d[1];
     }
   }
-  for (i = 0; i < 5; i++) walk(3 + Math.floor(r() * 34), 3 + Math.floor(r() * 34), 4 + Math.floor(r() * 5), T_LAVA);
-  for (i = 0; i < cfg.goldVeins; i++) walk(2 + Math.floor(r() * 36), 2 + Math.floor(r() * 36), 3 + Math.floor(r() * 5), T_GOLD);
-  walk(12, 27, 6, T_GOLD); walk(4, 26, 5, T_GOLD); walk(13, 22, 5, T_GOLD);
-  var g1x = 13 + Math.floor(r() * 3), g1y = 31 + Math.floor(r() * 4);
+  for (i = 0; i < Math.round(5 * AREA); i++) walk(3 + Math.floor(r() * (W - 6)), 3 + Math.floor(r() * (H - 6)), 4 + Math.floor(r() * 5), T_LAVA);
+  for (i = 0; i < Math.round(cfg.goldVeins * AREA); i++) walk(2 + Math.floor(r() * (W - 4)), 2 + Math.floor(r() * (H - 4)), 3 + Math.floor(r() * 5), T_GOLD);
+  walk(12, 27 + DY, 6, T_GOLD); walk(4, 26 + DY, 5, T_GOLD); walk(13, 22 + DY, 5, T_GOLD);
+  var g1x = 13 + Math.floor(r() * 3), g1y = 31 + DY + Math.floor(r() * 4);
   tiles[idx(g1x, g1y)] = T_GEM; tiles[idx(g1x + 1, g1y)] = T_GEM;
-  var g2x = 17 + Math.floor(r() * 5), g2y = 18 + Math.floor(r() * 6);
+  var g2x = 17 + Math.floor(r() * 8), g2y = 18 + Math.floor(r() * 10);
   tiles[idx(g2x, g2y)] = T_GEM; tiles[idx(g2x, g2y + 1)] = T_GEM;
-  for (i = 0; i < 5; i++) {
-    var cx = 3 + Math.floor(r() * 30), cy = 4 + Math.floor(r() * 30), cw = 2 + Math.floor(r() * 2), ch = 2 + Math.floor(r() * 2);
+  var g3x = W - 16 + Math.floor(r() * 8), g3y = H - 14 + Math.floor(r() * 6);
+  tiles[idx(g3x, g3y)] = T_GEM; tiles[idx(g3x + 1, g3y)] = T_GEM;
+  for (i = 0; i < Math.round(5 * AREA); i++) {
+    var cx = 3 + Math.floor(r() * (W - 10)), cy = 4 + Math.floor(r() * (H - 10)), cw = 2 + Math.floor(r() * 2), ch = 2 + Math.floor(r() * 2);
     if (!free(cx, cy) || !free(cx + cw, cy + ch)) continue;
     for (y = cy; y < cy + ch; y++) for (x = cx; x < cx + cw; x++) { tiles[idx(x, y)] = T_FLOOR; owner[idx(x, y)] = 0; }
   }
-  for (y = 2; y <= 14; y++) for (x = 25; x <= 37; x++) tiles[idx(x, y)] = T_HWALL;
-  for (y = 3; y <= 13; y++) for (x = 26; x <= 36; x++) { tiles[idx(x, y)] = T_FLOOR; owner[idx(x, y)] = 2; }
-  [[28, 5], [34, 5], [28, 11], [34, 11]].forEach(function (p) { tiles[idx(p[0], p[1])] = T_HWALL; owner[idx(p[0], p[1])] = 0; });
-  for (y = 14; y <= 16; y++) { tiles[idx(31, y)] = T_FLOOR; owner[idx(31, y)] = 2; }
-  struct[idx(31, 7)] = S_ALTAR; struct[idx(31, 12)] = S_GATE;
-  for (y = 30; y <= 34; y++) for (x = 5; x <= 9; x++) { tiles[idx(x, y)] = T_FLOOR; owner[idx(x, y)] = 1; }
-  struct[idx(7, 32)] = S_HEART;
-  for (y = 19; y <= 21; y++) for (x = 7; x <= 9; x++) { tiles[idx(x, y)] = T_FLOOR; owner[idx(x, y)] = 0; }
-  struct[idx(8, 20)] = S_PORTAL;
+  for (y = 2; y <= 14; y++) for (x = 25 + DX; x <= 37 + DX; x++) tiles[idx(x, y)] = T_HWALL;
+  for (y = 3; y <= 13; y++) for (x = 26 + DX; x <= 36 + DX; x++) { tiles[idx(x, y)] = T_FLOOR; owner[idx(x, y)] = 2; }
+  [[28, 5], [34, 5], [28, 11], [34, 11]].forEach(function (p) { tiles[idx(p[0] + DX, p[1])] = T_HWALL; owner[idx(p[0] + DX, p[1])] = 0; });
+  for (y = 14; y <= 16; y++) { tiles[idx(31 + DX, y)] = T_FLOOR; owner[idx(31 + DX, y)] = 2; }
+  struct[idx(31 + DX, 7)] = S_ALTAR; struct[idx(31 + DX, 12)] = S_GATE;
+  for (y = 30 + DY; y <= 34 + DY; y++) for (x = 5; x <= 9; x++) { tiles[idx(x, y)] = T_FLOOR; owner[idx(x, y)] = 1; }
+  struct[idx(7, 32 + DY)] = S_HEART;
+  for (y = 19 + DY; y <= 21 + DY; y++) for (x = 7; x <= 9; x++) { tiles[idx(x, y)] = T_FLOOR; owner[idx(x, y)] = 0; }
+  struct[idx(8, 20 + DY)] = S_PORTAL;
 }
 function findStructs() {
   for (var n = 0; n < N; n++) {
@@ -908,7 +910,7 @@ function put(m, i, x, y, z, sx, sy, sz, ry, rx) {
 function tint(m, i, r, g, b) { tmpC.setRGB(r, g, b); m.setColorAt(i, tmpC); }
 function fin(m, c) { m.count = c; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
 
-var imNuggetDim = inst(gOct, lam(0x7a5a18), N * 3, false), imFog = inst(gBox, rockMat, N, true), imRock = inst(gBox, rockMat, N, true), imBrick = inst(gBox, brickMat, N, true), imBed = inst(gBox, bedMat, N, false);
+var imFort = inst(gBox, brickMat, N, true), imNuggetDim = inst(gOct, lam(0x7a5a18), N * 3, false), imFog = inst(gBox, rockMat, N, true), imRock = inst(gBox, rockMat, N, true), imBrick = inst(gBox, brickMat, N, true), imBed = inst(gBox, bedMat, N, false);
 var roomFloorTex = mkTex(128, function (c, s) {
   var r = mulberry(61);
   c.fillStyle = "#d8cfc2"; c.fillRect(0, 0, s, s);
@@ -1028,7 +1030,7 @@ function playAct(ud, name) {
 
 /* walls */
 function rebuildWalls() {
-  var cr = 0, cb = 0, cbed = 0, cn = 0, cg = 0, cm = 0, cfo = 0, cnd = 0, k;
+  var cr = 0, cb = 0, cbed = 0, cn = 0, cg = 0, cm = 0, cfo = 0, cnd = 0, cfr = 0, k;
   for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
     var n = y * W + x, t = tiles[n], cx = x + 0.5, cz = y + 0.5;
     if (t !== T_BED && !seen(n)) { if (mark[n] && impDiggable(t)) put(imMark, cm++, cx, WALL_H + 0.012, cz, 1, 1, 1); put(imFog, cfo, cx, 0, cz, 1, WALL_H, 1); var fv = 0.13 + hash(x, y, 1) * 0.04;
@@ -1046,6 +1048,14 @@ function rebuildWalls() {
       if (mk) tint(imBrick, cb, 1, 0.75, 0.5); else tint(imBrick, cb, v, v * 0.98, v * 0.93);
       cb++;
     } else {
+      if (fort[n]) {
+        put(imFort, cfr, cx, 0, cz, 1, h + 0.06, 1);
+        var fw = 0.85 + hash(x, y, 1) * 0.15;
+        if (mk) tint(imFort, cfr, 1, 0.7, 0.45); else tint(imFort, cfr, 0.6 * fw, 0.36 * fw, 0.27 * fw);
+        cfr++;
+        if (mk) put(imMark, cm++, cx, h + 0.072, cz, 1, 1, 1);
+        continue;
+      }
       put(imRock, cr, cx, 0, cz, 1, h, 1);
       var w = 0.86 + hash(x, y, 1) * 0.14, r0, g0, b0;
       if (t === T_GOLD) { r0 = 0.62 * w; g0 = 0.5 * w; b0 = 0.34 * w; }
@@ -1066,7 +1076,7 @@ function rebuildWalls() {
     }
     if (mk) put(imMark, cm++, cx, h + 0.012, cz, 1, 1, 1);
   }
-  fin(imFog, cfo); fin(imNuggetDim, cnd); fin(imRock, cr); fin(imBrick, cb); fin(imBed, cbed); fin(imNugget, cn); fin(imGem, cg); fin(imMark, cm);
+  fin(imFog, cfo); fin(imNuggetDim, cnd); fin(imFort, cfr); fin(imRock, cr); fin(imBrick, cb); fin(imBed, cbed); fin(imNugget, cn); fin(imGem, cg); fin(imMark, cm);
 }
 function rebuildFloors() {
   var cf = 0, ce = 0, cl = 0, crf = 0, ctr = 0;
@@ -1763,6 +1773,21 @@ function goJail(e) {
   }
   return goTile(e, h.cell, "jail", 160);
 }
+function fortifiable(m) { return tiles[m] === T_ROCK && !fort[m] && !mark[m] && seen(m) && (!reserved[m]); }
+function findFortify(e) {
+  var job = -1;
+  var g = bfsFrom(ti(e), function (c) {
+    if (owner[c] !== 1) return false;
+    var cx = c % W, cy = (c / W) | 0;
+    for (var d = 0; d < 4; d++) {
+      var x = cx + DIRS[d][0], y = cy + DIRS[d][1]; if (!inb(x, y)) continue;
+      var m = y * W + x; if (fortifiable(m)) { job = m; return true; }
+    }
+    return false;
+  }, 60);
+  if (g < 0) return false;
+  e.job = job; reserved[job] = e.id; e.path = pathFrom(g); e.st = "walk"; e.goal = "fort"; return true;
+}
 function impThink(e) {
   if (impFlee(e)) return;
   if (e.carryHero) { if (goJail(e)) return; }
@@ -1770,6 +1795,7 @@ function impThink(e) {
   if (e.carry > 0 && goDeliver(e)) return;
   var claimFirst = e.id % 3 === 0;
   if (claimFirst ? (findClaim(e) || findDig(e)) : (findDig(e) || findClaim(e))) return;
+  if (findFortify(e)) return;
   wanderOwned(e); e.think = 0.8 + Math.random();
 }
 function impArrive(e) {
@@ -1777,6 +1803,10 @@ function impArrive(e) {
   if (g === "dig") {
     var n = e.job;
     if (n >= 0 && mark[n] && impDiggable(tiles[n]) && adj4(ti(e), n)) { e.st = "dig"; e.heading = Math.atan2(tcx(n) - e.x, tcz(n) - e.z); e.t = 0; return; }
+    releaseJob(e);
+  } else if (g === "fort") {
+    var fn = e.job;
+    if (fn >= 0 && tiles[fn] === T_ROCK && !fort[fn] && !mark[fn] && adj4(ti(e), fn)) { e.st = "fortify"; e.t = 0; e.heading = Math.atan2(tcx(fn) - e.x, tcz(fn) - e.z); return; }
     releaseJob(e);
   } else if (g === "claim") {
     if (e.job === ti(e) && claimable(e.job)) { e.st = "claim"; e.t = 0; return; }
@@ -1802,7 +1832,7 @@ function finishImpDig(e, n) {
   burst(tcx(n), 0.6, tcz(n), 10, t === T_GOLD ? 0xf2b544 : t === T_GEM ? 0xb57cff : 0x6b5a4b, 2);
   if (t === T_GEM) { digP[n] = 0; e.carry += Math.round(25 * cfg.goldMul); }
   else {
-    tiles[n] = T_FLOOR; owner[n] = 0; mark[n] = 0; digP[n] = 0;
+    tiles[n] = T_FLOOR; owner[n] = 0; mark[n] = 0; digP[n] = 0; fort[n] = 0;
     if (t === T_GOLD) e.carry += Math.round((70 + Math.random() * 40) * cfg.goldMul);
     mapDirty = true;
   }
@@ -1825,7 +1855,7 @@ function updateImp(e, dt) {
       var n = e.job;
       if (n < 0 || !mark[n] || !impDiggable(tiles[n])) { releaseJob(e); e.st = "idle"; e.think = 0; break; }
       e.think -= dt; if (e.think <= 0) { e.think = 0.5; if (impFlee(e)) break; }
-      digP[n] += dt * rate / DIG_TIME[tiles[n]]; wallDirty = true;
+      digP[n] += dt * rate / (DIG_TIME[tiles[n]] * (fort[n] ? 2 : 1)); wallDirty = true;
       e.t -= dt; if (e.t <= 0) { e.t = 0.18; burst(tcx(n), 0.5, tcz(n), 1, 0x6b5a4b, 1.2); }
       if (digP[n] >= 1) finishImpDig(e, n);
       break;
@@ -1839,6 +1869,14 @@ function updateImp(e, dt) {
         burst(tcx(c), 0.1, tcz(c), 6, 0xff7a2f, 1.8);
         if (c === portalTile) toast("The portal is yours. Creatures will come once you have a Lair.", "good");
       }
+      break;
+    case "fortify":
+      var w = e.job;
+      if (w < 0 || tiles[w] !== T_ROCK || fort[w] || mark[w]) { releaseJob(e); e.st = "idle"; e.think = 0.1; break; }
+      e.think -= dt; if (e.think <= 0) { e.think = 0.5; if (impFlee(e)) break; }
+      claimP[w] += dt * rate / 3;
+      e.t -= dt; if (e.t <= 0) { e.t = 0.3; burst(tcx(w), 0.7, tcz(w), 1, 0xd8743a, 1.2); }
+      if (claimP[w] >= 1) { claimP[w] = 0; fort[w] = 1; wallDirty = true; releaseJob(e); e.st = "idle"; e.think = 0; burst(tcx(w), 0.9, tcz(w), 6, 0xff8a3a, 1.6); }
       break;
     case "fight": e.st = "idle"; break;
   }
@@ -2034,12 +2072,13 @@ function updateHero(e, dt) {
       if (passable(m)) { e.st = "walk"; break; }
       if (!heroDiggable(tiles[m])) { e.st = "idle"; e.think = 0; break; }
       e.heading = Math.atan2(tcx(m) - e.x, tcz(m) - e.z);
-      digP[m] += dt / 3.2; wallDirty = true;
+      digP[m] += dt / (fort[m] ? 16 : 3.2); wallDirty = true;
+      if (fort[m] && !e.toldFort) { e.toldFort = true; if (owner[ti(e)] !== 1 || Math.random() < 0.3) toast("Heroes are battering at your fortified walls.", "warn"); }
       e.t -= dt; if (e.t <= 0) { e.t = 0.25; e.atkAnim = 0.3; burst(tcx(m), 0.5, tcz(m), 1, 0x8a7a6a, 1.2); }
       e.think -= dt;
       if (e.think <= 0) { e.think = 0.6; var hf = findFoe(e, 4); if (hf) { startFight(e, hf); break; } }
       if (digP[m] >= 1) {
-        tiles[m] = T_FLOOR; owner[m] = 0; mark[m] = 0; digP[m] = 0; mapDirty = true;
+        tiles[m] = T_FLOOR; owner[m] = 0; mark[m] = 0; digP[m] = 0; fort[m] = 0; mapDirty = true;
         burst(tcx(m), 0.6, tcz(m), 8, 0x8a7a6a, 2);
         e.st = "walk";
       }
@@ -2141,9 +2180,9 @@ function launchRaid() {
   toast("Raid " + waveNo + ": " + n + " heroes march out of the gate.", "warn");
 }
 function spawnGarrison() {
-  spawnUnit("paladin", 31.5, 8.5, Math.max(1, cfg.garrisonLvl - 2), idx(31, 8));
+  spawnUnit("paladin", 31.5 + DX, 8.5, Math.max(1, cfg.garrisonLvl - 2), idx(31 + DX, 8));
   [[28, 4, "fletcher"], [34, 4, "fletcher"], [28, 10, "sunblade"], [34, 10, "sunblade"], [31, 11, "lantern"], [30, 9, "chantress"], [31, 13, "sunblade"]].forEach(function (p) {
-    spawnUnit(p[2], p[0] + 0.5, p[1] + 0.5, Math.max(1, cfg.garrisonLvl), idx(p[0], p[1]));
+    spawnUnit(p[2], p[0] + DX + 0.5, p[1] + 0.5, Math.max(1, cfg.garrisonLvl), idx(p[0] + DX, p[1]));
   });
 }
 function attract() {
@@ -2343,7 +2382,7 @@ function endGame(win) {
 /* =========================================================
    Camera
    ========================================================= */
-var cam = { tx: 7.5, tz: 30.5, yaw: 0, yawT: 0, pitch: 0.92, dist: 15, distT: 15 };
+var cam = { tx: 7.5, tz: 30.5 + DY, yaw: 0, yawT: 0, pitch: 0.92, dist: 15, distT: 15 };
 var camP = [0, 0, 0], camF = [0, 0, -1], camR = [1, 0, 0], camU = [0, 1, 0], tanH = Math.tan(22.5 * Math.PI / 180), aspect = 1, vw = 1, vh = 1;
 function camBasis() {
   var cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
@@ -2392,7 +2431,7 @@ function pickTile(sx, sy) {
   }
   return -1;
 }
-function clampCam() { cam.tx = clamp(cam.tx, 0, W); cam.tz = clamp(cam.tz, 0, H); cam.distT = clamp(cam.distT, 7, 34); cam.dist = clamp(cam.dist, 7, 34); }
+function clampCam() { cam.tx = clamp(cam.tx, 0, W); cam.tz = clamp(cam.tz, 0, H); cam.distT = clamp(cam.distT, 7, 40); cam.dist = clamp(cam.dist, 7, 40); }
 function updateCamera(dt) {
   var k = Math.min(1, dt * 9);
   cam.yaw += (cam.yawT - cam.yaw) * k;
@@ -2648,7 +2687,7 @@ function drawMinimap() {
     var t = tiles[n], c;
     if (!seen(n)) { mctx.fillStyle = t === T_BED ? "#000" : t === T_GOLD ? "#4a3712" : "#100c0a"; mctx.fillRect((n % W) * MMS, ((n / W) | 0) * MMS, MMS, MMS); continue; }
     if (t === T_BED) c = "#000";
-    else if (t === T_ROCK) c = mark[n] ? "#9a6a3a" : "#3b322c";
+    else if (t === T_ROCK) c = mark[n] ? "#9a6a3a" : fort[n] ? "#6e3a28" : "#3b322c";
     else if (t === T_GOLD) c = mark[n] ? "#c99a4a" : "#8a6d2a";
     else if (t === T_GEM) c = "#7d4fb3";
     else if (t === T_HWALL) c = "#8f897c";
@@ -2684,6 +2723,7 @@ mm.addEventListener("pointercancel", function () { mm._down = false; });
 /* tooltip */
 function statusText(e) {
   if (e.side === "imp" && e.carryHero) return "Dragging a prisoner";
+  if (e.side === "imp" && e.st === "fortify") return "Fortifying a wall";
   if (e.side === "imp") return e.st === "dig" ? "Digging" : e.st === "claim" ? "Claiming ember" : e.carry > 0 ? "Hauling " + Math.floor(e.carry) + " gold" : e.st === "walk" ? "On the move" : "Idle";
   if (e.ko) return e.prison >= 0 ? "Imprisoned, " + Math.floor(e.convert * 100) + "% turned" : e.carriedBy ? "Being dragged to the Prison" : "Knocked out";
   if (e.side === "hero") return e.st === "fight" ? "Fighting" : e.st === "hdig" ? "Tunnelling" : e.guard >= 0 ? "Guarding" : "Raiding";
@@ -2705,6 +2745,7 @@ function tileText(n) {
   if (t === T_LAVA) return "<b>Lava</b>";
   if (t === T_GOLD) return "<b>Gold seam</b>" + (mark[n] ? "<br><span class='dim'>Marked for digging</span>" : "");
   if (t === T_GEM) return "<b>Gem seam</b><br><span class='dim'>Never runs out" + (mark[n] ? ". Marked for mining" : "") + "</span>";
+  if (t === T_ROCK && fort[n]) return "<b>Fortified wall</b><br><span class='dim'>Heroes take about five times longer to break through</span>" + (mark[n] ? "<br><span class='dim'>Marked for digging</span>" : "");
   if (t === T_ROCK) return "<b>Rock</b>" + (mark[n] ? "<br><span class='dim'>Marked for digging</span>" : "");
   if (t === T_HWALL) return "<b>Fortress wall</b><br><span class='dim'>Slow to dig</span>";
   var o = owner[n], r = room[n];
@@ -3403,8 +3444,8 @@ function newGame(s, carry) {
   raidT = cfg.firstRaid;
   (cfg.unlock || []).forEach(function (id) { unlocked[id] = 1; });
   while (researchIdx < RESEARCH.length && unlocked[RESEARCH[researchIdx].id]) researchIdx++;
-  for (var i = 0; i < cfg.imps; i++) spawnUnit("scuttler", 5.5 + (i % 5), 33.5 + Math.floor(i / 5), 1);
-  (carry || []).forEach(function (c, i) { var e = spawnUnit(c.type, 5.5 + (i % 5), 30.5 + Math.floor(i / 5), c.level); e.hunger = 0; e.tired = 0; e.happy = 0.9; });
+  for (var i = 0; i < cfg.imps; i++) spawnUnit("scuttler", 5.5 + (i % 5), 33.5 + DY + Math.floor(i / 5), 1);
+  (carry || []).forEach(function (c, i) { var e = spawnUnit(c.type, 5.5 + (i % 5), 30.5 + DY + Math.floor(i / 5), c.level); e.hunger = 0; e.tired = 0; e.happy = 0.9; });
   spawnGarrison();
   explored.fill(0); toldAltar = false;
   revealAround(heart.tile % W, (heart.tile / W) | 0, 5, explored);
@@ -3421,7 +3462,7 @@ function serialize() {
   var arr = function (a) { return Array.prototype.slice.call(a); };
   return {
     v: 1, mode: mode, cfg: cfg, run: run, seed: seed, tiles: arr(tiles), owner: arr(owner), room: arr(room), struct: arr(struct), mark: arr(mark),
-    tgold: arr(tgold).map(function (v) { return Math.round(v); }), explored: arr(explored), trap: arr(trap), doorHp: arr(doorHp).map(function (v) { return Math.round(v); }), digP: arr(digP).map(function (v) { return Math.round(v * 100) / 100; }),
+    tgold: arr(tgold).map(function (v) { return Math.round(v); }), explored: arr(explored), fort: arr(fort), trap: arr(trap), doorHp: arr(doorHp).map(function (v) { return Math.round(v); }), digP: arr(digP).map(function (v) { return Math.round(v * 100) / 100; }),
     heartGold: Math.round(heartGold), mana: Math.round(mana), researchIdx: researchIdx, researchPts: researchPts, unlocked: unlocked,
     waveNo: waveNo, raidT: raidT, payT: payT, portalT: portalT, kills: kills, peakCr: peakCr, elapsed: elapsed,
     heartHp: heart.hp, altarHp: altar.hp, rally: rally, cam: { tx: cam.tx, tz: cam.tz, yaw: cam.yawT, dist: cam.distT },
@@ -3440,7 +3481,7 @@ function load(d) {
   for (var n = 0; n < N; n++) {
     tiles[n] = d.tiles[n]; owner[n] = d.owner[n]; room[n] = d.room[n]; struct[n] = d.struct[n]; mark[n] = d.mark[n];
     tgold[n] = d.tgold[n] || 0; digP[n] = (d.digP && d.digP[n]) || 0;
-    explored[n] = d.explored ? d.explored[n] : 1;
+    explored[n] = d.explored ? d.explored[n] : 1; fort[n] = (d.fort && d.fort[n]) || 0;
     trap[n] = (d.trap && d.trap[n]) || 0; doorHp[n] = (d.doorHp && d.doorHp[n]) || 0; cellOwner[n] = 0;
   }
   findStructs();
