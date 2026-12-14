@@ -17,6 +17,7 @@ Every tile your Scuttlers claim catches ember. Ember pays for your spells. On em
 - Rooms that work once 4 or more tiles are joined: Treasury, Lair, Hatchery, Library, Training Ground, Ember Shrine, Prison and Workshop
 - 5 creatures, 5 hero types, raids that tunnel toward you, and a garrisoned hero fortress
 - Research, 6 spells, prisoners who turn to your side, and traps and doors
+- Fog of war: unexplored rock and hidden heroes are revealed as your Scuttlers and creatures explore
 - Saves progress in the browser
 
 ## Controls
