@@ -1,0 +1,7 @@
+# Model credits
+
+The 3D models in this folder are by **Kay Lousberg** ([kaylousberg.com](https://www.kaylousberg.com)) and are released under **Creative Commons Zero (CC0)**.
+
+- `props/`: KayKit Dungeon Remastered 1.0 ([GitHub](https://github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0))
+- `chars/Knight.glb`, `Mage.glb`, `Rogue.glb`, `Rogue_Hooded.glb`, `Barbarian.glb`: KayKit Adventurers Character Pack 1.0 ([GitHub](https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0))
+- `chars/Skeleton_Warrior.glb`: KayKit Skeletons Character Pack 1.0 ([GitHub](https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Skeletons-1.0))

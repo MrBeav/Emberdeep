@@ -2,7 +2,7 @@
 
 A 3D dungeon management game for the browser, in the spirit of classic dungeon keeper games. Everything in it is original: creatures, heroes, names and art. It plays with mouse and keyboard or touch, and runs on Android phones in Chrome.
 
-**Play:** open `index.html` in a browser. It needs an internet connection the first time so it can load Three.js and the fonts.
+**Play:** https://castone1990-hue.github.io/emberdeep/ (once GitHub Pages is turned on).
 
 ## The twist: ember and lanterns
 Every tile your Scuttlers claim catches ember. Ember pays for your spells. On ember your creatures hit 25% harder, move faster and heal, and heroes slowly burn. Lanternbearer heroes douse ember as they walk, and doused rooms stop working until you reclaim them.
@@ -31,4 +31,12 @@ Every tile your Scuttlers claim catches ember. Ember pays for your spells. On em
 | Space: pause. Escape: menu | |
 
 ## Tech
-A single HTML file using [Three.js r128](https://threejs.org/) from cdnjs. There is no build step.
+`index.html` plus models in `assets/models/`. Uses [Three.js r128](https://threejs.org/) and its GLTFLoader from a CDN. There is no build step. If the models can't load, the game falls back to its built-in shapes.
+
+**Play locally:** model files can't load from `file://`, so serve the folder instead, for example with `python3 -m http.server`, then open `http://localhost:8000`.
+
+## Credits
+3D models by Kay Lousberg (KayKit Dungeon Remastered, Adventurers and Skeletons packs), released under CC0. See `assets/models/LICENSE.md`.
+
+## Backup
+The branch `backup/pre-models` holds the version from before the models were added.

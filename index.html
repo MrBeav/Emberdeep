@@ -367,6 +367,8 @@ button.choice:hover { border-color: var(--ember); box-shadow: inset 0 0 0 1px va
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
 <script>
 (function () {
 "use strict";
@@ -932,6 +934,98 @@ lavaMat.map.repeat && lavaMat.map.repeat.set(1, 1);
 imLava.renderOrder = 0;
 imEmber.renderOrder = 2; imMark.renderOrder = 3;
 
+/* =========================================================
+   Models (KayKit, CC0). Primitives stay as the fallback.
+   ========================================================= */
+var PR = {}, MODELS = { chars: {}, loaded: 0, total: 0 };
+var PROP_FILES = { coinL: "coin_stack_large", coinM: "coin_stack_medium", coinS: "coin_stack_small", bed: "bed_floor", table: "table_medium_decorated_A",
+  candle: "candle_lit", crates: "crates_stacked", barrel: "barrel_small", rack: "sword_shield", barrier: "barrier_column", torch: "torch_mounted", keg: "keg" };
+var WEAPON_PARTS = ["1H_Sword_Offhand", "Badge_Shield", "Rectangle_Shield", "Round_Shield", "Spike_Shield", "1H_Sword", "2H_Sword", "Spellbook", "Spellbook_open", "1H_Wand", "2H_Staff",
+  "Knife_Offhand", "1H_Crossbow", "2H_Crossbow", "Knife", "Throwable", "1H_Axe_Offhand", "Barbarian_Round_Shield", "1H_Axe", "2H_Axe", "Mug"];
+var CHAR_FILES = {
+  sunblade: { file: "Knight", keep: ["1H_Sword", "Round_Shield"], attack: "1H_Melee_Attack_Chop" },
+  lantern: { file: "Rogue", keep: ["Knife"], attack: "1H_Melee_Attack_Stab", lantern: true },
+  fletcher: { file: "Rogue_Hooded", keep: ["1H_Crossbow"], attack: "1H_Ranged_Shoot" },
+  chantress: { file: "Mage", keep: ["2H_Staff"], attack: "Spellcast_Shoot" },
+  paladin: { file: "Barbarian", keep: ["2H_Axe"], attack: "2H_Melee_Attack_Chop" },
+  bonewarden: { file: "Skeleton_Warrior", keep: [], attack: "1H_Melee_Attack_Chop" }
+};
+var MODEL_BASE = "assets/models/";
+function loadModels() {
+  if (!THREE.GLTFLoader || location.protocol === "about:") return;
+  var loader;
+  try { loader = new THREE.GLTFLoader(); } catch (e) { return; }
+  Object.keys(PROP_FILES).forEach(function (k) {
+    MODELS.total++;
+    loader.load(MODEL_BASE + "props/" + PROP_FILES[k] + ".glb", function (g) {
+      try {
+        var mesh = null; g.scene.updateMatrixWorld(true);
+        g.scene.traverse(function (o) { if (o.isMesh && !mesh) mesh = o; });
+        if (mesh) {
+          var geo = mesh.geometry.clone(); geo.applyMatrix4(mesh.matrixWorld); geo.computeBoundingBox();
+          var bb = geo.boundingBox; geo.translate(-(bb.min.x + bb.max.x) / 2, -bb.min.y, k === "torch" ? 0 : -(bb.min.z + bb.max.z) / 2);
+          PR[k] = inst(geo, mesh.material, k === "barrier" ? N * 2 : N, false);
+          decorDirty = true;
+        }
+      } catch (e) {}
+      MODELS.loaded++;
+    }, undefined, function () { MODELS.loaded++; });
+  });
+  if (!THREE.SkeletonUtils) return;
+  Object.keys(CHAR_FILES).forEach(function (type) {
+    var C = CHAR_FILES[type]; MODELS.total++;
+    loader.load(MODEL_BASE + "chars/" + C.file + ".glb", function (g) {
+      try {
+        var box = new THREE.Box3().setFromObject(g.scene), h = Math.max(0.5, box.max.y - Math.max(0, box.min.y));
+        var hide = {}; WEAPON_PARTS.forEach(function (w) { if (C.keep.indexOf(w) < 0) hide[w] = 1; });
+        MODELS.chars[type] = { scene: g.scene, anims: g.animations, scale: 0.9 / Math.min(h, 2.6), hide: hide, cfg: C };
+        swapModels();
+      } catch (e) {}
+      MODELS.loaded++;
+    }, undefined, function () { MODELS.loaded++; });
+  });
+}
+function clipOf(M, name) { return THREE.AnimationClip.findByName(M.anims, name); }
+function buildFromModel(type) {
+  var M = MODELS.chars[type]; if (!M) return null;
+  try {
+    var g = new THREE.Group();
+    P(g, gPlane, shadowMat, 0.7, 1, 0.7, 0, 0.014, 0);
+    var inner = THREE.SkeletonUtils.clone(M.scene);
+    inner.scale.setScalar(M.scale);
+    inner.traverse(function (o) { if (o.isMesh || o.isSkinnedMesh) { o.frustumCulled = false; if (M.hide[o.name]) o.visible = false; } });
+    g.add(inner);
+    var mixer = new THREE.AnimationMixer(inner), acts = {};
+    [["idle", "Idle"], ["walk", "Walking_A"], ["attack", M.cfg.attack], ["lie", "Lie_Idle"], ["work", "1H_Melee_Attack_Chop"]].forEach(function (a) {
+      var c = clipOf(M, a[1]); if (c) acts[a[0]] = mixer.clipAction(c);
+    });
+    if (M.cfg.lantern) {
+      var w = grp(g, 0.22, 0.3, 0.1);
+      P(w, gCylB, lam(0x5a4632), 0.015, 0.8, 0.015);
+      P(w, gBoxC, bas(0xdff4ff), 0.08, 0.1, 0.08, 0, 0.66, 0.04);
+    }
+    g.userData = { model: true, mixer: mixer, acts: acts, cur: "" };
+    if (acts.idle) { acts.idle.play(); g.userData.cur = "idle"; }
+    return g;
+  } catch (e) { return null; }
+}
+function swapModels() {
+  ents.forEach(function (e) {
+    if (e.dead || !MODELS.chars[e.type] || (e.mesh && e.mesh.userData.model)) return;
+    var nm = buildFromModel(e.type); if (!nm) return;
+    nm.position.copy(e.mesh.position); nm.rotation.y = e.mesh.rotation.y; nm.visible = e.mesh.visible;
+    scene.remove(e.mesh); scene.add(nm); e.mesh = nm;
+    if (e.converted) P(e.mesh, gTorus, bas(0xff7a2f, true), 0.32, 0.32, 0.32, 0, 0.04, 0, Math.PI / 2);
+  });
+}
+function playAct(ud, name) {
+  if (ud.cur === name || !ud.acts[name]) return;
+  var next = ud.acts[name], prev = ud.acts[ud.cur];
+  next.reset(); next.play();
+  if (prev) prev.crossFadeTo(next, 0.18, false);
+  ud.cur = name;
+}
+
 /* walls */
 function rebuildWalls() {
   var cr = 0, cb = 0, cbed = 0, cn = 0, cg = 0, cm = 0, cfo = 0, k;
@@ -1013,19 +1107,22 @@ function rebuildFloors() {
 }
 var henList = [], flameList = [];
 function rebuildDecor() {
-  var cc = 0, cs = 0, cn = 0, cle = 0, cbo = 0, cca = 0, cpo = 0, cba = 0, cdh = 0, cbr = 0, cbars = 0, can = 0;
+  var cc = 0, cs = 0, cn = 0, cle = 0, cbo = 0, cca = 0, cpo = 0, cba = 0, cdh = 0, cbr = 0, cbars = 0, can = 0, pc = {};
+  function pp(k, x, y, z, sc, ry) { if (!PR[k]) return false; var i = pc[k] || 0; put(PR[k], i, x, y, z, sc, sc, sc, ry || 0); pc[k] = i + 1; return true; }
   henList.length = 0; flameList.length = 0;
   for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
     var n = y * W + x; if (tiles[n] !== T_FLOOR || !room[n] || !complete(n)) continue;
     var cx = x + 0.5, cz = y + 0.5, rot = hash(x, y, 9) * TAU;
     switch (room[n]) {
       case R_TREAS:
-        if (tgold[n] > 0.5) { var f = tgold[n] / TILE_STORE; put(imCoin, cc++, cx, 0, cz, 0.22 + 0.16 * f, 0.05 + 0.4 * f, 0.22 + 0.16 * f, rot); }
+        if (tgold[n] > 0.5) { var f = tgold[n] / TILE_STORE; if (!pp(f > 0.66 ? "coinL" : f > 0.33 ? "coinM" : "coinS", cx, 0, cz, 0.3, rot)) put(imCoin, cc++, cx, 0, cz, 0.22 + 0.16 * f, 0.05 + 0.4 * f, 0.22 + 0.16 * f, rot); }
         break;
-      case R_LAIR: put(imStraw, cs++, cx, 0.04, cz, 0.38, 0.1, 0.3, rot); break;
-      case R_HATCH: put(imNest, cn++, cx + 0.18, 0.04, cz - 0.15, 0.14, 0.14, 0.14); henList.push(n); break;
+      case R_LAIR: if (!pp("bed", cx, 0, cz, 0.28, Math.floor(hash(x, y, 9) * 2) * Math.PI / 2)) put(imStraw, cs++, cx, 0.04, cz, 0.38, 0.1, 0.3, rot); break;
+      case R_HATCH: put(imNest, cn++, cx + 0.18, 0.04, cz - 0.15, 0.14, 0.14, 0.14); henList.push(n); if ((x * 3 + y) % 5 === 0) pp("keg", cx - 0.25, 0, cz + 0.25, 0.14, rot); break;
       case R_LIB:
-        if ((x + y) % 2 === 0) {
+        if ((x + y) % 2 === 0 && pp("table", cx, 0, cz, 0.24, Math.floor(hash(x, y, 9) * 4) * Math.PI / 2)) {}
+        else if ((x + y) % 2 !== 0 && pp("candle", cx + 0.15, 0, cz - 0.1, 0.22) && pp("candle", cx - 0.14, 0, cz + 0.16, 0.16)) {}
+        else if ((x + y) % 2 === 0) {
           put(imLectern, cle++, cx, 0, cz, 0.3, 0.42, 0.22, rot);
           put(imBook, cbo, cx, 0.42, cz, 0.26, 0.05, 0.2, rot);
           var hb = hash(x, y, 4); tint(imBook, cbo, hb < 0.33 ? 0.55 : hb < 0.66 ? 0.25 : 0.35, hb < 0.33 ? 0.2 : hb < 0.66 ? 0.35 : 0.25, hb < 0.33 ? 0.18 : hb < 0.66 ? 0.6 : 0.5);
@@ -1036,7 +1133,9 @@ function rebuildDecor() {
         }
         break;
       case R_TRAIN:
-        if ((x + y) % 2 === 0) {
+        if ((x + y) % 2 === 0 && pp("rack", cx, 0, cz, 0.3, Math.floor(hash(x, y, 9) * 4) * Math.PI / 2)) {}
+        else if ((x + y) % 2 !== 0 && (x * 7 + y) % 3 === 0 && pp("barrel", cx, 0, cz, 0.26)) {}
+        else if ((x + y) % 2 === 0) {
           put(imPost, cpo++, cx, 0, cz, 0.045, 0.62, 0.045);
           put(imBar, cba++, cx, 0.46, cz, 0.42, 0.05, 0.05, rot);
           put(imDummyHead, cdh++, cx, 0.68, cz, 0.11, 0.12, 0.11);
@@ -1044,10 +1143,18 @@ function rebuildDecor() {
         break;
       case R_SHRINE: put(imBrazier, cbr++, cx, 0, cz, 0.2, 0.3, 0.2); flameList.push([cx, 0.3, cz, 0.17]); break;
       case R_PRISON:
-        [[-0.42, -0.42], [0.42, -0.42], [-0.42, 0.42], [0.42, 0.42]].forEach(function (q) { put(imBars, cbars++, cx + q[0], 0, cz + q[1], 0.03, 0.9, 0.03); });
+        if (PR.barrier) {
+          for (var dd = 0; dd < 4; dd++) {
+            var bx = x + DIRS[dd][0], by = y + DIRS[dd][1];
+            if (inb(bx, by) && room[by * W + bx] === R_PRISON) continue;
+            pp("barrier", cx + DIRS[dd][0] * 0.45, 0, cz + DIRS[dd][1] * 0.45, 0.25, DIRS[dd][0] !== 0 ? Math.PI / 2 : 0);
+          }
+        } else [[-0.42, -0.42], [0.42, -0.42], [-0.42, 0.42], [0.42, 0.42]].forEach(function (q) { put(imBars, cbars++, cx + q[0], 0, cz + q[1], 0.03, 0.9, 0.03); });
         break;
       case R_WORK:
-        if ((x + y) % 2 === 0) { put(imAnvil, can++, cx, 0, cz, 0.32, 0.26, 0.18, rot); }
+        if ((x + y) % 2 === 0 && pp("table", cx, 0, cz, 0.24, Math.floor(hash(x, y, 9) * 4) * Math.PI / 2)) {}
+        else if ((x + y) % 2 !== 0 && pp("crates", cx, 0, cz, 0.18, rot)) {}
+        else if ((x + y) % 2 === 0) { put(imAnvil, can++, cx, 0, cz, 0.32, 0.26, 0.18, rot); }
         else { put(imBrazier, cbr++, cx, 0, cz, 0.16, 0.22, 0.16); flameList.push([cx, 0.22, cz, 0.12]); }
         break;
     }
@@ -1063,6 +1170,21 @@ function rebuildDecor() {
       var dh = Math.max(0.35, doorHp[tn] / 320); tint(imDoor, cd2, dh, dh, dh); cd2++;
     }
   }
+  if (PR.torch) {
+    for (var ty2 = 1; ty2 < H - 1; ty2++) for (var tx2 = 1; tx2 < W - 1; tx2++) {
+      var wn = ty2 * W + tx2, wt = tiles[wn];
+      if ((wt !== T_ROCK && wt !== T_HWALL && wt !== T_GOLD) || !seen(wn) || hash(tx2, ty2, 21) > 0.22) continue;
+      for (var d2 = 0; d2 < 4; d2++) {
+        var fx2 = tx2 + DIRS[d2][0], fy2 = ty2 + DIRS[d2][1], fn = fy2 * W + fx2;
+        if (tiles[fn] !== T_FLOOR || owner[fn] !== 1) continue;
+        var px2 = tx2 + 0.5 + DIRS[d2][0] * 0.5, pz2 = ty2 + 0.5 + DIRS[d2][1] * 0.5, ry2 = Math.atan2(DIRS[d2][0], DIRS[d2][1]);
+        pp("torch", px2, 0.55, pz2, 0.4, ry2);
+        flameList.push([px2 + DIRS[d2][0] * 0.2, 0.86, pz2 + DIRS[d2][1] * 0.2, 0.08]);
+        break;
+      }
+    }
+  }
+  Object.keys(PR).forEach(function (k) { fin(PR[k], pc[k] || 0); });
   fin(imVent, cv2); fin(imVentGlow, cv2); fin(imMine, cm2); fin(imDoor, cd2); fin(imBars, cbars); fin(imAnvil, can);
   fin(imCoin, cc); fin(imStraw, cs); fin(imNest, cn); fin(imLectern, cle); fin(imBook, cbo); fin(imCandle, cca);
   fin(imPost, cpo); fin(imBar, cba); fin(imDummyHead, cdh); fin(imBrazier, cbr);
@@ -1392,7 +1514,7 @@ function spawnUnit(type, x, z, level, guard) {
     ko: false, prison: -1, cell: -1, carriedBy: 0, claimBy: 0, carryHero: 0, grab: 0, koT: 0, convert: 0, noCapture: false, converted: false
   };
   e.maxhp = Math.round(u.hp * lvlMul(e.level) * (u.side === "cr" ? cfg.crHpMul : 1)); e.hp = e.maxhp;
-  e.mesh = BUILD[type](); e.mesh.scale.setScalar(u.scale || 1); e.mesh.position.set(x, 0, z); scene.add(e.mesh);
+  e.mesh = buildFromModel(type) || BUILD[type](); e.mesh.scale.setScalar(u.scale || 1); e.mesh.position.set(x, 0, z); scene.add(e.mesh);
   e.bar = makeBar(u.side);
   ents.push(e); entById[e.id] = e;
   if (u.side === "cr") peakCr = Math.max(peakCr, countSide("cr"));
@@ -2841,6 +2963,11 @@ function updateEntityMeshes(dt, t) {
     m.rotation.z = e.st === "sleep" || e.ko ? 1.25 : 0;
     var sc = (U.scale || 1) * (1 + Math.max(0, e.flash) * 1.1);
     m.scale.set(sc, sc, sc);
+    if (ud.mixer) {
+      m.rotation.z = 0;
+      playAct(ud, (e.ko || e.st === "sleep") ? "lie" : e.atkAnim > 0 ? "attack" : (e.st === "hdig" || e.st === "hdoor" || e.st === "train") ? "work" : moving ? "walk" : "idle");
+      ud.mixer.update(paused || overlayOpen() ? 0 : dt * Math.min(speed, 2));
+    }
     if (ud.weapon) {
       if (e.atkAnim > 0) { var a = 1 - e.atkAnim / 0.35; ud.weapon.rotation.x = U.drakeWings ? -Math.sin(a * Math.PI) * 0.5 : Math.sin(a * Math.PI) * 1.3; }
       else if (e.st === "dig" || e.st === "hdig" || e.st === "train") ud.weapon.rotation.x = 0.4 + Math.sin(e.anim * 2.2) * 0.9;
@@ -3376,6 +3503,7 @@ function boot(data) {
   if (!resumed) toAttract();
   setTab("rooms"); updateHint();
   resize(); applyOpts();
+  loadModels();
   if (!resumed) showScreen("main");
   if (window.ResizeObserver) new ResizeObserver(resize).observe(viewEl); else window.addEventListener("resize", resize);
   document.addEventListener("visibilitychange", function () { if (document.hidden) save(); });
