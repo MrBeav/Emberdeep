@@ -15,6 +15,7 @@ Every tile your Scuttlers claim catches ember. Ember pays for your spells. On em
 ## Features
 - Digging, claiming, gold and gem mining, and a hand that picks up, drops and slaps creatures
 - Rooms that work once 4 or more tiles are joined: Treasury, Lair, Hatchery, Library, Training Ground, Ember Shrine, Prison and Workshop
+- Rooms grow as they merge: at 16 tiles they become Great rooms with a centerpiece and work 15% better, and at 36 tiles Grand rooms with a bigger, animated centerpiece that work 30% better. Libraries are lined with bookshelves and big ones get a floating magical tome
 - Wooden Bridges (water) and Stone Bridges (water or lava), each unlocked by research
 - Four terrains: Caverns, Waterways, Flooded keep and Lava fields (pick one in Skirmish)
 - 5 creatures, 5 hero types, raids that tunnel toward you, and a garrisoned hero fortress

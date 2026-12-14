@@ -476,6 +476,9 @@ var occP = new Uint8Array(N), occH = new Uint8Array(N);
 var fort = new Uint8Array(N), trap = new Uint8Array(N), trapCd = new Float32Array(N), doorHp = new Float32Array(N), cellOwner = new Int32Array(N), occK = new Int32Array(N), trapTiles = [];
 var roomComp = new Int32Array(N), compSize = [], compTiles = [], roomTotal = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], MIN_ROOM = 4, under = new Uint8Array(N);
 function live(n) { if (room[n] >= R_BRIDGE) return owner[n] === 1; return owner[n] === 1 && room[n] > 0 && roomComp[n] >= 0 && compSize[roomComp[n]] >= MIN_ROOM; }
+function roomTier(n) { if (!room[n] || room[n] >= R_BRIDGE || roomComp[n] < 0) return 0; var z = compSize[roomComp[n]]; return z >= 36 ? 3 : z >= 16 ? 2 : z >= MIN_ROOM ? 1 : 0; }
+function tierBonus(n) { var t = roomTier(n); return t === 3 ? 1.3 : t === 2 ? 1.15 : 1; }
+var TIER_NAMES = ["", "", "Great ", "Grand "];
 function complete(n) { if (room[n] >= R_BRIDGE) return true; return room[n] > 0 && roomComp[n] >= 0 && compSize[roomComp[n]] >= MIN_ROOM; }
 function buildComps() {
   roomComp.fill(-1); compSize.length = 0; compTiles.length = 0;
@@ -964,6 +967,7 @@ var imRoomFloor = inst(gPlane, new THREE.MeshLambertMaterial({ map: roomFloorTex
 var imTrim = inst(gBox, lam(0xffffff), N * 4, true);
 var imCenter = inst(gCylB, lam(0x2a2220), 64, false), imEmblem = inst(gOct, lam(0xffffff, 0x222222), 64, true);
 var imFloor = inst(gPlane, floorMat, N, true), imEmber = inst(gPlane, emberMat, N, false), imLava = inst(gPlane, lavaMat, N, false);
+var imShelf = inst(gBox, lam(0x4a301c), N * 2, false), imBooks = inst(gBox, lam(0xffffff), N * 24, true);
 var imWater = inst(gPlane, new THREE.MeshBasicMaterial({ map: waterTex }), N, false), imDeck = inst(gBox, lam(0x7a5432), N, true), imRail = inst(gBox, lam(0x5a3d22), N * 2, true);
 var imMark = inst(gPlane, markMat, N, false), imNugget = inst(gOct, goldMat, N * 5, false), imGem = inst(gConeB, gemMat, N * 4, false);
 var imCoin = inst(gPile, goldMat, N, false), imStraw = inst(gSphLo, lam(0xa68a4c), N, false), imNest = inst(gNest, lam(0x8a6a3a), N, false);
@@ -1165,21 +1169,117 @@ function rebuildFloors() {
   }
   fin(imFloor, cf); fin(imEmber, ce); fin(imLava, cl); fin(imWater, cw); fin(imDeck, cdk); fin(imRail, crl); fin(imRoomFloor, crf); fin(imTrim, ctr);
   var cc2 = 0;
+  clearCenterpieces();
   for (var i = 0; i < compTiles.length && cc2 < 64; i++) {
     var lst = compTiles[i]; if (lst.length < MIN_ROOM) continue;
     var sx = 0, sz = 0; lst.forEach(function (t) { sx += tcx(t); sz += tcz(t); });
     sx /= lst.length; sz /= lst.length;
     var best = lst[0], bd = 1e9; lst.forEach(function (t) { var dd = Math.hypot(tcx(t) - sx, tcz(t) - sz); if (dd < bd) { bd = dd; best = t; } });
-    var col = ROOMS[room[best]].col, big = Math.min(1.6, 0.8 + lst.length / 30);
-    put(imCenter, cc2, tcx(best), 0, tcz(best), 0.12 * big, 0.55 * big, 0.12 * big);
-    put(imEmblem, cc2, tcx(best), 0.75 * big, tcz(best), 0.12 * big, 0.17 * big, 0.12 * big);
+    var col = ROOMS[room[best]].col, tier = roomTier(best);
+    if (tier >= 2) { buildCenterpiece(room[best], tier, tcx(best), tcz(best)); continue; }
+    put(imCenter, cc2, tcx(best), 0, tcz(best), 0.1, 0.45, 0.1);
+    put(imEmblem, cc2, tcx(best), 0.6, tcz(best), 0.1, 0.14, 0.1);
     tint(imEmblem, cc2, Math.min(1, col[0] * 1.3), Math.min(1, col[1] * 1.3), Math.min(1, col[2] * 1.3)); cc2++;
   }
   fin(imCenter, cc2); fin(imEmblem, cc2);
 }
+var centerG = new THREE.Group(), centerAnims = [], centerLights = [];
+scene.add(centerG);
+for (var cli = 0; cli < 4; cli++) { var cl0 = new THREE.PointLight(0xffffff, 0, 6, 1.6); scene.add(cl0); centerLights.push(cl0); }
+function clearCenterpieces() {
+  while (centerG.children.length) centerG.remove(centerG.children[0]);
+  centerAnims.length = 0; centerLights.forEach(function (l) { l.intensity = 0; l.userData.base = 0; });
+}
+function cpLight(x, y, z, color, power) {
+  for (var i = 0; i < centerLights.length; i++) {
+    var l = centerLights[i];
+    if (!l.userData.base) { l.color.setHex(color); l.position.set(x, y, z); l.userData.base = power; l.intensity = power; return; }
+  }
+}
+function buildCenterpiece(r, tier, x, z) {
+  var g = grp(centerG, x, 0, z), k = tier === 3 ? 1.45 : 1, i;
+  var stone = lam(0x6e6660), stoneD = lam(0x4a4440), wood = lam(0x5a3d22), gold = goldMat;
+  if (r === R_LIB) {
+    P(g, gCylB, stoneD, 0.3 * k, 0.12, 0.3 * k);
+    P(g, gCylB, stone, 0.12 * k, 0.6 * k, 0.12 * k);
+    var bookG = grp(g, 0, 0.62 * k + 0.12, 0);
+    bookG.rotation.x = -0.35;
+    P(bookG, gBoxC, lam(0x4a1f3a), 0.46 * k, 0.04, 0.32 * k);
+    P(bookG, gBoxC, lam(0xefe4cc), 0.2 * k, 0.03, 0.28 * k, -0.11 * k, 0.03, 0, 0, 0, 0.12);
+    P(bookG, gBoxC, lam(0xefe4cc), 0.2 * k, 0.03, 0.28 * k, 0.11 * k, 0.03, 0, 0, 0, -0.12);
+    var orb = P(g, gSph, bas(0xc39bff, true), 0.08 * k, 0.08 * k, 0.08 * k, 0, 1.05 * k + 0.12, 0);
+    centerAnims.push({ o: orb, kind: "bob", base: orb.position.y });
+    var ring = P(g, gTorus, bas(0xb98cff, true), 0.3 * k, 0.3 * k, 0.3 * k, 0, 0.9 * k, 0, Math.PI / 2);
+    centerAnims.push({ o: ring, kind: "spinz", sp: 0.6 });
+    if (tier === 3) {
+      var orbit = grp(g, 0, 1.0 * k, 0);
+      for (i = 0; i < 4; i++) { var a = i / 4 * TAU; P(orbit, gBoxC, lam([0x8a2a2a, 0x2a4a8a, 0x2a6a3a, 0x8a6a2a][i]), 0.14, 0.04, 0.1, Math.cos(a) * 0.65, Math.sin(a * 2) * 0.08, Math.sin(a) * 0.65, 0.3, a, 0); }
+      centerAnims.push({ o: orbit, kind: "spiny", sp: 0.5 });
+      var ring2 = P(g, gTorus, bas(0xe0c8ff, true), 0.5, 0.5, 0.5, 0, 0.35, 0, Math.PI / 2);
+      centerAnims.push({ o: ring2, kind: "spinz", sp: -0.35 });
+    }
+    cpLight(x, 1.4 * k, z, 0xb98cff, tier === 3 ? 1.8 : 1.1);
+  } else if (r === R_TREAS) {
+    P(g, gPile, gold, 0.5 * k, 0.35 * k, 0.5 * k);
+    P(g, gBox, lam(0x6b3f1e), 0.36 * k, 0.24 * k, 0.24 * k, 0.32 * k, 0, 0.2 * k, 0, 0.4);
+    P(g, gBox, gold, 0.38 * k, 0.04, 0.26 * k, 0.32 * k, 0.24 * k, 0.2 * k, 0, 0.4);
+    if (tier === 3) {
+      P(g, gBox, gold, 0.16, 1.2, 0.16, 0, 0.3, 0);
+      var gem = P(g, gOct, lam(0xff5a1f, 0xa02a00), 0.14, 0.2, 0.14, 0, 1.75, 0);
+      centerAnims.push({ o: gem, kind: "spiny", sp: 1.2 });
+      cpLight(x, 1.6, z, 0xffc14a, 1.4);
+    }
+  } else if (r === R_LAIR) {
+    for (i = 0; i < 8; i++) { var la = i / 8 * TAU; P(g, gSphLo, stoneD, 0.1 * k, 0.07, 0.1 * k, Math.cos(la) * 0.32 * k, 0.04, Math.sin(la) * 0.32 * k); }
+    for (i = 0; i < 3; i++) { var fl = P(g, gConeB, bas(i ? 0xff8a2a : 0xffd36b, true), 0.12 * k, (0.45 - i * 0.1) * k, 0.12 * k, (i - 1) * 0.08, 0.02, (i % 2) * 0.06); centerAnims.push({ o: fl, kind: "flick", base: fl.scale.y, ph: i }); }
+    if (tier === 3) { P(g, gCylB, lam(0xd9d2bf), 0.05, 1.3, 0.05, 0.55, 0, 0.55); P(g, gSphLo, lam(0xefe9d8), 0.12, 0.13, 0.12, 0.55, 1.35, 0.55); }
+    cpLight(x, 0.8, z, 0xff8a2a, tier === 3 ? 1.6 : 1.1);
+  } else if (r === R_HATCH) {
+    P(g, gBox, wood, 0.6 * k, 0.4 * k, 0.5 * k);
+    var roof = P(g, gCone, lam(0x8a3a24), 0.5 * k, 0.3 * k, 0.5 * k, 0, 0.55 * k, 0, 0, Math.PI / 4);
+    P(g, gBoxC, lam(0x1a1210), 0.14 * k, 0.18 * k, 0.02, 0, 0.12 * k, 0.26 * k);
+    if (tier === 3) { P(g, gBox, wood, 0.9, 0.1, 0.18, 0, 0, 0.6); P(g, gBox, lam(0xc9b27a), 0.84, 0.03, 0.12, 0, 0.1, 0.6); }
+  } else if (r === R_TRAIN) {
+    var rg = P(g, gTorus, lam(0x8a6a40), 0.75 * k, 0.75 * k, 0.75 * k, 0, 0.03, 0, Math.PI / 2);
+    for (i = 0; i < 4; i++) { var ta = i / 4 * TAU + Math.PI / 4; P(g, gCylB, wood, 0.04, 0.55, 0.04, Math.cos(ta) * 0.75 * k, 0, Math.sin(ta) * 0.75 * k); }
+    if (tier === 3) {
+      P(g, gCylB, stone, 0.3, 0.2, 0.3);
+      P(g, gSph, stone, 0.18, 0.24, 0.15, 0, 0.45, 0); P(g, gSph, stone, 0.12, 0.12, 0.12, 0, 0.78, 0);
+      P(g, gBoxC, lam(0xb9c0c8), 0.05, 0.7, 0.02, 0.2, 0.75, 0.05, 0, 0, -0.3);
+    }
+  } else if (r === R_WORK) {
+    P(g, gBox, stoneD, 0.6 * k, 0.5 * k, 0.5 * k);
+    var mouth = P(g, gBoxC, bas(0xff6a1a, true), 0.3 * k, 0.18 * k, 0.02, 0, 0.18 * k, 0.26 * k);
+    centerAnims.push({ o: mouth, kind: "pulse" });
+    P(g, gCylB, stone, 0.08 * k, 0.6 * k, 0.08 * k, 0.18 * k, 0.5 * k, -0.12 * k);
+    if (tier === 3) { var gear = P(g, gTorus, lam(0x7a7f88), 0.3, 0.3, 0.6, -0.55, 0.55, 0); centerAnims.push({ o: gear, kind: "spinz", sp: 1 }); P(g, gBox, lam(0x2e2f33), 0.4, 0.3, 0.22, 0.55, 0, 0.3); }
+    cpLight(x, 0.6, z + 0.4, 0xff7a2f, tier === 3 ? 1.5 : 1.0);
+  } else if (r === R_PRISON) {
+    var cage = grp(g, 0, 0, 0);
+    P(cage, gCylB, stoneD, 0.32 * k, 0.05, 0.32 * k);
+    for (i = 0; i < 10; i++) { var ca = i / 10 * TAU; P(cage, gCylB, lam(0x55595f), 0.015, 0.85 * k, 0.015, Math.cos(ca) * 0.3 * k, 0, Math.sin(ca) * 0.3 * k); }
+    P(cage, gCone, lam(0x45494f), 0.34 * k, 0.2, 0.34 * k, 0, 0.95 * k, 0);
+    if (tier === 3) for (i = 0; i < 4; i++) { var ch = i / 4 * TAU; P(g, gTorus, lam(0x55595f), 0.06, 0.06, 0.06, Math.cos(ch) * 0.7, 0.05, Math.sin(ch) * 0.7, Math.PI / 2); }
+  } else if (r === R_SHRINE) {
+    P(g, gCylB, stoneD, 0.34 * k, 0.4 * k, 0.34 * k);
+    for (i = 0; i < 3; i++) { var sf = P(g, gConeB, bas(i ? 0xff6a1a : 0xffc14a, true), 0.22 * k, (0.7 - i * 0.15) * k, 0.22 * k, 0, 0.4 * k, 0); centerAnims.push({ o: sf, kind: "flick", base: sf.scale.y, ph: i }); }
+    if (tier === 3) { var cr = P(g, gOct, lam(0xff5a1f, 0xc83a0a), 0.18, 0.3, 0.18, 0, 1.6, 0); centerAnims.push({ o: cr, kind: "spiny", sp: 0.9 }); centerAnims.push({ o: cr, kind: "bob", base: 1.6 }); }
+    cpLight(x, 1.2, z, 0xff6a1a, tier === 3 ? 2 : 1.3);
+  }
+}
+function animateCenterpieces(t) {
+  centerAnims.forEach(function (a, i) {
+    if (a.kind === "bob") a.o.position.y = a.base + Math.sin(t * 1.6 + i) * 0.06;
+    else if (a.kind === "spinz") a.o.rotation.z = t * a.sp;
+    else if (a.kind === "spiny") a.o.rotation.y = t * a.sp;
+    else if (a.kind === "flick") a.o.scale.y = a.base * (1 + 0.2 * Math.sin(t * 11 + a.ph * 2));
+    else if (a.kind === "pulse") a.o.material.opacity = 0.6 + 0.3 * Math.sin(t * 4);
+  });
+  centerLights.forEach(function (l, i) { if (l.userData.base) l.intensity = l.userData.base * (0.85 + 0.15 * Math.sin(t * 3 + i)); });
+}
 var henList = [], flameList = [];
 function rebuildDecor() {
-  var cc = 0, cs = 0, cn = 0, cle = 0, cbo = 0, cca = 0, cpo = 0, cba = 0, cdh = 0, cbr = 0, cbars = 0, can = 0, pc = {};
+  var cc = 0, cs = 0, cn = 0, cle = 0, cbo = 0, cca = 0, cpo = 0, cba = 0, cdh = 0, cbr = 0, cbars = 0, can = 0, csh = 0, cbk = 0, pc = {};
   function pp(k, x, y, z, sc, ry) { if (!PR[k]) return false; var i = pc[k] || 0; put(PR[k], i, x, y, z, sc, sc, sc, ry || 0); pc[k] = i + 1; return true; }
   henList.length = 0; flameList.length = 0;
   for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
@@ -1192,6 +1292,22 @@ function rebuildDecor() {
       case R_LAIR: if (!pp("bed", cx, 0, cz, 0.28, Math.floor(hash(x, y, 9) * 2) * Math.PI / 2)) put(imStraw, cs++, cx, 0.04, cz, 0.38, 0.1, 0.3, rot); break;
       case R_HATCH: put(imNest, cn++, cx + 0.18, 0.04, cz - 0.15, 0.14, 0.14, 0.14); henList.push(n); if ((x * 3 + y) % 5 === 0) pp("keg", cx - 0.25, 0, cz + 0.25, 0.14, rot); break;
       case R_LIB:
+        var shelves = 0;
+        for (var sd = 0; sd < 4 && shelves < 2; sd++) {
+          var sxn = x + DIRS[sd][0], syn = y + DIRS[sd][1], smn = syn * W + sxn;
+          if (inb(sxn, syn) && roomComp[smn] === roomComp[n]) continue;
+          if (inb(sxn, syn) && passable(smn) && hash(x, y, 30 + sd) < 0.35) continue;
+          var along = DIRS[sd][1] !== 0, sx2 = cx + DIRS[sd][0] * 0.36, sz2 = cz + DIRS[sd][1] * 0.36;
+          put(imShelf, csh++, sx2, 0, sz2, along ? 0.92 : 0.22, 1.0, along ? 0.22 : 0.92);
+          for (var row = 0; row < 3; row++) for (var bk = 0; bk < 4; bk++) {
+            var off = -0.33 + bk * 0.22, hgt = 0.16 + hash(x * 7 + bk, y + row, sd) * 0.08, bw = 0.17;
+            put(imBooks, cbk, sx2 + (along ? off : -DIRS[sd][0] * 0.08), 0.1 + row * 0.3, sz2 + (along ? -DIRS[sd][1] * 0.08 : off), along ? bw : 0.12, hgt, along ? 0.12 : bw);
+            var bh = hash(x + bk * 3, y * 5 + row, sd + 7), pal = [[0.55, 0.16, 0.14], [0.18, 0.3, 0.55], [0.22, 0.42, 0.25], [0.55, 0.42, 0.18], [0.38, 0.2, 0.45]][Math.floor(bh * 5)];
+            tint(imBooks, cbk, pal[0], pal[1], pal[2]); cbk++;
+          }
+          shelves++;
+        }
+        if (shelves) break;
         if ((x + y) % 2 === 0 && pp("table", cx, 0, cz, 0.24, Math.floor(hash(x, y, 9) * 4) * Math.PI / 2)) {}
         else if ((x + y) % 2 !== 0 && pp("candle", cx + 0.15, 0, cz - 0.1, 0.22) && pp("candle", cx - 0.14, 0, cz + 0.16, 0.16)) {}
         else if ((x + y) % 2 === 0) {
@@ -1258,6 +1374,7 @@ function rebuildDecor() {
   }
   Object.keys(PR).forEach(function (k) { fin(PR[k], pc[k] || 0); });
   fin(imVent, cv2); fin(imVentGlow, cv2); fin(imMine, cm2); fin(imDoor, cd2); fin(imBars, cbars); fin(imAnvil, can);
+  fin(imShelf, csh); fin(imBooks, cbk);
   fin(imCoin, cc); fin(imStraw, cs); fin(imNest, cn); fin(imLectern, cle); fin(imBook, cbo); fin(imCandle, cca);
   fin(imPost, cpo); fin(imBar, cba); fin(imDummyHead, cdh); fin(imBrazier, cbr);
 }
@@ -2044,13 +2161,13 @@ function updateCreature(e, dt) {
       break;
     case "research":
       if (!workValid(e) || researchIdx >= RESEARCH.length) { releaseWork(e); e.st = "idle"; e.think = 0; break; }
-      researchPts += (u.research || 0.15) * lvlMul(e.level) * dt * cfg.researchMul; gainXp(e, 0.4 * dt);
+      researchPts += (u.research || 0.15) * lvlMul(e.level) * dt * cfg.researchMul * tierBonus(e.work); gainXp(e, 0.4 * dt);
       e.t -= dt; if (e.t <= 0) { e.t = 1.2; burst(e.x, 0.9, e.z, 1, 0xc39bff, 0.6, -0.5); }
       e.think -= dt; if (e.think <= 0) { e.think = 0.8; crInterrupt(e); }
       break;
     case "train":
       if (!workValid(e) || e.level >= 4) { releaseWork(e); e.st = "idle"; e.think = 0; break; }
-      gainXp(e, 5 * dt);
+      gainXp(e, 5 * dt * tierBonus(e.work));
       e.t -= dt;
       if (e.t <= 0) { e.t = 3; if (!spendGold(1)) { releaseWork(e); e.st = "idle"; e.think = 1; break; } }
       e.think -= dt; if (e.think <= 0) { e.think = 0.8; crInterrupt(e); }
@@ -2826,6 +2943,10 @@ function tileText(n) {
   if (t === T_ROCK) return "<b>Rock</b>" + (mark[n] ? "<br><span class='dim'>Marked for digging</span>" : "");
   if (t === T_HWALL) return "<b>Fortress wall</b><br><span class='dim'>Slow to dig</span>";
   var o = owner[n], r = room[n];
+  if (r && r < R_BRIDGE && o === 1 && complete(n)) {
+    var tr = roomTier(n), sz = compSize[roomComp[n]];
+    return "<b>" + TIER_NAMES[tr] + ROOMS[r].name + "</b><br><span class='dim'>" + sz + " tiles" + (tr === 3 ? " · works 30% better" : tr === 2 ? " · works 15% better. Grows grand at 36 tiles" : " · grows great at 16 tiles") + (r === R_TREAS ? " · " + Math.floor(tgold[n]) + " / " + TILE_STORE + " gold here" : "") + "</span>";
+  }
   var base = r ? ROOMS[r].name : o === 1 ? "Ember floor" : o === 2 ? "Hero ground" : "Cold floor";
   if (trap[n]) return "<b>" + TRAPS[trap[n]].name + "</b><br><span class='dim'>" + (trap[n] === 3 ? Math.ceil(doorHp[n]) + " / 320 strength" : trap[n] === 1 && owner[n] !== 1 ? "Doused, so it won't fire" : "Armed") + "</span>";
   if (r && o === 1 && !complete(n)) return "<b>" + ROOMS[r].name + " (unfinished)</b><br><span class='dim'>Join " + MIN_ROOM + " or more tiles together to make it work. This one has " + compSize[roomComp[n]] + "</span>";
@@ -3037,6 +3158,7 @@ $("endNew").addEventListener("click", function () { $("end").hidden = true; ACTS
    Per-frame visuals
    ========================================================= */
 function animateWorld(t, dt) {
+  animateCenterpieces(t);
   emberMat.opacity = 0.42 + 0.16 * Math.sin(t * 1.7);
   if (waterTex.offset) { waterTex.offset.x = (t * 0.012) % 1; waterTex.offset.y = (t * 0.02) % 1; }
   if (lavaTex.offset) { lavaTex.offset.x = (t * 0.03) % 1; lavaTex.offset.y = (t * 0.017) % 1; }
@@ -3651,6 +3773,7 @@ window.__ed = {
   },
   trapAt: function (k, x, y) { var t0 = tool; tool = "trap:" + k; paint.warned = false; placeTrap(idx(x, y), k, true); tool = t0; return trap[idx(x, y)]; },
   bridge: function (r, x, y) { paint.warned = false; buildTile(idx(x, y), r, true); recount(); return { t: tiles[idx(x, y)], r: room[idx(x, y)], o: owner[idx(x, y)] }; },
+  rich: function () { HEART_STORE = 1e7; heartGold = 1e7; },
   tile: function (x, y) { var n = idx(x, y); return { t: tiles[n], o: owner[n], r: room[n], s: struct[n], m: mark[n] }; },
   giveGold: function (a) { return addGoldAny(a); },
   setRaid: function (t) { raidT = t; },
