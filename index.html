@@ -390,13 +390,14 @@ viewEl.appendChild(cv);
    Constants and tables
    ========================================================= */
 var W = 56, H = 56, N = W * H, DX = W - 40, DY = H - 40, AREA = (W * H) / 1600, WALL_H = 1.25, TAU = Math.PI * 2;
-var T_BED = 0, T_ROCK = 1, T_GOLD = 2, T_GEM = 3, T_HWALL = 4, T_LAVA = 5, T_FLOOR = 6;
-var R_TREAS = 1, R_LAIR = 2, R_HATCH = 3, R_LIB = 4, R_TRAIN = 5, R_SHRINE = 6, R_PRISON = 7, R_WORK = 8;
+var T_BED = 0, T_ROCK = 1, T_GOLD = 2, T_GEM = 3, T_HWALL = 4, T_LAVA = 5, T_FLOOR = 6, T_WATER = 7;
+function liquid(t) { return t === T_LAVA || t === T_WATER; }
+var R_TREAS = 1, R_LAIR = 2, R_HATCH = 3, R_LIB = 4, R_TRAIN = 5, R_SHRINE = 6, R_PRISON = 7, R_WORK = 8, R_BRIDGE = 9, R_SBRIDGE = 10;
 var S_HEART = 1, S_PORTAL = 2, S_GATE = 3, S_ALTAR = 4;
 var DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 var DIG_TIME = [0, 1.6, 2.6, 3.4, 7, 0, 0];
 var HEART_STORE = 1500, TILE_STORE = 400, RUN_KEY = "emberdeep-run", META_KEY = "emberdeep-meta", OPT_KEY = "emberdeep-opts";
-var SAVE_KEY = "emberdeep-v2", HELP_KEY = "emberdeep-help-v1";
+var SAVE_KEY = "emberdeep-v3", HELP_KEY = "emberdeep-help-v1";
 var sysReduce = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches), reduceMotion = sysReduce;
 
 var ROOMS = [null,
@@ -407,14 +408,16 @@ var ROOMS = [null,
   { id: 5, name: "Training Ground", cost: 90, col: [0.66, 0.47, 0.31], text: "Creatures train up to level 4. Each trainee costs 1 gold every 3 seconds.", icon: "train", research: "train" },
   { id: 6, name: "Ember Shrine", cost: 120, col: [0.78, 0.31, 0.22], text: "More ember income and storage. Lanterns can't douse ember within 3 tiles.", icon: "shrine", research: "shrine" },
   { id: 7, name: "Prison", cost: 70, col: [0.46, 0.48, 0.52], text: "Each tile holds one hero. Heroes beaten on your ember are knocked out, dragged here by Scuttlers and turn to your side.", icon: "prison", research: "prison" },
-  { id: 8, name: "Workshop", cost: 100, col: [0.55, 0.52, 0.36], text: "Lets you place traps and doors. Every tile supports 2 traps.", icon: "workshop", research: "workshop" }
+  { id: 8, name: "Workshop", cost: 100, col: [0.55, 0.52, 0.36], text: "Lets you place traps and doors. Every tile supports 2 traps.", icon: "workshop", research: "workshop" },
+  { id: 9, name: "Wooden Bridge", cost: 40, col: [0.55, 0.38, 0.22], text: "Build across water, starting from your ember floor. Doesn't need 4 tiles. Won't take lava.", icon: "bridge", research: "bridge", bridge: true },
+  { id: 10, name: "Stone Bridge", cost: 90, col: [0.56, 0.54, 0.5], text: "Build across water or lava, starting from your ember floor. Doesn't need 4 tiles.", icon: "sbridge", research: "stonebridge", bridge: true, lava: true }
 ];
 var TRAPS = [null,
   { id: 1, name: "Flame Vent", cost: 80, icon: "vent", text: "Scorches heroes who step on it for 35. Recharges every 2.5 seconds. Only burns while its tile has ember." },
   { id: 2, name: "Ember Mine", cost: 120, icon: "mine", text: "Bursts once for 120 damage to every hero close by." },
   { id: 3, name: "Iron Door", cost: 100, icon: "door", text: "Your creatures walk through. Heroes have to batter it down." }
 ];
-var RESEARCH = [
+var RESEARCH_BASE = [
   { id: "lash", name: "Ember Lash", pts: 120 },
   { id: "prison", name: "Prison", pts: 170 },
   { id: "train", name: "Training Ground", pts: 200 },
@@ -424,6 +427,13 @@ var RESEARCH = [
   { id: "shrine", name: "Ember Shrine", pts: 500 },
   { id: "quicken", name: "Quicken", pts: 650 }
 ];
+var RESEARCH = RESEARCH_BASE.slice();
+function buildResearch() {
+  var list = RESEARCH_BASE.slice(), t = cfg.terrain;
+  if (t === "water" || t === "flooded" || t === "lava") list.unshift({ id: "bridge", name: "Wooden Bridge", pts: t === "flooded" ? 70 : 100 });
+  if (t === "lava") list.splice(2, 0, { id: "stonebridge", name: "Stone Bridge", pts: 220 });
+  RESEARCH = list;
+}
 var SPELLS = {
   summon: { name: "Summon Scuttler", text: "A new digger crawls up onto your ember floor.", icon: "summon", cost: function () { return 60 + 20 * Math.max(0, countSide("imp") - 4); } },
   rally: { name: "Call to Arms", text: "Every creature marches to the banner and fights there for 90 seconds.", icon: "rally", cost: function () { return 40; } },
@@ -434,7 +444,7 @@ var SPELLS = {
 };
 var SPELL_ORDER = ["summon", "rally", "lash", "mend", "rekindle", "quicken"];
 
-var roomCount = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+var roomCount = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 var UT = {
   scuttler: { side: "imp", name: "Scuttler", hp: 40, dmg: 3, cd: 1.2, range: 0, speed: 3.3, col: "#c49ab8" },
   gnarl: { side: "cr", name: "Gnarl", hp: 110, dmg: 9, cd: 1.0, range: 0, speed: 2.5, wage: 40, research: 0.2, work: [R_TRAIN], weight: 5, col: "#9fb36f",
@@ -464,13 +474,13 @@ var claimP = new Float32Array(N), digP = new Float32Array(N), tgold = new Float3
 var reserved = new Int32Array(N), workRes = new Int32Array(N), bedOwner = new Int32Array(N);
 var occP = new Uint8Array(N), occH = new Uint8Array(N);
 var fort = new Uint8Array(N), trap = new Uint8Array(N), trapCd = new Float32Array(N), doorHp = new Float32Array(N), cellOwner = new Int32Array(N), occK = new Int32Array(N), trapTiles = [];
-var roomComp = new Int32Array(N), compSize = [], compTiles = [], roomTotal = [0, 0, 0, 0, 0, 0, 0, 0, 0], MIN_ROOM = 4;
-function live(n) { return owner[n] === 1 && room[n] > 0 && roomComp[n] >= 0 && compSize[roomComp[n]] >= MIN_ROOM; }
-function complete(n) { return room[n] > 0 && roomComp[n] >= 0 && compSize[roomComp[n]] >= MIN_ROOM; }
+var roomComp = new Int32Array(N), compSize = [], compTiles = [], roomTotal = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], MIN_ROOM = 4, under = new Uint8Array(N);
+function live(n) { if (room[n] >= R_BRIDGE) return owner[n] === 1; return owner[n] === 1 && room[n] > 0 && roomComp[n] >= 0 && compSize[roomComp[n]] >= MIN_ROOM; }
+function complete(n) { if (room[n] >= R_BRIDGE) return true; return room[n] > 0 && roomComp[n] >= 0 && compSize[roomComp[n]] >= MIN_ROOM; }
 function buildComps() {
   roomComp.fill(-1); compSize.length = 0; compTiles.length = 0;
   for (var n = 0; n < N; n++) {
-    if (roomComp[n] >= 0 || !room[n] || owner[n] !== 1 || tiles[n] !== T_FLOOR) continue;
+    if (roomComp[n] >= 0 || !room[n] || room[n] >= R_BRIDGE || owner[n] !== 1 || tiles[n] !== T_FLOOR) continue;
     var id = compSize.length, r = room[n], stack = [n], list = [];
     roomComp[n] = id;
     while (stack.length) {
@@ -583,13 +593,13 @@ function shrineProtected(n) {
 
 /* gold */
 function recount() {
-  ownedCount = 0; for (var r = 0; r < 9; r++) roomCount[r] = 0; treasTiles.length = 0;
+  ownedCount = 0; for (var r = 0; r < 11; r++) roomCount[r] = 0; treasTiles.length = 0;
   for (var n = 0; n < N; n++) {
     if (tiles[n] !== T_FLOOR || owner[n] !== 1) continue;
     ownedCount++;
   }
   buildComps();
-  for (r = 0; r < 9; r++) roomTotal[r] = 0;
+  for (r = 0; r < 11; r++) roomTotal[r] = 0;
   for (n = 0; n < N; n++) {
     if (!room[n] || owner[n] !== 1 || tiles[n] !== T_FLOOR) continue;
     roomTotal[room[n]]++;
@@ -695,7 +705,9 @@ function pathFromD(goal) { var p = []; for (var c = goal; c !== -1; c = dprev[c]
 function genMap(s) {
   var r = mulberry(s), x, y, i;
   tiles.fill(T_ROCK); owner.fill(0); room.fill(0); struct.fill(0); mark.fill(0);
-  claimP.fill(0); digP.fill(0); tgold.fill(0); douseP.fill(0); reserved.fill(0); workRes.fill(0); bedOwner.fill(0);
+  claimP.fill(0); digP.fill(0); tgold.fill(0); douseP.fill(0); reserved.fill(0); workRes.fill(0); bedOwner.fill(0); under.fill(0);
+  var TER = cfg.terrain || "caverns", PX = 8, PY = 20 + DY;
+  if (TER === "flooded") { PX = 13; PY = 43 + DY - 16; }
   trap.fill(0); trapCd.fill(0); doorHp.fill(0); cellOwner.fill(0); fort.fill(0);
   for (x = 0; x < W; x++) { tiles[idx(x, 0)] = T_BED; tiles[idx(x, H - 1)] = T_BED; }
   for (y = 0; y < H; y++) { tiles[idx(0, y)] = T_BED; tiles[idx(W - 1, y)] = T_BED; }
@@ -703,7 +715,7 @@ function genMap(s) {
     if (x < 2 || y < 2 || x > W - 3 || y > H - 3) return false;
     if (x >= 23 + DX && y <= 17) return false;
     if (Math.abs(x - 7) < 5 && Math.abs(y - 32 - DY) < 5) return false;
-    if (Math.abs(x - 8) < 3 && Math.abs(y - 20 - DY) < 3) return false;
+    if (Math.abs(x - PX) < 3 && Math.abs(y - PY) < 3) return false;
     return true;
   }
   function walk(x, y, len, type) {
@@ -712,7 +724,9 @@ function genMap(s) {
       var d = DIRS[Math.floor(r() * 4)]; x += d[0]; y += d[1];
     }
   }
-  for (i = 0; i < Math.round(5 * AREA); i++) walk(3 + Math.floor(r() * (W - 6)), 3 + Math.floor(r() * (H - 6)), 4 + Math.floor(r() * 5), T_LAVA);
+  var nLava = TER === "lava" ? 9 : 0, nWater = TER === "water" ? 13 : TER === "flooded" ? 6 : TER === "lava" ? 4 : 0;
+  for (i = 0; i < Math.round(nLava * AREA); i++) walk(3 + Math.floor(r() * (W - 6)), 3 + Math.floor(r() * (H - 6)), 5 + Math.floor(r() * 6), T_LAVA);
+  for (i = 0; i < Math.round(nWater * AREA); i++) walk(3 + Math.floor(r() * (W - 6)), 3 + Math.floor(r() * (H - 6)), 5 + Math.floor(r() * 6), T_WATER);
   for (i = 0; i < Math.round(cfg.goldVeins * AREA); i++) walk(2 + Math.floor(r() * (W - 4)), 2 + Math.floor(r() * (H - 4)), 3 + Math.floor(r() * 5), T_GOLD);
   walk(12, 27 + DY, 6, T_GOLD); walk(4, 26 + DY, 5, T_GOLD); walk(13, 22 + DY, 5, T_GOLD);
   var g1x = 13 + Math.floor(r() * 3), g1y = 31 + DY + Math.floor(r() * 4);
@@ -733,8 +747,28 @@ function genMap(s) {
   struct[idx(31 + DX, 7)] = S_ALTAR; struct[idx(31 + DX, 12)] = S_GATE;
   for (y = 30 + DY; y <= 34 + DY; y++) for (x = 5; x <= 9; x++) { tiles[idx(x, y)] = T_FLOOR; owner[idx(x, y)] = 1; }
   struct[idx(7, 32 + DY)] = S_HEART;
-  for (y = 19 + DY; y <= 21 + DY; y++) for (x = 7; x <= 9; x++) { tiles[idx(x, y)] = T_FLOOR; owner[idx(x, y)] = 0; }
-  struct[idx(8, 20 + DY)] = S_PORTAL;
+  var HX = 7, HY = 32 + DY;
+  if (TER === "flooded") {
+    for (y = 1; y < H - 1; y++) for (x = 1; x < W - 1; x++) {
+      var dd = Math.hypot(x - HX, y - HY), ang = Math.atan2(y - HY, x - HX);
+      if (dd < 9 || dd > 11.6) continue;
+      if (Math.abs(ang + Math.PI / 4) < 0.3) continue;
+      var tt = tiles[idx(x, y)];
+      if (tt === T_ROCK || tt === T_GOLD || tt === T_LAVA) tiles[idx(x, y)] = T_WATER;
+    }
+  }
+  if (TER === "lava") {
+    var fords = [W * 0.32 + H * 0.5, W * 0.68 + H * 0.5];
+    for (y = 1; y < H - 1; y++) for (x = 1; x < W - 1; x++) {
+      var u = x - y, sum = x + y;
+      if (u < -2 || u > 1) continue;
+      if (Math.abs(sum - fords[0]) < 1.5 || Math.abs(sum - fords[1]) < 1.5) continue;
+      var tl = tiles[idx(x, y)];
+      if (tl === T_ROCK || tl === T_GOLD || tl === T_WATER) tiles[idx(x, y)] = T_LAVA;
+    }
+  }
+  for (y = PY - 1; y <= PY + 1; y++) for (x = PX - 1; x <= PX + 1; x++) { tiles[idx(x, y)] = T_FLOOR; owner[idx(x, y)] = 0; }
+  struct[idx(PX, PY)] = S_PORTAL;
 }
 function findStructs() {
   for (var n = 0; n < N; n++) {
@@ -830,6 +864,14 @@ var lavaTex = mkTex(128, function (c, s) {
   blot(c, s, r, 40, "rgba(255,190,60,.55)", "rgba(110,15,5,.45)", 0.04, 0.16);
 });
 lavaTex.wrapS = lavaTex.wrapT = THREE.RepeatWrapping;
+var waterTex = mkTex(128, function (c, s) {
+  var r = mulberry(43);
+  c.fillStyle = "#1d4f66"; c.fillRect(0, 0, s, s);
+  blot(c, s, r, 34, "rgba(140,210,230,.22)", "rgba(5,25,40,.35)", 0.04, 0.16);
+  c.strokeStyle = "rgba(190,235,245,.25)"; c.lineWidth = 2;
+  for (var i = 0; i < 6; i++) { var y0 = r() * s; c.beginPath(); c.moveTo(0, y0); c.bezierCurveTo(s * 0.3, y0 - 6, s * 0.6, y0 + 6, s, y0); c.stroke(); }
+});
+waterTex.wrapS = waterTex.wrapT = THREE.RepeatWrapping;
 var hatchTex = mkTex(64, function (c, s) {
   c.fillStyle = "rgba(255,170,70,.22)"; c.fillRect(0, 0, s, s);
   c.strokeStyle = "rgba(255,190,90,.85)"; c.lineWidth = 3.5;
@@ -922,6 +964,7 @@ var imRoomFloor = inst(gPlane, new THREE.MeshLambertMaterial({ map: roomFloorTex
 var imTrim = inst(gBox, lam(0xffffff), N * 4, true);
 var imCenter = inst(gCylB, lam(0x2a2220), 64, false), imEmblem = inst(gOct, lam(0xffffff, 0x222222), 64, true);
 var imFloor = inst(gPlane, floorMat, N, true), imEmber = inst(gPlane, emberMat, N, false), imLava = inst(gPlane, lavaMat, N, false);
+var imWater = inst(gPlane, new THREE.MeshBasicMaterial({ map: waterTex }), N, false), imDeck = inst(gBox, lam(0x7a5432), N, true), imRail = inst(gBox, lam(0x5a3d22), N * 2, true);
 var imMark = inst(gPlane, markMat, N, false), imNugget = inst(gOct, goldMat, N * 5, false), imGem = inst(gConeB, gemMat, N * 4, false);
 var imCoin = inst(gPile, goldMat, N, false), imStraw = inst(gSphLo, lam(0xa68a4c), N, false), imNest = inst(gNest, lam(0x8a6a3a), N, false);
 var imHen = inst(gSphLo, lam(0xefe8dc), N, false), imHenHead = inst(gSphLo, lam(0xefe8dc), N, false), imComb = inst(gBoxC, lam(0xd23a2a), N, false);
@@ -1039,7 +1082,7 @@ function rebuildWalls() {
         for (k = 0; k < 3; k++) { var ds = 0.05 + hash(x, y, 80 + k) * 0.04; put(imNuggetDim, cnd++, cx + (hash(x, y, 60 + k) - 0.5) * 0.7, WALL_H, cz + (hash(x, y, 65 + k) - 0.5) * 0.7, ds, ds, ds, hash(x, y, 95 + k) * 3); }
       } else tint(imFog, cfo, fv, fv * 0.9, fv * 0.85);
       cfo++; continue; }
-    if (t === T_FLOOR || t === T_LAVA) continue;
+    if (t === T_FLOOR || liquid(t)) continue;
     if (t === T_BED) { put(imBed, cbed++, cx, 0, cz, 1, WALL_H + 0.3, 1); continue; }
     var h = wallH(n), mk = mark[n];
     if (t === T_HWALL) {
@@ -1079,11 +1122,25 @@ function rebuildWalls() {
   fin(imFog, cfo); fin(imNuggetDim, cnd); fin(imFort, cfr); fin(imRock, cr); fin(imBrick, cb); fin(imBed, cbed); fin(imNugget, cn); fin(imGem, cg); fin(imMark, cm);
 }
 function rebuildFloors() {
-  var cf = 0, ce = 0, cl = 0, crf = 0, ctr = 0;
+  var cf = 0, ce = 0, cl = 0, crf = 0, ctr = 0, cw = 0, cdk = 0, crl = 0;
   for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
     var n = y * W + x, t = tiles[n], cx = x + 0.5, cz = y + 0.5;
     if (!seen(n)) continue;
     if (t === T_LAVA) { put(imLava, cl++, cx, -0.02, cz, 1, 1, 1); continue; }
+    if (t === T_WATER) { put(imWater, cw++, cx, -0.05, cz, 1, 1, 1); continue; }
+    if (t === T_FLOOR && room[n] >= R_BRIDGE) {
+      if (under[n] === T_LAVA) put(imLava, cl++, cx, -0.02, cz, 1, 1, 1); else put(imWater, cw++, cx, -0.05, cz, 1, 1, 1);
+      var stone = room[n] === R_SBRIDGE, dkc = stone ? [0.6, 0.58, 0.54] : [0.62, 0.44, 0.27], dk = owner[n] === 1 ? 1 : 0.6;
+      put(imDeck, cdk, cx, 0, cz, 1, 0.06, 1, stone ? 0 : (hash(x, y, 3) > 0.5 ? 0 : Math.PI / 2)); tint(imDeck, cdk, dkc[0] * dk, dkc[1] * dk, dkc[2] * dk); cdk++;
+      for (var bd2 = 0; bd2 < 4; bd2++) {
+        var bx2 = x + DIRS[bd2][0], by2 = y + DIRS[bd2][1]; if (!inb(bx2, by2)) continue;
+        if (!liquid(tiles[by2 * W + bx2])) continue;
+        put(imRail, crl, cx + DIRS[bd2][0] * 0.46, 0.06, cz + DIRS[bd2][1] * 0.46, DIRS[bd2][1] !== 0 ? 1 : 0.07, 0.16, DIRS[bd2][1] !== 0 ? 0.07 : 1);
+        tint(imRail, crl, dkc[0] * 0.7, dkc[1] * 0.7, dkc[2] * 0.7); crl++;
+      }
+      if (owner[n] === 1) put(imEmber, ce++, cx, 0.07, cz, 1, 1, 1);
+      continue;
+    }
     if (t !== T_FLOOR) continue;
     var o = owner[n], r = room[n];
     if (r && complete(n)) {
@@ -1106,7 +1163,7 @@ function rebuildFloors() {
     cf++;
     if (o === 1) put(imEmber, ce++, cx, 0.008, cz, 1, 1, 1, Math.floor(hash(x, y, 7) * 4) * Math.PI / 2);
   }
-  fin(imFloor, cf); fin(imEmber, ce); fin(imLava, cl); fin(imRoomFloor, crf); fin(imTrim, ctr);
+  fin(imFloor, cf); fin(imEmber, ce); fin(imLava, cl); fin(imWater, cw); fin(imDeck, cdk); fin(imRail, crl); fin(imRoomFloor, crf); fin(imTrim, ctr);
   var cc2 = 0;
   for (var i = 0; i < compTiles.length && cc2 < 64; i++) {
     var lst = compTiles[i]; if (lst.length < MIN_ROOM) continue;
@@ -2313,6 +2370,14 @@ function slap(e) {
 function buildTile(n, r, first) {
   var R = ROOMS[r];
   if (!roomUnlocked(r)) { if (first) toast("Research the " + R.name + " in a Library first."); return; }
+  if (R.bridge) {
+    var tb = tiles[n];
+    if (!(tb === T_WATER || (tb === T_LAVA && R.lava))) { if (first) toast(tb === T_LAVA ? "Wooden bridges would burn. Lava needs a Stone Bridge." : "Bridges go on water" + (R.lava ? " or lava." : ".")); return; }
+    if (!adjOwned(n)) { if (first) toast("Start a bridge next to your ember floor and build outwards."); return; }
+    if (!spendGold(roomCost(r))) { if (!paint.warned) { paint.warned = true; toast("A " + R.name + " tile costs " + roomCost(r) + " gold."); } return; }
+    under[n] = tb; tiles[n] = T_FLOOR; owner[n] = 1; room[n] = r; explored[n] = 1; mapDirty = true; wallDirty = true;
+    burst(tcx(n), 0.2, tcz(n), 6, R.lava ? 0x9a948a : 0x9a6a3a, 1.4); return;
+  }
   if (tiles[n] !== T_FLOOR || owner[n] !== 1 || struct[n]) { if (first) toast(owner[n] === 1 && tiles[n] === T_FLOOR ? "A room can't go there." : "Build on your ember floor. Scuttlers claim dug floor for you."); return; }
   if (room[n] === r) return;
   if (room[n]) { if (first) toast("Sell this room tile first."); return; }
@@ -2326,7 +2391,12 @@ function sellTile(n, first) {
   }
   var r = room[n];
   if (!r) { if (first) toast("Pick a room tile to sell."); return; }
-  if (owner[n] !== 1) { if (first) toast("Reclaim this tile before you sell it."); return; }
+  if (owner[n] !== 1 && r < R_BRIDGE) { if (first) toast("Reclaim this tile before you sell it."); return; }
+  if (r >= R_BRIDGE) {
+    if (occP[n] || occH[n]) { if (first) toast("Something is standing on that bridge."); return; }
+    tiles[n] = under[n] || T_WATER; under[n] = 0; room[n] = 0; owner[n] = 0; recount(); mapDirty = true; wallDirty = true;
+    var bb = addGoldAny(Math.floor(roomCost(r) / 2)); floater(tcx(n), 0.6, tcz(n), "+" + bb, "#f2b544"); return;
+  }
   var g = tgold[n]; tgold[n] = 0; room[n] = 0;
   if (workRes[n]) { var w = entById[workRes[n]]; if (w) { w.work = -1; if (w.st === "research" || w.st === "train") w.st = "idle"; } workRes[n] = 0; }
   if (bedOwner[n]) { var b = entById[bedOwner[n]]; if (b) b.bed = -1; bedOwner[n] = 0; }
@@ -2422,7 +2492,7 @@ function pickTile(sx, sy) {
     var px = camP[0] + d[0] * t, py = camP[1] + d[1] * t, pz = camP[2] + d[2] * t, X = Math.floor(px), Z = Math.floor(pz);
     if (inb(X, Z)) {
       var n = Z * W + X, tt = tiles[n];
-      if ((tt !== T_FLOOR && tt !== T_LAVA) || !seen(n)) {
+      if ((tt !== T_FLOOR && !liquid(tt)) || !seen(n)) {
         var h = tt === T_BED ? WALL_H + 0.3 : wallH(n) + (tt === T_HWALL ? 0.1 : 0);
         if (py <= h) return n;
       }
@@ -2473,6 +2543,8 @@ var IC = {
   vent: svg('<path d="M4 18h16M6 14h12"/><path d="M12 3c2 2.5 3 4 3 6a3 3 0 0 1-6 0c0-1.5 1-2.6 3-6z"/>'),
   mine: svg('<circle cx="12" cy="13" r="5"/><path d="M12 3v3M12 20v1M4 13H3M21 13h-1M6.3 7.3l1.5 1.5M17.7 7.3l-1.5 1.5"/>'),
   door: svg('<path d="M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16M4 21h16M9 3v18M15 3v18"/>'),
+  bridge: svg('<path d="M3 15h18M5 15v4M19 15v4M3 11c4-4 14-4 18 0M8 9v6M12 8v7M16 9v6"/>'),
+  sbridge: svg('<path d="M3 13h18v3H3zM5 16v4M19 16v4M7 13a5 5 0 0 1 10 0"/>'),
   research: svg('<path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2h12.4a1.5 1.5 0 0 0 1.3-2L14 9V3"/>'),
   pay: svg('<circle cx="12" cy="12" r="8"/><path d="M12 8v8M9.5 10.5c0-1 1-1.5 2.5-1.5s2.5.6 2.5 1.6c0 2.4-5 1.4-5 3.8 0 1 1 1.6 2.5 1.6s2.5-.5 2.5-1.5"/>')
 };
@@ -2514,7 +2586,7 @@ function buildStrip() {
   stripEl.innerHTML = ""; cards = [];
   var k = 1;
   if (tab === "rooms") {
-    for (var r = 1; r <= 8; r++) (function (r, key) {
+    for (var r = 1; r <= 10; r++) (function (r, key) {
       var R = ROOMS[r];
       addCard({ icon: IC[R.icon], key: key, act: function () { if (!roomUnlocked(r)) { toast("Research the " + R.name + " in a Library first."); return; } setTool("room:" + r); },
         update: function () {
@@ -2657,6 +2729,8 @@ function objectiveBase() {
   if (roomCount[R_HATCH] === 0) return "Build a Hatchery of at least 4 joined tiles so your creatures can eat.";
   if (roomCount[R_TREAS] === 0) return "Build a Treasury to store gold, then mark gold seams for your Scuttlers to mine.";
   if (roomCount[R_LIB] < 6) return "Build a Library of 6 tiles. Mothwitches come for it and research new spells.";
+  if ((cfg.terrain === "flooded") && !unlocked.bridge) return "Water surrounds your keep. Build a Library and research the Wooden Bridge to reach the gold beyond.";
+  if (cfg.terrain === "lava" && unlocked.bridge && !unlocked.stonebridge) return "Lava blocks the way. Keep researching to unlock the Stone Bridge.";
   if (roomCount[R_PRISON] === 0 && unlocked.prison) return "Build a Prison of at least 4 tiles. Heroes beaten on your ember will be dragged there and turn to your side.";
   if (waveNo === 0 && !countSide("hero_raid")) return "Get ready for the first raid. Lanternbearers douse your ember, and your creatures fight harder on it.";
   return "Burn the Sun Altar in the fortress to the north-east. Claim a path to it, then cast Call to Arms near the altar.";
@@ -2692,9 +2766,10 @@ function drawMinimap() {
     else if (t === T_GEM) c = "#7d4fb3";
     else if (t === T_HWALL) c = "#8f897c";
     else if (t === T_LAVA) c = "#d4420f";
+    else if (t === T_WATER) c = "#235a75";
     else {
       var o = owner[n];
-      if (o === 1) c = room[n] ? ["", "#d9a640", "#9a6f7a", "#a99a50", "#6f74b8", "#b07a4a", "#d0503a", "#7c828c", "#949259"][room[n]] : "#b5552a";
+      if (o === 1) c = room[n] ? ["", "#d9a640", "#9a6f7a", "#a99a50", "#6f74b8", "#b07a4a", "#d0503a", "#7c828c", "#949259", "#8a5a30", "#8f8b84"][room[n]] : "#b5552a";
       else if (o === 2) c = "#d8d4c8";
       else c = room[n] ? "#5a4a40" : "#5c5048";
     }
@@ -2742,7 +2817,9 @@ function tileText(n) {
   if (struct[n] === S_PORTAL) return "<b>Portal</b><br><span class='dim'>" + (owner[n] === 1 ? "Yours. Creatures arrive here" : "Claim it to open it") + "</span>";
   if (struct[n] === S_GATE) return "<b>Hero gate</b><br><span class='dim'>Raids march out of here</span>";
   if (t === T_BED) return "<b>Bedrock</b>";
-  if (t === T_LAVA) return "<b>Lava</b>";
+  if (t === T_LAVA) return "<b>Lava</b><br><span class='dim'>Only a Stone Bridge can cross it</span>";
+  if (t === T_WATER) return "<b>Water</b><br><span class='dim'>Build a bridge to cross it</span>";
+  if (room[n] >= R_BRIDGE) return "<b>" + ROOMS[room[n]].name + "</b><br><span class='dim'>Over " + (under[n] === T_LAVA ? "lava" : "water") + "</span>";
   if (t === T_GOLD) return "<b>Gold seam</b>" + (mark[n] ? "<br><span class='dim'>Marked for digging</span>" : "");
   if (t === T_GEM) return "<b>Gem seam</b><br><span class='dim'>Never runs out" + (mark[n] ? ". Marked for mining" : "") + "</span>";
   if (t === T_ROCK && fort[n]) return "<b>Fortified wall</b><br><span class='dim'>Heroes take about five times longer to break through</span>" + (mark[n] ? "<br><span class='dim'>Marked for digging</span>" : "");
@@ -2768,7 +2845,7 @@ function applyTile(n, first) {
     var t = tiles[n];
     if (paint.mode === 1) {
       if (impDiggable(t)) { if (!mark[n]) { mark[n] = 1; wallDirty = true; } }
-      else if (first) toast(t === T_BED ? "Bedrock can't be dug." : t === T_LAVA ? "Lava can't be dug." : "Mark rock to dig it out.");
+      else if (first) toast(t === T_BED ? "Bedrock can't be dug." : t === T_LAVA ? "Lava can't be dug. Cross it with a Stone Bridge." : t === T_WATER ? "Water can't be dug. Cross it with a bridge." : "Mark rock to dig it out.");
     } else if (mark[n]) { mark[n] = 0; wallDirty = true; }
   } else if (tool === "sell") sellTile(n, first);
   else if (tool.indexOf("room:") === 0) buildTile(n, +tool.slice(5), first);
@@ -2961,6 +3038,7 @@ $("endNew").addEventListener("click", function () { $("end").hidden = true; ACTS
    ========================================================= */
 function animateWorld(t, dt) {
   emberMat.opacity = 0.42 + 0.16 * Math.sin(t * 1.7);
+  if (waterTex.offset) { waterTex.offset.x = (t * 0.012) % 1; waterTex.offset.y = (t * 0.02) % 1; }
   if (lavaTex.offset) { lavaTex.offset.x = (t * 0.03) % 1; lavaTex.offset.y = (t * 0.017) % 1; }
   var i, n;
   for (i = 0; i < henList.length; i++) {
@@ -3045,11 +3123,11 @@ function updateHover() {
   hoverEnt = e;
   if (e) { selRing.visible = true; selRing.position.set(e.x + e.ox, 0.03, e.z + e.oz); var rs = 0.3 * (UT[e.type].scale || 1); selRing.scale.set(rs, rs, rs); }
   if (n >= 0 && (isPaintTool(tool) || tool.indexOf("spell:") === 0 || (tool === "hand" && held.length))) {
-    var t = tiles[n], y = (t === T_FLOOR || t === T_LAVA) ? 0.02 : (t === T_BED ? WALL_H + 0.32 : wallH(n) + (t === T_HWALL ? 0.12 : 0.02)), ok = true;
+    var t = tiles[n], y = (t === T_FLOOR || liquid(t)) ? 0.02 : (t === T_BED ? WALL_H + 0.32 : wallH(n) + (t === T_HWALL ? 0.12 : 0.02)), ok = true;
     if (tool === "dig") ok = impDiggable(t);
     else if (tool === "sell") ok = (room[n] > 0 && owner[n] === 1) || trap[n] > 0;
     else if (tool.indexOf("trap:") === 0) ok = t === T_FLOOR && owner[n] === 1 && !room[n] && !struct[n] && !trap[n] && roomCount[R_WORK] > 0;
-    else if (tool.indexOf("room:") === 0) ok = t === T_FLOOR && owner[n] === 1 && !room[n] && !struct[n];
+    else if (tool.indexOf("room:") === 0) { var RR = ROOMS[+tool.slice(5)]; ok = RR.bridge ? ((t === T_WATER || (t === T_LAVA && RR.lava)) && adjOwned(n)) : (t === T_FLOOR && owner[n] === 1 && !room[n] && !struct[n]); }
     else if (tool === "hand" || tool === "spell:summon") ok = passable(n) && owner[n] === 1;
     hoverMesh.visible = true; hoverMesh.position.set(tcx(n), y, tcz(n));
     hoverMat.color.setHex(ok ? 0xffb347 : 0xff5a4a);
@@ -3078,10 +3156,12 @@ function updateHover() {
 function defaultCfg() {
   return { startGold: 1500, heartHp: 1500, altarHp: 2200, imps: 4, firstRaid: 330, raidInterval: 200, raidSize: 0, raidLvl: 0, garrisonLvl: 3,
     goldVeins: 18, manaMul: 1, portalMul: 1, wageMul: 1, roomMul: 1, researchMul: 1, claimMul: 1, goldMul: 1, crHpMul: 1, crSpeedMul: 1,
-    burnMul: 1, lanternGold: 0, gnarlBoom: false, surviveRaids: 0, partyLantern: false, unlock: [], label: "", fog: true };
+    burnMul: 1, lanternGold: 0, gnarlBoom: false, surviveRaids: 0, partyLantern: false, unlock: [], label: "", fog: true, terrain: "caverns" };
 }
 function roomCost(r) { return Math.round(ROOMS[r].cost * cfg.roomMul); }
-var RUN_DEPTHS = 5, endWin = false;
+var RUN_DEPTHS = 10, endWin = false;
+function depthTerrain(d) { return d <= 4 ? "caverns" : d <= 6 ? "water" : d === 7 ? "flooded" : "lava"; }
+var TERRAIN_NAMES = { caverns: "Caverns", water: "Waterways", flooded: "Flooded keep", lava: "Lava fields" };
 var UPGRADES = [
   { id: "coffers", name: "Deep Coffers", text: "Start every depth with 300 more gold per rank.", max: 5, cost: [15, 25, 40, 60, 85] },
   { id: "heart", name: "Kindled Heart", text: "Your dungeon heart has 250 more health per rank.", max: 4, cost: [15, 30, 50, 75] },
@@ -3145,7 +3225,7 @@ function skirmishCfg(k) {
   var c = defaultCfg(); Object.assign(c, DIFF[k.diff] || {});
   c.startGold = { low: 1000, normal: 1500, high: 3000 }[k.gold] || 1500;
   c.goldVeins = { sparse: 10, normal: 18, rich: 28 }[k.map] || 18;
-  c.surviveRaids = k.win === "survive" ? 6 : 0; c.label = "Skirmish"; c.fog = k.fog !== "off";
+  c.surviveRaids = k.win === "survive" ? 6 : 0; c.label = "Skirmish"; c.fog = k.fog !== "off"; c.terrain = k.terrain || "caverns";
   return c;
 }
 function startSkirmish() {
@@ -3158,8 +3238,9 @@ function campaignCfg() {
   c.startGold = 1500 + 300 * upLvl("coffers"); c.heartHp = 1500 + 250 * upLvl("heart"); c.imps = 4 + upLvl("swarm");
   c.manaMul = 1 + 0.15 * upLvl("well"); c.portalMul = 1 - 0.1 * upLvl("lure");
   c.unlock = ["lash", "train", "mend"].slice(0, upLvl("lore"));
-  c.raidLvl = d - 1; c.garrisonLvl = 2 + Math.ceil(d / 2); c.firstRaid = Math.max(200, 330 - 20 * (d - 1)); c.raidInterval = Math.max(140, 200 - 12 * (d - 1));
-  c.altarHp = 1600 + 300 * d; c.surviveRaids = 4;
+  c.terrain = depthTerrain(d);
+  c.raidLvl = Math.floor((d - 1) * 0.7); c.garrisonLvl = 2 + Math.ceil(d / 3); c.firstRaid = Math.max(200, 330 - 20 * (d - 1)); c.raidInterval = Math.max(140, 200 - 12 * (d - 1));
+  c.altarHp = 1600 + 200 * d; c.surviveRaids = 4;
   if (d >= RUN_DEPTHS) { c.altarHp = 3600; c.garrisonLvl += 1; c.surviveRaids = 0; c.label = "The Grand Cathedral"; }
   else { NODES[run.node].mod(c); c.label = NODES[run.node].name; }
   run.bargains.forEach(function (id) { var b = BARGAINS.filter(function (x) { return x.id === id; })[0]; if (b) b.apply(c); });
@@ -3246,7 +3327,7 @@ var SCREENS = {
   },
   campaign: function () {
     var inRun = !!readJSON(RUN_KEY) || (function () { var d = readJSON(SAVE_KEY); return !!(d && d.mode === "campaign"); })();
-    var h = '<div class="sheet-head"><div><h2>Campaign</h2><p>A run is ' + RUN_DEPTHS + " depths. Clear each one by burning its Sun Altar or surviving 4 raids. Then pick a bargain and choose your next depth. Your best creatures and some gold come with you. The last depth is the Grand Cathedral, and only burning its altar will do.</p></div>" + shardsHtml(meta.shards) + "</div>";
+    var h = '<div class="sheet-head"><div><h2>Campaign</h2><p>A run is ' + RUN_DEPTHS + " depths. Depths 1 to 4 are open caverns. From depth 5 water cuts through the rock, depth 7 is a keep surrounded by water, and the last depths are lava fields. Research bridges to cross them. Clear each depth by burning its Sun Altar or surviving 4 raids. Then pick a bargain and choose your next depth. Your best creatures and some gold come with you. The last depth is the Grand Cathedral, and only burning its altar will do.</p></div>" + shardsHtml(meta.shards) + "</div>";
     h += '<div class="menu-list wide">' + (inRun ? '<button class="mbtn primary" data-act="continue">Continue run</button>' : "") +
       '<button class="mbtn' + (inRun ? "" : " primary") + '" data-act="newrun">' + (inRun ? "Abandon it and start a new run" : "Start a run") + "</button></div>";
     h += '<h3>Keeper upgrades</h3><p class="dim-p">These last forever. You earn embershards for every depth you clear, even when the run ends badly.</p><div class="ups">';
@@ -3263,6 +3344,7 @@ var SCREENS = {
       field("Difficulty", segHtml("diff", k.diff, [["easy", "Easy"], ["normal", "Normal"], ["hard", "Hard"], ["brutal", "Brutal"]], "sk")) +
       field("Starting gold", segHtml("gold", k.gold, [["low", "1,000"], ["normal", "1,500"], ["high", "3,000"]], "sk")) +
       field("Gold seams", segHtml("map", k.map, [["sparse", "Sparse"], ["normal", "Normal"], ["rich", "Rich"]], "sk")) +
+      field("Terrain", segHtml("terrain", k.terrain || "caverns", [["caverns", "Caverns"], ["water", "Waterways"], ["flooded", "Flooded keep"], ["lava", "Lava fields"]], "sk")) +
       field("Fog of war", segHtml("fog", k.fog || "on", [["on", "On"], ["off", "Off"]], "sk")) +
       field("Victory", segHtml("win", k.win, [["altar", "Burn the altar"], ["survive", "Altar or survive 6 raids"]], "sk")) +
       '<div class="field"><label for="skSeed">Map seed</label><input id="skSeed" inputmode="numeric" autocomplete="off" placeholder="Random" value="' + (k.seed || "") + '"></div>' +
@@ -3303,7 +3385,7 @@ var SCREENS = {
       return h + '<p>Only one way remains.</p><div class="choice-grid"><button class="choice" data-act="go" data-arg="cathedral"><em>Final depth</em><b>The Grand Cathedral</b><span>The heroes\' greatest altar, guarded by their strongest garrison. Burn it to win the run. Embershards are doubled.</span></button></div>';
     }
     return h + '<div class="choice-grid">' + run.paths.map(function (id) {
-      return '<button class="choice" data-act="go" data-arg="' + id + '"><em>Depth ' + next + "</em><b>" + NODES[id].name + "</b><span>" + NODES[id].text + "</span></button>";
+      return '<button class="choice" data-act="go" data-arg="' + id + '"><em>Depth ' + next + " · " + TERRAIN_NAMES[depthTerrain(next)] + "</em><b>" + NODES[id].name + "</b><span>" + NODES[id].text + "</span></button>";
     }).join("") + "</div>";
   },
   runOver: function (a) {
@@ -3442,6 +3524,7 @@ function newGame(s, carry) {
   resetState(); seed = s; genMap(s); findStructs(); recount(); placeStructs();
   HEART_STORE = Math.max(1500, cfg.startGold); heartGold = cfg.startGold;
   raidT = cfg.firstRaid;
+  buildResearch();
   (cfg.unlock || []).forEach(function (id) { unlocked[id] = 1; });
   while (researchIdx < RESEARCH.length && unlocked[RESEARCH[researchIdx].id]) researchIdx++;
   for (var i = 0; i < cfg.imps; i++) spawnUnit("scuttler", 5.5 + (i % 5), 33.5 + DY + Math.floor(i / 5), 1);
@@ -3462,7 +3545,7 @@ function serialize() {
   var arr = function (a) { return Array.prototype.slice.call(a); };
   return {
     v: 1, mode: mode, cfg: cfg, run: run, seed: seed, tiles: arr(tiles), owner: arr(owner), room: arr(room), struct: arr(struct), mark: arr(mark),
-    tgold: arr(tgold).map(function (v) { return Math.round(v); }), explored: arr(explored), fort: arr(fort), trap: arr(trap), doorHp: arr(doorHp).map(function (v) { return Math.round(v); }), digP: arr(digP).map(function (v) { return Math.round(v * 100) / 100; }),
+    tgold: arr(tgold).map(function (v) { return Math.round(v); }), explored: arr(explored), fort: arr(fort), under: arr(under), trap: arr(trap), doorHp: arr(doorHp).map(function (v) { return Math.round(v); }), digP: arr(digP).map(function (v) { return Math.round(v * 100) / 100; }),
     heartGold: Math.round(heartGold), mana: Math.round(mana), researchIdx: researchIdx, researchPts: researchPts, unlocked: unlocked,
     waveNo: waveNo, raidT: raidT, payT: payT, portalT: portalT, kills: kills, peakCr: peakCr, elapsed: elapsed,
     heartHp: heart.hp, altarHp: altar.hp, rally: rally, cam: { tx: cam.tx, tz: cam.tz, yaw: cam.yawT, dist: cam.distT },
@@ -3476,12 +3559,12 @@ function load(d) {
   resetState();
   mode = d.mode || "skirmish"; cfg = Object.assign(defaultCfg(), d.cfg || {}); run = d.run || null;
   if (mode === "campaign" && !run) mode = "skirmish";
-  HEART_STORE = Math.max(1500, cfg.startGold);
+  HEART_STORE = Math.max(1500, cfg.startGold); buildResearch();
   seed = d.seed;
   for (var n = 0; n < N; n++) {
     tiles[n] = d.tiles[n]; owner[n] = d.owner[n]; room[n] = d.room[n]; struct[n] = d.struct[n]; mark[n] = d.mark[n];
     tgold[n] = d.tgold[n] || 0; digP[n] = (d.digP && d.digP[n]) || 0;
-    explored[n] = d.explored ? d.explored[n] : 1; fort[n] = (d.fort && d.fort[n]) || 0;
+    explored[n] = d.explored ? d.explored[n] : 1; fort[n] = (d.fort && d.fort[n]) || 0; under[n] = (d.under && d.under[n]) || 0;
     trap[n] = (d.trap && d.trap[n]) || 0; doorHp[n] = (d.doorHp && d.doorHp[n]) || 0; cellOwner[n] = 0;
   }
   findStructs();
@@ -3567,6 +3650,7 @@ window.__ed = {
     return { t: Math.round(elapsed), gold: totalGold(), mana: Math.round(mana), owned: ownedCount, rooms: roomCount.slice(1), heart: Math.round(heart.hp), altar: Math.round(altar.hp), wave: waveNo, raidT: Math.round(raidT), research: researchIdx + ":" + Math.round(researchPts), units: c, portal: owner[portalTile] === 1, over: gameOver };
   },
   trapAt: function (k, x, y) { var t0 = tool; tool = "trap:" + k; paint.warned = false; placeTrap(idx(x, y), k, true); tool = t0; return trap[idx(x, y)]; },
+  bridge: function (r, x, y) { paint.warned = false; buildTile(idx(x, y), r, true); recount(); return { t: tiles[idx(x, y)], r: room[idx(x, y)], o: owner[idx(x, y)] }; },
   tile: function (x, y) { var n = idx(x, y); return { t: tiles[n], o: owner[n], r: room[n], s: struct[n], m: mark[n] }; },
   giveGold: function (a) { return addGoldAny(a); },
   setRaid: function (t) { raidT = t; },

@@ -8,13 +8,15 @@ A 3D dungeon management game for the browser, in the spirit of classic dungeon k
 Every tile your Scuttlers claim catches ember. Ember pays for your spells. On ember your creatures hit 25% harder, move faster and heal, and heroes slowly burn. Lanternbearer heroes douse ember as they walk, and doused rooms stop working until you reclaim them.
 
 ## Modes
-- **Campaign:** roguelite runs of 5 depths. Clear a depth by burning its Sun Altar or surviving 4 raids. Between depths you pick a bargain and choose your next depth, and your best creatures come with you. Embershards buy permanent upgrades.
+- **Campaign:** roguelite runs of 10 depths. Depths 1 to 4 are open caverns, 5 and 6 have water, 7 is a keep surrounded by water, and 8 to 10 are lava fields. Clear a depth by burning its Sun Altar or surviving 4 raids. Between depths you pick a bargain and choose your next depth, and your best creatures come with you. Embershards buy permanent upgrades.
 - **Skirmish:** a single dungeon with your choice of difficulty, starting gold, gold seams, victory condition and map seed.
 - **Multiplayer:** planned. It needs a game server.
 
 ## Features
 - Digging, claiming, gold and gem mining, and a hand that picks up, drops and slaps creatures
 - Rooms that work once 4 or more tiles are joined: Treasury, Lair, Hatchery, Library, Training Ground, Ember Shrine, Prison and Workshop
+- Wooden Bridges (water) and Stone Bridges (water or lava), each unlocked by research
+- Four terrains: Caverns, Waterways, Flooded keep and Lava fields (pick one in Skirmish)
 - 5 creatures, 5 hero types, raids that tunnel toward you, and a garrisoned hero fortress
 - Research, 6 spells, prisoners who turn to your side, and traps and doors
 - Scuttlers fortify the rock walls around your territory. Raiders can still break through, but it takes them about five times longer
