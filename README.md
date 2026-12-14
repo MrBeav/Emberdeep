@@ -1,0 +1,33 @@
+# Emberdeep (Dungeon Dominion 3D)
+
+A 3D dungeon management game for the browser, in the spirit of classic dungeon keeper games. Everything in it is original: creatures, heroes, names and art. It plays with mouse and keyboard or touch, and runs on Android phones in Chrome.
+
+**Play:** open `index.html` in a browser. It needs an internet connection the first time so it can load Three.js and the fonts.
+
+## The twist: ember and lanterns
+Every tile your Scuttlers claim catches ember. Ember pays for your spells. On ember your creatures hit 25% harder, move faster and heal, and heroes slowly burn. Lanternbearer heroes douse ember as they walk, and doused rooms stop working until you reclaim them.
+
+## Modes
+- **Campaign:** roguelite runs of 5 depths. Clear a depth by burning its Sun Altar or surviving 4 raids. Between depths you pick a bargain and choose your next depth, and your best creatures come with you. Embershards buy permanent upgrades.
+- **Skirmish:** a single dungeon with your choice of difficulty, starting gold, gold seams, victory condition and map seed.
+- **Multiplayer:** planned. It needs a game server.
+
+## Features
+- Digging, claiming, gold and gem mining, and a hand that picks up, drops and slaps creatures
+- Rooms that work once 4 or more tiles are joined: Treasury, Lair, Hatchery, Library, Training Ground, Ember Shrine, Prison and Workshop
+- 5 creatures, 5 hero types, raids that tunnel toward you, and a garrisoned hero fortress
+- Research, 6 spells, prisoners who turn to your side, and traps and doors
+- Saves progress in the browser
+
+## Controls
+| Mouse and keyboard | Touch |
+| --- | --- |
+| Left click or drag: use the tool | Tap or drag: use the tool |
+| Right click: drop, slap or cancel | Hand tool: tap to lift, tap floor to drop, drag to pan |
+| WASD or arrows, right drag: pan | Two fingers: pan, pinch to zoom, twist to rotate |
+| Q and E: rotate. Wheel, Z and X: zoom | Tap the minimap to jump |
+| H, B, T, V: Hand, Slap, Dig, Sell. Tab and 1 to 9: panels | |
+| Space: pause. Escape: menu | |
+
+## Tech
+A single HTML file using [Three.js r128](https://threejs.org/) from cdnjs. There is no build step.
