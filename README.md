@@ -22,6 +22,7 @@ Every tile your Scuttlers claim catches ember. Ember pays for your spells. On em
 - Research, 6 spells, prisoners who turn to your side, and traps and doors
 - Scuttlers fortify the rock walls around your territory. Raiders can still break through, but it takes them about five times longer
 - Fog of war: unexplored rock and hidden heroes are revealed as your Scuttlers and creatures explore
+- Possession: take direct control of any of your creatures with the Possess spell. WASD or an on-screen joystick to move, click, Space or the Attack button to strike heroes or dig rock, Escape or Release to let go. It drains ember while active
 - Synthesised sound effects for digging, combat, spells, traps and raids, plus adaptive music that builds as heroes close in. Volume, music and effects levels in Options, and M to mute
 - Autosave, plus 3 manual save slots (Save game and Load game in the pause menu, Load game on the main menu)
 
