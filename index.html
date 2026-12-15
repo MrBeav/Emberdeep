@@ -469,11 +469,14 @@ var RESEARCH_BASE = [
   { id: "quicken", name: "Quicken", pts: 650 }
 ];
 var RESEARCH = RESEARCH_BASE.slice();
+var mapWater = false, mapLava = false;
+function scanLiquids() { mapWater = mapLava = false; for (var n = 0; n < N; n++) { var t = tiles[n] === T_FLOOR && under[n] ? under[n] : tiles[n]; if (t === T_WATER) mapWater = true; else if (t === T_LAVA) mapLava = true; } }
 function buildResearch() {
-  var list = RESEARCH_BASE.slice(), t = cfg.terrain;
-  if (t === "water" || t === "flooded" || t === "lava") list.unshift({ id: "bridge", name: "Wooden Bridge", pts: t === "flooded" ? 70 : 100 });
-  if (t === "lava") list.splice(2, 0, { id: "stonebridge", name: "Stone Bridge", pts: 220 });
+  scanLiquids();
+  var list = RESEARCH_BASE.slice();
+  if (mapLava) list.splice(1, 0, { id: "stonebridge", name: "Stone Bridge", pts: 220 });
   RESEARCH = list;
+  if (mapWater) unlocked.bridge = 1;
 }
 var SPELLS = {
   summon: { name: "Summon Scuttler", text: "A new digger crawls up onto your ember floor.", icon: "summon", cost: function () { return 60 + 20 * Math.max(0, countSide("imp") - 4); } },
@@ -3800,7 +3803,7 @@ function buildStrip() {
   stripEl.innerHTML = ""; cards = [];
   var k = 1;
   if (tab === "rooms") {
-    [1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 9, 10].forEach(function (r) { var key = k++; (function (r, key) {
+    [1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 9, 10].filter(function (r) { return r === R_BRIDGE ? mapWater : r === R_SBRIDGE ? mapLava : true; }).forEach(function (r) { var key = k++; (function (r, key) {
       var R = ROOMS[r];
       addCard({ icon: IC[R.icon], key: key, act: function () { if (!roomUnlocked(r)) { toast("Research the " + R.name + " in a Library first."); return; } setTool("room:" + r); },
         update: function () {
@@ -3956,8 +3959,8 @@ function objectiveBase() {
   if (roomCount[R_HATCH] === 0) return "Build a Hatchery of at least 4 joined tiles so your creatures can eat.";
   if (roomCount[R_TREAS] === 0) return "Build a Treasury to store gold, then mark gold seams for your Scuttlers to mine.";
   if (roomCount[R_LIB] < 6) return "Build a Library of 6 tiles. Mothwitches come for it and research new spells.";
-  if ((cfg.terrain === "flooded") && !unlocked.bridge) return "Water surrounds your keep. Build a Library and research the Wooden Bridge to reach the gold beyond.";
-  if (cfg.terrain === "lava" && unlocked.bridge && !unlocked.stonebridge) return "Lava blocks the way. Keep researching to unlock the Stone Bridge.";
+  if (cfg.terrain === "flooded" && !roomCount[R_BRIDGE]) return "Water surrounds your keep. Build a Wooden Bridge from your ember floor to reach the gold beyond.";
+  if (mapLava && !unlocked.stonebridge) return "Lava blocks the way. Keep researching to unlock the Stone Bridge.";
   if (roomCount[R_PRISON] === 0 && unlocked.prison) return "Build a Prison of at least 4 tiles. Heroes beaten on your ember will be dragged there and turn to your side.";
   if (altar.tile >= 0 && waveNo === 0 && !countSide("hero_raid")) return "Get ready for the first raid. Lanternbearers douse your ember, and your creatures fight harder on it.";
   if (rheart && rheart.hp > 0 && (cfg.opp === "rival" || altar.hp <= 0)) return "Destroy the rival keeper's teal heart to the " + dirTo(rheart.x, rheart.z) + ". Their creatures will raid you too, so build up, then cast Call to Arms near their heart.";
@@ -4849,7 +4852,7 @@ function newGame(s, carry) {
   buildResearch();
   (cfg.unlock || []).forEach(function (id) { unlocked[id] = 1; });
   while (researchIdx < RESEARCH.length && unlocked[RESEARCH[researchIdx].id]) researchIdx++;
-  for (var i = 0; i < cfg.imps; i++) spawnUnit("scuttler", 5.5 + (i % 5), 33.5 + DY + Math.floor(i / 5), 1);
+  for (var i = 0; i < cfg.imps; i++) { var sp = heart.tile + (i % 3 - 1) + (i % 2 ? 1 : -1) * W; if (!passable(sp)) sp = heart.tile + W; spawnUnit("scuttler", tcx(sp) + (Math.random() - 0.5) * 0.4, tcz(sp) + (Math.random() - 0.5) * 0.4, 1); }
   (carry || []).forEach(function (c, i) { var e = spawnUnit(c.type, 5.5 + (i % 5), 30.5 + DY + Math.floor(i / 5), c.level); e.hunger = 0; e.tired = 0; e.happy = 0.9; });
   if (altar.tile >= 0) spawnGarrison();
   rivalInit();
@@ -4882,7 +4885,7 @@ function load(d) {
   resetState();
   mode = d.mode || "skirmish"; cfg = Object.assign(defaultCfg(), d.cfg || {}); run = d.run || null;
   if (mode === "campaign" && !run) mode = "skirmish";
-  HEART_STORE = Math.max(1500, cfg.startGold); buildResearch();
+  HEART_STORE = Math.max(1500, cfg.startGold);
   seed = d.seed;
   for (var n = 0; n < N; n++) {
     tiles[n] = d.tiles[n]; owner[n] = d.owner[n]; room[n] = d.room[n]; struct[n] = d.struct[n]; mark[n] = d.mark[n];
@@ -4894,6 +4897,7 @@ function load(d) {
   if (!heart || !altar) return false;
   recount(); placeStructs();
   heartGold = d.heartGold || 0; mana = d.mana || 0; researchIdx = d.researchIdx || 0; researchPts = d.researchPts || 0; unlocked = d.unlocked || {};
+  buildResearch(); researchIdx = 0; while (researchIdx < RESEARCH.length && unlocked[RESEARCH[researchIdx].id]) researchIdx++;
   graves = d.graves || 0; waveNo = d.waveNo || 0; raidT = d.raidT || 200; payT = d.payT || 150; portalT = d.portalT || 20; kills = d.kills || 0; peakCr = d.peakCr || 0; elapsed = d.elapsed || 0;
   heart.hp = d.heartHp > 0 ? d.heartHp : heart.maxhp; altar.hp = typeof d.altarHp === "number" ? d.altarHp : altar.maxhp;
   rally = d.rally || null; hintLair = true;
