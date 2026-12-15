@@ -424,7 +424,8 @@ viewEl.appendChild(cv);
 var W = 56, H = 56, N = W * H, DX = W - 40, DY = H - 40, AREA = (W * H) / 1600, WALL_H = 1.25, TAU = Math.PI * 2;
 var T_BED = 0, T_ROCK = 1, T_GOLD = 2, T_GEM = 3, T_HWALL = 4, T_LAVA = 5, T_FLOOR = 6, T_WATER = 7;
 function liquid(t) { return t === T_LAVA || t === T_WATER; }
-var R_TREAS = 1, R_LAIR = 2, R_HATCH = 3, R_LIB = 4, R_TRAIN = 5, R_SHRINE = 6, R_PRISON = 7, R_WORK = 8, R_BRIDGE = 9, R_SBRIDGE = 10;
+var R_TREAS = 1, R_LAIR = 2, R_HATCH = 3, R_LIB = 4, R_TRAIN = 5, R_SHRINE = 6, R_PRISON = 7, R_WORK = 8, R_BRIDGE = 9, R_SBRIDGE = 10, R_GRAVE = 11, R_TEMPLE = 12;
+function isBr(r) { return r === R_BRIDGE || r === R_SBRIDGE; }
 var S_HEART = 1, S_PORTAL = 2, S_GATE = 3, S_ALTAR = 4, S_RHEART = 5;
 var rheart = null, rv = null, occR = null, rmark = null, rres = null;
 function doorBlocks(e, n) { if (!(doorHp[n] > 0) || trap[n] !== 3) return false; var tm = teamOf(e); return owner[n] === 3 ? tm !== "R" : tm !== "P"; }
@@ -446,7 +447,9 @@ var ROOMS = [null,
   { id: 7, name: "Prison", cost: 70, col: [0.46, 0.48, 0.52], text: "Each tile holds one hero. Heroes beaten on your ember are knocked out, dragged here by Scuttlers and turn to your side.", icon: "prison", research: "prison" },
   { id: 8, name: "Workshop", cost: 100, col: [0.55, 0.52, 0.36], text: "Lets you place traps and doors. Every tile supports 2 traps.", icon: "workshop", research: "workshop" },
   { id: 9, name: "Wooden Bridge", cost: 40, col: [0.55, 0.38, 0.22], text: "Build across water, starting from your ember floor. Doesn't need 4 tiles. Won't take lava.", icon: "bridge", research: "bridge", bridge: true },
-  { id: 10, name: "Stone Bridge", cost: 90, col: [0.56, 0.54, 0.5], text: "Build across water or lava, starting from your ember floor. Doesn't need 4 tiles.", icon: "sbridge", research: "stonebridge", bridge: true, lava: true }
+  { id: 10, name: "Stone Bridge", cost: 90, col: [0.56, 0.54, 0.5], text: "Build across water or lava, starting from your ember floor. Doesn't need 4 tiles.", icon: "sbridge", research: "stonebridge", bridge: true, lava: true },
+  { id: 11, name: "Graveyard", cost: 90, col: [0.36, 0.42, 0.36], text: "Heroes slain on your ember are buried here. Every 4 graves raises a Gravewight. A Graveyard of 6 also draws them through the portal.", icon: "grave", research: "grave" },
+  { id: 12, name: "Temple", cost: 110, col: [0.78, 0.66, 0.42], text: "Unhappy creatures pray here and cheer up. A Temple of 6 draws Cindermonks.", icon: "temple", research: "temple" },
 ];
 var TRAPS = [null,
   { id: 1, name: "Flame Vent", cost: 80, icon: "vent", text: "Scorches heroes who step on it for 35. Recharges every 2.5 seconds. Only burns while its tile has ember." },
@@ -460,7 +463,9 @@ var RESEARCH_BASE = [
   { id: "workshop", name: "Workshop", pts: 260 },
   { id: "mend", name: "Mend", pts: 300 },
   { id: "rekindle", name: "Rekindle", pts: 380 },
+  { id: "temple", name: "Temple", pts: 420 },
   { id: "shrine", name: "Ember Shrine", pts: 500 },
+  { id: "grave", name: "Graveyard", pts: 560 },
   { id: "quicken", name: "Quicken", pts: 650 }
 ];
 var RESEARCH = RESEARCH_BASE.slice();
@@ -481,7 +486,7 @@ var SPELLS = {
 };
 var SPELL_ORDER = ["summon", "possess", "rally", "lash", "mend", "rekindle", "quicken"];
 
-var roomCount = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+var roomCount = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 var UT = {
   scuttler: { side: "imp", name: "Scuttler", hp: 40, dmg: 3, cd: 1.2, range: 0, speed: 3.3, col: "#c49ab8" },
   gnarl: { side: "cr", name: "Gnarl", hp: 110, dmg: 9, cd: 1.0, range: 0, speed: 2.5, wage: 40, research: 0.2, work: [R_TRAIN], weight: 5, col: "#9fb36f",
@@ -494,13 +499,22 @@ var UT = {
     req: function () { return roomCount[R_LAIR] >= 1 && roomCount[R_TRAIN] >= 9; }, reqText: "Needs a Training Ground of 9" },
   ashdrake: { side: "cr", name: "Ashdrake", hp: 250, dmg: 17, cd: 1.6, range: 2.6, proj: 0xff5a1a, speed: 2.7, wage: 150, research: 0.5, work: [R_TRAIN, R_LIB], weight: 2, col: "#e0553a", scale: 1.2,
     req: function () { return roomCount[R_LAIR] >= 16 && roomCount[R_TREAS] >= 12; }, reqText: "Needs a Lair of 16 and Treasury of 12" },
+  gravewight: { side: "cr", name: "Gravewight", hp: 140, dmg: 11, cd: 1.2, range: 0, speed: 2.4, wage: 80, research: 0.2, work: [R_TRAIN], weight: 3, col: "#9fe0b0", drain: 0.3, hover: true,
+    req: function () { return roomCount[R_LAIR] >= 1 && roomCount[R_GRAVE] >= 6; }, reqText: "Needs a Graveyard of 6" },
+  cindermonk: { side: "cr", name: "Cindermonk", hp: 85, dmg: 5, cd: 1.3, range: 3.5, proj: 0xffc060, speed: 2.4, wage: 70, research: 0.6, work: [R_LIB, R_TRAIN], weight: 3, col: "#f0b860", mends: true,
+    req: function () { return roomCount[R_LAIR] >= 1 && roomCount[R_TEMPLE] >= 6; }, reqText: "Needs a Temple of 6" },
   lantern: { side: "hero", name: "Lanternbearer", hp: 75, dmg: 6, cd: 1.1, range: 0, speed: 2.0, douse: true },
   sunblade: { side: "hero", name: "Sunblade", hp: 150, dmg: 12, cd: 1.1, range: 0, speed: 1.9 },
   fletcher: { side: "hero", name: "Fletcher", hp: 65, dmg: 9, cd: 1.5, range: 5, proj: 0xeaf4ff, speed: 2.2 },
   chantress: { side: "hero", name: "Chantress", hp: 70, dmg: 4, cd: 1.2, range: 0, speed: 2.0, heals: true },
   paladin: { side: "hero", name: "Dawn Paladin", hp: 1100, dmg: 28, cd: 1.4, range: 0, speed: 1.8, douse: true, scale: 1.55 }
 };
-var CR_TYPES = ["gnarl", "cinderwisp", "mothwitch", "bonewarden", "ashdrake"];
+var CR_TYPES = ["gnarl", "cinderwisp", "mothwitch", "bonewarden", "ashdrake", "gravewight", "cindermonk"];
+var MOOD = {
+  gnarl: { likes: R_TRAIN, dislikes: "mothwitch" }, cinderwisp: { likes: R_SHRINE, dislikes: "bonewarden" }, mothwitch: { likes: R_LIB, dislikes: "cinderwisp" },
+  bonewarden: { likes: R_GRAVE, dislikes: "cindermonk" }, ashdrake: { likes: R_TREAS, dislikes: "gnarl" }, gravewight: { likes: R_GRAVE, dislikes: "cindermonk" }, cindermonk: { likes: R_TEMPLE, dislikes: "gravewight" }
+};
+var graves = 0;
 var PARTY = ["lantern", "sunblade", "fletcher", "sunblade", "chantress", "fletcher", "lantern", "sunblade", "chantress", "fletcher"];
 
 /* =========================================================
@@ -512,18 +526,18 @@ var reserved = new Int32Array(N), workRes = new Int32Array(N), bedOwner = new In
 var prevTier = new Uint8Array(N), tierInit = false, tut = null;
 var occP = new Uint8Array(N), occH = new Uint8Array(N); occR = new Uint8Array(N); rmark = new Uint8Array(N); rres = new Int32Array(N); var rfortA = new Uint8Array(N);
 var fort = new Uint8Array(N), trap = new Uint8Array(N), trapCd = new Float32Array(N), doorHp = new Float32Array(N), cellOwner = new Int32Array(N), occK = new Int32Array(N), trapTiles = [];
-var roomComp = new Int32Array(N), compSize = [], compTiles = [], roomTotal = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], MIN_ROOM = 4, under = new Uint8Array(N);
-function live(n) { if (room[n] >= R_BRIDGE) return owner[n] === 1; return owner[n] === 1 && room[n] > 0 && roomComp[n] >= 0 && compSize[roomComp[n]] >= MIN_ROOM; }
-function roomTier(n) { if (!room[n] || room[n] >= R_BRIDGE || roomComp[n] < 0) return 0; var z = compSize[roomComp[n]]; return z >= 16 ? 3 : z >= 8 ? 2 : z >= MIN_ROOM ? 1 : 0; }
+var roomComp = new Int32Array(N), compSize = [], compTiles = [], roomTotal = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], MIN_ROOM = 4, under = new Uint8Array(N);
+function live(n) { if (isBr(room[n])) return owner[n] === 1; return owner[n] === 1 && room[n] > 0 && roomComp[n] >= 0 && compSize[roomComp[n]] >= MIN_ROOM; }
+function roomTier(n) { if (!room[n] || isBr(room[n]) || roomComp[n] < 0) return 0; var z = compSize[roomComp[n]]; return z >= 16 ? 3 : z >= 8 ? 2 : z >= MIN_ROOM ? 1 : 0; }
 function tierBonus(n) { var t = roomTier(n); return t === 3 ? 1.3 : t === 2 ? 1.15 : 1; }
 var TIER_NAMES = ["", "", "Great ", "Grand "];
 var TIER_PERKS = { 1: "Each tile holds more gold", 2: "Creatures sleep and heal faster", 3: "Creatures eat faster", 4: "Research is faster", 5: "Training is faster",
   6: "More ember income and storage", 7: "Prisoners turn faster", 8: "Supports more traps" };
-function complete(n) { if (room[n] >= R_BRIDGE) return true; return room[n] > 0 && roomComp[n] >= 0 && compSize[roomComp[n]] >= MIN_ROOM; }
+function complete(n) { if (isBr(room[n])) return true; return room[n] > 0 && roomComp[n] >= 0 && compSize[roomComp[n]] >= MIN_ROOM; }
 function buildComps() {
   roomComp.fill(-1); compSize.length = 0; compTiles.length = 0;
   for (var n = 0; n < N; n++) {
-    if (roomComp[n] >= 0 || !room[n] || room[n] >= R_BRIDGE || (owner[n] !== 1 && owner[n] !== 3) || tiles[n] !== T_FLOOR) continue;
+    if (roomComp[n] >= 0 || !room[n] || isBr(room[n]) || (owner[n] !== 1 && owner[n] !== 3) || tiles[n] !== T_FLOOR) continue;
     var id = compSize.length, r = room[n], ow = owner[n], stack = [n], list = [];
     roomComp[n] = id;
     while (stack.length) {
@@ -637,7 +651,7 @@ function shrineProtected(n) {
 
 /* gold */
 function recount() {
-  ownedCount = 0; for (var r = 0; r < 11; r++) roomCount[r] = 0; treasTiles.length = 0;
+  ownedCount = 0; for (var r = 0; r < 13; r++) roomCount[r] = 0; treasTiles.length = 0;
   for (var n = 0; n < N; n++) {
     if (tiles[n] !== T_FLOOR || owner[n] !== 1) continue;
     ownedCount++;
@@ -650,7 +664,7 @@ function recount() {
   }
   prevTier.fill(0); for (ci = 0; ci < compTiles.length; ci++) { var l2 = compTiles[ci]; if (owner[l2[0]] !== 1) continue; var tr = roomTier(l2[0]); l2.forEach(function (t) { prevTier[t] = tr; }); }
   tierInit = true;
-  for (r = 0; r < 11; r++) roomTotal[r] = 0;
+  for (r = 0; r < 13; r++) roomTotal[r] = 0;
   for (n = 0; n < N; n++) {
     if (!room[n] || owner[n] !== 1 || tiles[n] !== T_FLOOR) continue;
     roomTotal[room[n]]++;
@@ -1248,7 +1262,7 @@ function rebuildFloors() {
     if (!seen(n)) continue;
     if (t === T_LAVA) { put(imLava, cl++, cx, -0.02, cz, 1, 1, 1); continue; }
     if (t === T_WATER) { put(imWater, cw++, cx, -0.05, cz, 1, 1, 1); continue; }
-    if (t === T_FLOOR && room[n] >= R_BRIDGE) {
+    if (t === T_FLOOR && isBr(room[n])) {
       if (under[n] === T_LAVA) put(imLava, cl++, cx, -0.02, cz, 1, 1, 1); else put(imWater, cw++, cx, -0.05, cz, 1, 1, 1);
       var stone = room[n] === R_SBRIDGE, dkc = stone ? [0.6, 0.58, 0.54] : [0.62, 0.44, 0.27], dk = owner[n] === 1 ? 1 : 0.6;
       put(imDeck, cdk, cx, 0, cz, 1, 0.06, 1, stone ? 0 : (hash(x, y, 3) > 0.5 ? 0 : Math.PI / 2)); tint(imDeck, cdk, dkc[0] * dk, dkc[1] * dk, dkc[2] * dk); cdk++;
@@ -1395,7 +1409,39 @@ function animateCenterpieces(t) {
   centerLights.forEach(function (l, i) { if (l.userData.base) l.intensity = l.userData.base * (0.85 + 0.15 * Math.sin(t * 3 + i)); });
 }
 var henList = [], flameList = [];
+var roomPropG = new THREE.Group(); scene.add(roomPropG);
+function rebuildRoomProps() {
+  while (roomPropG.children.length) roomPropG.remove(roomPropG.children[0]);
+  var gH = MG.sph || (MG.sph = new THREE.SphereGeometry(1, 22, 16)), stone = lam(0x7a7a72), stoneD = lam(0x55554e), dirt = lam(0x4a3a2a), moss = lam(0x4a6a3a), gold = lam(0xd8b050), cloth = lam(0x8a2a22), wax = lam(0xf0e6cc), flame = bas(0xffc050, true);
+  for (var ci = 0; ci < compTiles.length; ci++) {
+    var lst = compTiles[ci], t0 = lst[0], r = room[t0]; if ((r !== R_GRAVE && r !== R_TEMPLE) || !complete(t0) || tiles[t0] !== T_FLOOR) continue;
+    var sx = 0, sz = 0; lst.forEach(function (t) { sx += tcx(t); sz += tcz(t); }); sx /= lst.length; sz /= lst.length;
+    var mid = lst.reduce(function (b, t) { return Math.hypot(tcx(t) - sx, tcz(t) - sz) < Math.hypot(tcx(b) - sx, tcz(b) - sz) ? t : b; }, t0);
+    lst.forEach(function (t) {
+      var x = t % W, y = (t / W) | 0, cx = x + 0.5, cz = y + 0.5, h = hash(x, y, 41), g = new THREE.Group(); g.position.set(cx, 0, cz); g.rotation.y = Math.floor(h * 4) * Math.PI / 2;
+      if (r === R_GRAVE) {
+        if (t === mid && lst.length >= 9) { P(g, gBoxC, stoneD, 0.5, 0.5, 0.4, 0, 0.25, 0); P(g, gConeB, stone, 0.32, 0.4, 0.28, 0, 0.5, 0, 0, Math.PI / 4); P(g, gSphLo, bas(0x7fffa0), 0.05, 0.05, 0.05, 0, 0.42, 0.21); }
+        else if ((x + y * 2) % 3 !== 1) {
+          P(g, gH, dirt, 0.2, 0.05, 0.32, 0, 0.02, 0.05);
+          var kind = Math.floor(hash(x, y, 43) * 3);
+          if (kind === 0) { P(g, gBoxC, stone, 0.22, 0.32, 0.06, 0, 0.16, -0.25, 0.06 * (h - 0.5)); P(g, gCyl, stone, 0.11, 0.06, 0.11, 0, 0.32, -0.25, Math.PI / 2); }
+          else if (kind === 1) { P(g, gBoxC, stoneD, 0.04, 0.34, 0.04, 0, 0.17, -0.25, 0, 0, 0.15 * (h - 0.5)); P(g, gBoxC, stoneD, 0.2, 0.04, 0.04, 0, 0.25, -0.25); }
+          else { P(g, gBoxC, stone, 0.24, 0.22, 0.07, 0, 0.11, -0.24, -0.25); P(g, gH, moss, 0.1, 0.04, 0.05, 0.05, 0.2, -0.22); }
+        } else if (h < 0.4) { P(g, gCylB, lam(0x3a2e24), 0.03, 0.5, 0.03, 0.2, 0, 0.2); P(g, gCyl, lam(0x3a2e24), 0.02, 0.22, 0.02, 0.28, 0.42, 0.2, 0, 0, 0.9); P(g, gSphLo, bas(0x9fffc0), 0.04, 0.04, 0.04, 0.36, 0.38, 0.2); }
+      } else {
+        if (t === mid) { P(g, gBoxC, stone, 0.6, 0.3, 0.4, 0, 0.15, 0); P(g, gBoxC, cloth, 0.62, 0.02, 0.2, 0, 0.31, 0); P(g, gCylB, gold, 0.08, 0.16, 0.08, 0, 0.32, 0); P(g, gCone, flame, 0.06, 0.14, 0.06, 0, 0.55, 0); for (var c = -1; c <= 1; c += 2) { P(g, gCylB, wax, 0.025, 0.12, 0.025, c * 0.22, 0.32, 0.08); P(g, gCone, flame, 0.02, 0.05, 0.02, c * 0.22, 0.47, 0.08); } }
+        else if ((x + y) % 2 === 0) {
+          var edge = lst.length > 4 && DIRS.some(function (dd) { var m = (y + dd[1]) * W + x + dd[0]; return roomComp[m] !== ci; });
+          if (edge && h < 0.5) { P(g, gCylB, stone, 0.1, 1.0, 0.1, 0, 0, 0); P(g, gBoxC, stoneD, 0.16, 0.06, 0.16, 0, 1.0, 0); P(g, gBoxC, stoneD, 0.16, 0.06, 0.16, 0, 0.03, 0); }
+          else { P(g, gCylB, lam(0x8a6a3a), 0.16, 0.02, 0.16, 0, 0, 0); for (var cn = 0; cn < 3; cn++) { var ax = (hash(x, y, 50 + cn) - 0.5) * 0.3, az = (hash(x, y, 60 + cn) - 0.5) * 0.3, ch = 0.06 + hash(x, y, 70 + cn) * 0.1; P(g, gCylB, wax, 0.02, ch, 0.02, ax, 0.02, az); P(g, gCone, flame, 0.015, 0.04, 0.015, ax, 0.04 + ch, az); } }
+        }
+      }
+      roomPropG.add(g);
+    });
+  }
+}
 function rebuildDecor() {
+  rebuildRoomProps();
   var cc = 0, cs = 0, cn = 0, cle = 0, cbo = 0, cca = 0, cpo = 0, cba = 0, cdh = 0, cbr = 0, cbars = 0, can = 0, csh = 0, cbk = 0, pc = {};
   function pp(k, x, y, z, sc, ry) { if (!PR[k]) return false; var i = pc[k] || 0; put(PR[k], i, x, y, z, sc, sc, sc, ry || 0); pc[k] = i + 1; return true; }
   henList.length = 0; flameList.length = 0;
@@ -1734,6 +1780,60 @@ var BUILD = {
     P(w, gH, bas(0xe0c8ff), 0.015, 0.015, 0.015, 0, 0.42, 0);
     P(g, gCylB, lam(0x6a5a7a), 0.006, 0.12, 0.006, 0.06, 0.3, 0.17);
     P(g, gOct, bas(0x9effd0), 0.025, 0.04, 0.025, 0.06, 0.3, 0.17);
+    return g;
+  },
+  gravewight: function () {
+    var g = baseG(0.6), u = g.userData, gH = MG.sph || (MG.sph = new THREE.SphereGeometry(1, 22, 16));
+    var cloak = lam(0x2a3430), cloakD = lam(0x1a221f), bone = lam(0xd8d4c0), glow = bas(0x7fffa0), iron = lam(0x5a5e5a);
+    if (!MG.wCloak) { var cp = []; for (var k = 0; k <= 12; k++) { var t = k / 12; cp.push(new THREE.Vector2(0.15 + 0.85 * Math.pow(t, 0.8) * (1 - 0.15 * Math.sin(t * 9)), 1 - t)); } MG.wCloak = new THREE.LatheGeometry(cp, 18); }
+    u.body = grp(g, 0, 0, 0);
+    P(u.body, MG.wCloak, cloak, 0.22, 0.55, 0.2, 0, 0.18, 0);
+    for (var tt = 0; tt < 9; tt++) { var ta = tt / 9 * TAU; P(u.body, gCone, cloakD, 0.05, 0.16, 0.03, Math.cos(ta) * 0.19, 0.14, Math.sin(ta) * 0.18, Math.PI, ta, 0); }
+    P(u.body, gH, cloak, 0.17, 0.12, 0.15, 0, 0.66, -0.01);
+    var hd = grp(u.body, 0, 0.8, 0.03);
+    P(hd, gConeB, cloakD, 0.14, 0.26, 0.15, 0, -0.06, -0.02, -0.2);
+    P(hd, gH, cloak, 0.13, 0.13, 0.13, 0, 0, 0);
+    P(hd, gH, bas(0x0a0f0c), 0.09, 0.1, 0.06, 0, -0.01, 0.08);
+    P(hd, gH, glow, 0.022, 0.018, 0.015, -0.035, 0.01, 0.13); P(hd, gH, glow, 0.022, 0.018, 0.015, 0.035, 0.01, 0.13);
+    P(hd, gH, bone, 0.04, 0.02, 0.03, 0, -0.06, 0.12);
+    P(u.body, gTorus, iron, 0.09, 0.09, 0.1, 0, 0.62, 0.02, Math.PI / 2 + 0.3);
+    for (var ch = 0; ch < 4; ch++) P(u.body, gTorus, iron, 0.025, 0.025, 0.04, -0.12 + ch * 0.02, 0.5 - ch * 0.06, 0.12, 0, ch, 0);
+    P(u.body, gH, bone, 0.04, 0.04, 0.04, -0.21, 0.45, 0.1); for (var fi = 0; fi < 3; fi++) P(u.body, gCone, bone, 0.01, 0.08, 0.01, -0.22 + fi * 0.015, 0.4, 0.13, 2.6, 0, 0);
+    var w = u.weapon = grp(u.body, 0.2, 0.48, 0.1);
+    P(w, gH, bone, 0.04, 0.04, 0.04);
+    P(w, gCylB, lam(0x3a2e22), 0.014, 0.5, 0.014, 0, -0.15, 0.02);
+    P(w, gBoxC, iron, 0.02, 0.04, 0.24, 0, 0.35, 0.1, -0.3);
+    P(w, gCone, iron, 0.02, 0.12, 0.03, 0, 0.3, 0.24, 2.1);
+    u.orbit = grp(u.body, 0, 0.4, 0);
+    for (var wi = 0; wi < 3; wi++) { var wa = wi / 3 * TAU; P(u.orbit, gSphLo, bas(0x9fffc0, true), 0.025, 0.025, 0.025, Math.cos(wa) * 0.32, Math.sin(wi * 2) * 0.1, Math.sin(wa) * 0.32); }
+    return g;
+  },
+  cindermonk: function () {
+    var g = baseG(0.55), u = g.userData, gH = MG.sph || (MG.sph = new THREE.SphereGeometry(1, 22, 16));
+    var robe = lam(0x9a5a22), robeD = lam(0x6a3a16), sash = lam(0xd8b050), skin = lam(0xb88a6a), bead = lam(0x4a2a1a), brass = lam(0xc9a040);
+    if (!MG.mRobe) { var rp = []; for (var k = 0; k <= 10; k++) { var t = k / 10; rp.push(new THREE.Vector2(0.6 + 0.4 * Math.pow(1 - t, 1.3), t)); } rp.push(new THREE.Vector2(0.01, 1)); MG.mRobe = new THREE.LatheGeometry(rp, 20); }
+    u.body = P(g, MG.mRobe, robe, 0.2, 0.52, 0.19, 0, 0.01, 0);
+    P(g, gTorus, robeD, 0.2, 0.2, 0.25, 0, 0.03, 0, Math.PI / 2);
+    P(g, gTorus, sash, 0.135, 0.135, 0.2, 0, 0.36, 0, Math.PI / 2);
+    P(g, gBoxC, sash, 0.05, 0.18, 0.02, 0.06, 0.26, 0.14, 0.1);
+    P(g, gH, robe, 0.14, 0.11, 0.12, 0, 0.55, 0);
+    P(g, gBoxC, robeD, 0.05, 0.3, 0.02, -0.06, 0.52, 0.11, 0, 0, 0.5);
+    var hd = grp(g, 0, 0.72, 0.02);
+    P(hd, gH, skin, 0.1, 0.11, 0.1);
+    P(hd, gH, robeD, 0.14, 0.13, 0.14, 0, 0.02, -0.03);
+    P(hd, gH, skin, 0.03, 0.025, 0.03, 0, -0.01, 0.1);
+    P(hd, gBoxC, lam(0x2a1a10), 0.03, 0.008, 0.01, -0.035, 0.03, 0.095); P(hd, gBoxC, lam(0x2a1a10), 0.03, 0.008, 0.01, 0.035, 0.03, 0.095);
+    P(hd, gH, bas(0xffc050), 0.015, 0.015, 0.01, 0, 0.08, 0.095);
+    for (var b = 0; b < 10; b++) { var ba = b / 10 * TAU; P(g, gSphLo, bead, 0.018, 0.018, 0.018, Math.cos(ba) * 0.1, 0.56 - Math.abs(Math.sin(ba / 2)) * 0.12, 0.08 + Math.sin(ba) * 0.04); }
+    P(g, gH, robe, 0.05, 0.05, 0.05, -0.15, 0.45, 0.08); P(g, gH, skin, 0.035, 0.035, 0.035, -0.16, 0.38, 0.12);
+    var w = u.weapon = grp(g, 0.16, 0.44, 0.08);
+    P(w, gH, skin, 0.035, 0.035, 0.035);
+    for (var c = 0; c < 4; c++) P(w, gTorus, brass, 0.012, 0.012, 0.02, 0, -0.04 - c * 0.04, 0.02, 0, c, 0);
+    P(w, gH, brass, 0.06, 0.07, 0.06, 0, -0.22, 0.03);
+    P(w, gCyl, brass, 0.03, 0.03, 0.03, 0, -0.15, 0.03);
+    P(w, gH, bas(0xffa040, true), 0.035, 0.035, 0.035, 0, -0.22, 0.07);
+    u.orbit = grp(g, 0, 0.6, 0);
+    P(u.orbit, gSphLo, bas(0xffd890, true), 0.02, 0.02, 0.02, 0.3, 0.1, 0); P(u.orbit, gSphLo, bas(0xffd890, true), 0.015, 0.015, 0.015, -0.3, 0.2, 0);
     return g;
   },
   bonewarden: function () {
@@ -2160,6 +2260,15 @@ function buildNest(type) {
     P(g, gH, lam(0x8a8078), 0.3, 0.04, 0.3, 0, 0.04, 0);
     for (k = 0; k < 6; k++) P(g, gH, bas(0xff6a1a), 0.03, 0.02, 0.03, (r() - 0.5) * 0.4, 0.07, (r() - 0.5) * 0.4);
     P(g, gH, lam(0xd8c8a8), 0.07, 0.09, 0.07, 0.1, 0.1, 0.05); P(g, gH, lam(0xc8b090), 0.06, 0.08, 0.06, -0.06, 0.09, -0.08);
+  } else if (type === "gravewight") {
+    P(g, gBoxC, lam(0x2a221a), 0.36, 0.04, 0.6, 0, 0.0, 0);
+    P(g, gBoxC, stoneD, 0.4, 0.05, 0.08, 0, 0.03, 0.32); P(g, gBoxC, stoneD, 0.4, 0.05, 0.08, 0, 0.03, -0.32); P(g, gBoxC, stoneD, 0.08, 0.05, 0.6, 0.2, 0.03, 0); P(g, gBoxC, stoneD, 0.08, 0.05, 0.6, -0.2, 0.03, 0);
+    P(g, gBoxC, stone, 0.26, 0.4, 0.07, 0, 0.2, -0.38, -0.12); P(g, gH, lam(0x4a3a2a), 0.18, 0.08, 0.14, 0.3, 0.04, 0.2);
+    P(g, gSphLo, bas(0x7fffa0), 0.03, 0.03, 0.03, 0, 0.3, -0.34);
+  } else if (type === "cindermonk") {
+    P(g, gCylB, lam(0x8a3a22), 0.32, 0.02, 0.32); P(g, gTorus, lam(0xd8b050), 0.3, 0.3, 0.1, 0, 0.02, 0, Math.PI / 2);
+    for (var mc = 0; mc < 4; mc++) { var ma = mc / 4 * TAU + 0.4; P(g, gCylB, lam(0xf0e6cc), 0.025, 0.1, 0.025, Math.cos(ma) * 0.36, 0, Math.sin(ma) * 0.36); P(g, gCone, bas(0xffc050, true), 0.018, 0.05, 0.018, Math.cos(ma) * 0.36, 0.12, Math.sin(ma) * 0.36); }
+    P(g, gH, lam(0xc9a040), 0.07, 0.05, 0.07, 0.2, 0.05, -0.2);
   } else {
     P(g, gH, lam(0xb89a5a), 0.3, 0.05, 0.25, 0, 0.03, 0);
   }
@@ -2303,6 +2412,8 @@ function doAttack(e, f) {
 }
 function hit(src, f, dmg) {
   if (!f || f.dead || f.hp <= 0 || f.ko) return;
+  if (src && UT[src.type] && UT[src.type].drain && !src.dead) src.hp = Math.min(src.maxhp, src.hp + dmg * UT[src.type].drain);
+  if (src && src.side === "cr" && src.happy > 0.75) dmg *= 1.1;
   if (f.guardT > 0 && f.guardT > elapsed - 1e9) { dmg *= 0.5; }
   f.hp -= dmg; f.flash = 0.15;
   if (f.struct) snd("thud", f.x, f.z); else snd(src && !src.struct && UT[src.type].range > 0 ? "impact" : "swing", f.x, f.z);
@@ -2320,7 +2431,9 @@ var ABIL = {
   cinderwisp: { name: "Fire burst", cd: 10, col: 0xff8a2a },
   mothwitch: { name: "Sleep dust", cd: 14, col: 0xc8a8ff },
   bonewarden: { name: "Bone guard", cd: 16, col: 0xe6dfcc },
-  ashdrake: { name: "Fire breath", cd: 12, col: 0xff5a1a }
+  ashdrake: { name: "Fire breath", cd: 12, col: 0xff5a1a },
+  gravewight: { name: "Soul drain", cd: 11, col: 0x7fffa0 },
+  cindermonk: { name: "Kindle", cd: 12, col: 0xffc060 }
 };
 function foesNear(e, x, z, r) { return ents.filter(function (o) { return !o.dead && !o.held && !o.ko && o.hp > 0 && isEnemy(e, o) && Math.hypot(o.x - x, o.z - z) <= r; }); }
 function useAbility(e, f, d) {
@@ -2334,6 +2447,8 @@ function useAbility(e, f, d) {
     hitL = ents.filter(function (o) { if (o.dead || o.held || o.ko || !isEnemy(e, o)) return false; var dx = o.x - e.x, dz = o.z - e.z, dl = Math.hypot(dx, dz); return dl <= 3.2 && dl > 0 && (dx * hx + dz * hz) / dl > 0.6; });
     if (!hitL.length) return false; hitL.forEach(function (o) { hit(e, o, dmg * 1.4); });
     for (i = 1; i <= 5; i++) burst(e.x + hx * i * 0.55, 0.5, e.z + hz * i * 0.55, 5, i % 2 ? A.col : 0xffc04a, 1.8); }
+  else if (e.type === "gravewight") { if (f.struct || d > 1.6) return false; hit(e, f, dmg * 2); e.hp = Math.min(e.maxhp, e.hp + dmg * 1.4); beam(f.x, f.z, A.col, 0.8); burst(e.x, 0.8, e.z, 12, A.col, 1.4, -0.4); }
+  else if (e.type === "cindermonk") { var al = ents.filter(function (o) { return !o.dead && !o.held && !isEnemy(e, o) && o.side !== "imp" && o.side !== "rimp" && o.hp < o.maxhp * 0.8 && Math.hypot(o.x - e.x, o.z - e.z) < 2.6; }); if (!al.length) return false; al.forEach(function (o) { o.hp = Math.min(o.maxhp, o.hp + 60); burst(o.x, 0.6, o.z, 6, A.col, 1, -0.6); }); burst(e.x, 0.3, e.z, 20, A.col, 2.4); }
   e.abCd = A.cd * (0.85 + Math.random() * 0.3); e.atkAnim = 0.45; abilUses[e.type] = (abilUses[e.type] || 0) + 1;
   if (!foreign(e) || visNow(e)) floater(e.x, 1.4 * (u.scale || 1), e.z, A.name, foreign(e) ? "#7fe8dc" : "#ffcf8a");
   snd("impact", e.x, e.z);
@@ -2621,6 +2736,8 @@ function crThink(e) {
   e.claimNest = false;
   if (e.tired > 0.8 && goSleep(e)) return;
   if (e.hunger > 0.65 && goEat(e)) return;
+  if (e.happy < 0.45 && roomCount[R_TEMPLE] >= MIN_ROOM && goPray(e)) return;
+  if (e.happy < 0.3) { if (Math.random() < 0.12) floater(e.x, 1.2, e.z, "Sulking", "#c8b0a0"); wanderOwned(e); e.think = 2 + Math.random() * 2; return; }
   var wk = u.work || [R_TRAIN];
   for (var i = 0; i < wk.length; i++) {
     var r = wk[i];
@@ -2636,6 +2753,7 @@ function crArrive(e) {
   if (g === "claim" && e.bed === n && room[n] === R_LAIR && live(n)) { setNest(n, e); e.claimNest = false; e.goal = null; e.st = "idle"; e.think = 0.6; return; }
   if (g === "sleep" && e.bed === n && room[n] === R_LAIR && live(n)) { setNest(n, e); e.goal = null; e.st = "sleep"; e.t = 9 / tierBonus(n); e.restMul = tierBonus(n); return; }
   if (g === "eat" && room[n] === R_HATCH && live(n)) { e.goal = null; e.st = "eat"; e.t = 3 / tierBonus(n); return; }
+  if (g === "pray" && room[n] === R_TEMPLE && live(n)) { e.goal = null; e.st = "pray"; e.t = 25; e.work = n; workRes[n] = e.id; return; }
   if ((g === "research" || g === "train") && e.work === n && workValid(e)) { e.st = g; e.goal = null; e.think = 0.8; e.t = 3; return; }
   if (g === "leave") { if (n === portalTile || adj4(n, portalTile)) { vanish(e); return; } }
   e.goal = null;
@@ -2649,6 +2767,28 @@ function crInterrupt(e) {
   if (rally || e.leaving || e.tired > 0.85 || e.hunger > 0.75) { releaseWork(e); e.st = "idle"; e.think = 0; return true; }
   return false;
 }
+function moodTick(e, dt, u) {
+  var M = MOOD[e.type]; e.moodWhy = [];
+  if (!M) return;
+  if (M.likes && roomCount[M.likes] >= MIN_ROOM) { e.happy = Math.min(1, e.happy + dt * 0.0012); e.moodWhy.push("+Likes your " + ROOMS[M.likes].name); }
+  else if (M.likes) e.moodWhy.push("Wishes you had " + (/^[AEIOU]/.test(ROOMS[M.likes].name) ? "an " : "a ") + ROOMS[M.likes].name);
+  e.dislikeT = (e.dislikeT || 0) - dt;
+  if (M.dislikes && e.dislikeT <= 0) {
+    e.dislikeT = 1;
+    var near = ents.some(function (o) { return o.type === M.dislikes && o.side === "cr" && !o.dead && !o.held && Math.hypot(o.x - e.x, o.z - e.z) < 3; });
+    e.nearDis = near;
+    if (near && Math.random() < 0.015 && e.st !== "sleep") floater(e.x, 1.2, e.z, "Grr", "#ff9a7a");
+  }
+  if (e.nearDis) { e.happy -= dt * 0.004; e.moodWhy.push("-Can't stand the " + UT[M.dislikes].name); }
+  if (e.happy < 0.25 && !e.toldSad && !e.leaving) { e.toldSad = true; toast("Your " + u.name + " is very unhappy. " + (e.nearDis ? "It can't stand the " + UT[M.dislikes].name + "." : unmetText(e)) + (roomCount[R_TEMPLE] ? "" : " A Temple would help."), "warn"); }
+  if (e.happy > 0.5) e.toldSad = false;
+}
+function unmetText(e) { return e.hunger >= 1 ? "It's starving." : e.tired >= 1 ? "It has nowhere to sleep." : "It wants better pay and conditions."; }
+function goPray(e) {
+  var g = bfsFrom(ti(e), function (c) { return room[c] === R_TEMPLE && live(c) && !workRes[c]; }, 150);
+  if (g < 0) return false;
+  e.path = pathFrom(g); e.st = "walk"; e.goal = "pray"; return true;
+}
 function updateCreature(e, dt) {
   var u = UT[e.type];
   e.hunger = Math.min(1, e.hunger + dt / 170);
@@ -2656,6 +2796,8 @@ function updateCreature(e, dt) {
   if (owner[ti(e)] === 1 && elapsed - e.lastHit > 3) e.hp = Math.min(e.maxhp, e.hp + dt * 2);
   var unmet = (e.hunger >= 1 ? 1 : 0) + (e.tired >= 1 ? 1 : 0);
   if (unmet) e.happy -= dt * 0.004 * unmet; else e.happy = Math.min(1, e.happy + dt * 0.002);
+  moodTick(e, dt, u);
+  if (u.mends) { e.mendT = (e.mendT || 0) - dt; if (e.mendT <= 0) { e.mendT = 2; ents.forEach(function (o) { if (o.side === "cr" && !o.dead && !o.held && o !== e && o.hp < o.maxhp && Math.hypot(o.x - e.x, o.z - e.z) < 2.5) { o.hp = Math.min(o.maxhp, o.hp + 6 * lvlMul(e.level)); } }); } }
   if (e.happy <= 0 && !e.leaving) {
     e.leaving = true; releaseWork(e); releaseBed(e); e.st = "idle"; e.think = 0;
     toast("Your " + u.name + " is fed up and leaving the dungeon.", "warn");
@@ -2680,6 +2822,12 @@ function updateCreature(e, dt) {
       e.t -= dt; e.tired = Math.max(0, e.tired - dt * (e.restMul || 1) / 6); e.hp = Math.min(e.maxhp, e.hp + dt * 6 * (e.restMul || 1));
       e.think -= dt; if (e.think <= 0) { e.think = 0.8; if (crInterrupt(e)) break; }
       if (e.t <= 0) { e.tired = 0; e.st = "idle"; e.think = 0.2; }
+      break;
+    case "pray":
+      e.t -= dt; e.happy = Math.min(1, e.happy + dt * 0.035 * tierBonus(ti(e))); e.hp = Math.min(e.maxhp, e.hp + dt * 3);
+      if (Math.random() < dt * 1.5) burst(e.x, 1.0, e.z, 1, 0xffd890, 0.6, -0.6);
+      e.think -= dt; if (e.think <= 0) { e.think = 0.8; if (crInterrupt(e)) { releaseWork(e); break; } }
+      if (e.t <= 0 || e.happy >= 0.92) { releaseWork(e); e.st = "idle"; e.think = 0.3; floater(e.x, 1.2, e.z, "Feels better", "#ffd890"); }
       break;
     case "eat":
       e.t -= dt;
@@ -2808,7 +2956,7 @@ function rivalTick(dt) {
     rv.crT = cfg.rvSpawn || 40;
     var free = 0; for (var n = 0; n < N; n++) if (owner[n] === 3 && room[n] === R_LAIR && complete(n) && !bedOwner[n]) free++;
     if (free > 0 && rv.gold >= 150 && rivalCount("rcr") < (cfg.rvCap || 12)) {
-      var pool = ["gnarl", "gnarl", "cinderwisp", "mothwitch", "bonewarden", "bonewarden"]; if (rv.age > 400) pool.push("ashdrake");
+      var pool = ["gnarl", "gnarl", "cinderwisp", "mothwitch", "bonewarden", "bonewarden", "cindermonk"]; if (rv.age > 300) pool.push("gravewight"); if (rv.age > 400) pool.push("ashdrake");
       var c2 = rivalSpot(), e = spawnRival(pool[Math.floor(Math.random() * pool.length)], tcx(c2), tcz(c2), (cfg.rvLvl || 1) + Math.floor(rv.age / 300), "rcr");
       rv.gold -= 150; burst(e.x, 0.6, e.z, 10, 0x3ad6c8, 2);
     }
@@ -3196,7 +3344,7 @@ function payday() {
   ents.forEach(function (c) {
     if (c.dead || c.side !== "cr") return;
     var w = wageOf(c);
-    if (spendGold(w)) paid += w; else { unpaid++; c.happy -= 0.3; }
+    if (spendGold(w)) { paid += w; c.happy = Math.min(1, c.happy + 0.08); } else { unpaid++; c.happy -= 0.3; }
   });
   if (paid) snd("payday");
   if (paid || unpaid) toast("Payday: " + fmt(paid) + " gold in wages." + (unpaid ? " " + unpaid + " went unpaid and are angry." : ""), unpaid ? "warn" : "");
@@ -3214,6 +3362,14 @@ function die(e) {
   snd("death", e.x, e.z);
   if (e.side === "rcr" && rv) rv.lost++;
   burst(e.x, 0.5, e.z, 14, e.side === "hero" ? 0xdfefff : 0x8a2a22, 2.2);
+  if ((e.side === "hero" || e.side === "rcr") && owner[ti(e)] === 1 && roomCount[R_GRAVE] >= MIN_ROOM) {
+    graves++; floater(e.x, 1.5, e.z, "Buried", "#9fe0b0");
+    if (graves >= 4 && countSide("cr") < Math.min(roomCount[R_LAIR], 36)) {
+      graves -= 4;
+      var gt = -1; for (var gn = 0; gn < N; gn++) if (room[gn] === R_GRAVE && live(gn)) { gt = gn; if (Math.random() < 0.2) break; }
+      if (gt >= 0) { var gw = spawnUnit("gravewight", tcx(gt), tcz(gt), 1); gw.reg = true; burst(gw.x, 0.3, gw.z, 18, 0x7fffa0, 2, -0.6); toast("A Gravewight rises from your Graveyard.", "good"); }
+    }
+  }
   if (e.side === "hero") {
     kills++;
     var g = addGoldAny(20 + 6 * e.level + cfg.lanternGold);
@@ -3336,8 +3492,8 @@ function sellTile(n, first) {
   }
   var r = room[n];
   if (!r) { if (first) toast("Pick a room tile to sell."); return; }
-  if (owner[n] !== 1 && r < R_BRIDGE) { if (first) toast("Reclaim this tile before you sell it."); return; }
-  if (r >= R_BRIDGE) {
+  if (owner[n] !== 1 && !isBr(r)) { if (first) toast("Reclaim this tile before you sell it."); return; }
+  if (isBr(r)) {
     if (occP[n] || occH[n]) { if (first) toast("Something is standing on that bridge."); return; }
     tiles[n] = under[n] || T_WATER; under[n] = 0; room[n] = 0; owner[n] = 0; recount(); mapDirty = true; wallDirty = true;
     var bb = addGoldAny(Math.floor(roomCost(r) / 2)); floater(tcx(n), 0.6, tcz(n), "+" + bb, "#f2b544"); return;
@@ -3471,6 +3627,8 @@ function resize() {
    ========================================================= */
 function svg(d) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + "</svg>"; }
 var IC = {
+  grave: svg('<path d="M7 21V9a5 5 0 0 1 10 0v12"/><path d="M4 21h16M12 9v6M9.5 11.5h5"/>'),
+  temple: svg('<path d="M3 9l9-5 9 5"/><path d="M5 9v10M9.5 9v10M14.5 9v10M19 9v10M3 21h18"/>'),
   hand: svg('<path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V11M11 10.5V4a1.5 1.5 0 0 1 3 0v6.5M14 10.5V5.5a1.5 1.5 0 0 1 3 0V12M17 9.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1.6a6 6 0 0 1-4.6-2.2L4.5 14.7a1.6 1.6 0 0 1 2.4-2.1L8 13.6"/>'),
   slap: svg('<path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8"/>'),
   dig: svg('<path d="M3.5 10C6.5 4 15 3 20.5 8"/><path d="M12.2 5.6 6 20.5"/>'),
@@ -3536,7 +3694,7 @@ function buildStrip() {
   stripEl.innerHTML = ""; cards = [];
   var k = 1;
   if (tab === "rooms") {
-    for (var r = 1; r <= 10; r++) (function (r, key) {
+    [1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 9, 10].forEach(function (r) { var key = k++; (function (r, key) {
       var R = ROOMS[r];
       addCard({ icon: IC[R.icon], key: key, act: function () { if (!roomUnlocked(r)) { toast("Research the " + R.name + " in a Library first."); return; } setTool("room:" + r); },
         update: function () {
@@ -3548,7 +3706,7 @@ function buildStrip() {
           var idle = roomTotal[r] - roomCount[r];
           setText(this.metaEl, roomCount[r] + (roomCount[r] === 1 ? " tile" : " tiles") + (idle ? " · " + idle + " unfinished" : ""));
         } });
-    })(r, k++);
+    })(r, key); });
   } else if (tab === "traps") {
     for (var tk = 1; tk <= 3; tk++) (function (tk, key) {
       var T = TRAPS[tk];
@@ -3792,7 +3950,7 @@ function statusText(e) {
   if (e.side === "imp") return e.st === "dig" ? "Digging" : e.st === "claim" ? "Claiming ember" : e.carry > 0 ? "Hauling " + Math.floor(e.carry) + " gold" : e.st === "walk" ? "On the move" : "Idle";
   if (e.ko) return e.prison >= 0 ? "Imprisoned, " + Math.floor(e.convert * 100) + "% turned" : e.carriedBy ? "Being dragged to the Prison" : "Knocked out";
   if (e.side === "hero") return e.st === "fight" ? "Fighting" : e.st === "hdig" ? "Tunnelling" : e.guard >= 0 ? "Guarding" : "Raiding";
-  var s = { fight: "Fighting", sleep: "Sleeping", eat: "Eating", research: "Researching", train: "Training" }[e.st];
+  var s = { fight: "Fighting", sleep: "Sleeping", eat: "Eating", research: "Researching", train: "Training", pray: "Praying" }[e.st];
   if (!s) s = e.leaving ? "Leaving the dungeon" : e.goal === "rally" ? "Answering the call" : e.st === "walk" ? "On the move" : "Idle";
   var needs = [];
   if (e.hunger > 0.65) needs.push("hungry"); if (e.tired > 0.8) needs.push("tired"); if (e.happy < 0.35) needs.push("unhappy");
@@ -3809,14 +3967,14 @@ function tileText(n) {
   if (t === T_BED) return "<b>Bedrock</b>";
   if (t === T_LAVA) return "<b>Lava</b><br><span class='dim'>Only a Stone Bridge can cross it</span>";
   if (t === T_WATER) return "<b>Water</b><br><span class='dim'>Build a bridge to cross it</span>";
-  if (room[n] >= R_BRIDGE) return "<b>" + ROOMS[room[n]].name + "</b><br><span class='dim'>Over " + (under[n] === T_LAVA ? "lava" : "water") + "</span>";
+  if (isBr(room[n])) return "<b>" + ROOMS[room[n]].name + "</b><br><span class='dim'>Over " + (under[n] === T_LAVA ? "lava" : "water") + "</span>";
   if (t === T_GOLD) return "<b>Gold seam</b>" + (mark[n] ? "<br><span class='dim'>Marked for digging</span>" : "");
   if (t === T_GEM) return "<b>Gem seam</b><br><span class='dim'>Never runs out" + (mark[n] ? ". Marked for mining" : "") + "</span>";
   if (t === T_ROCK && fort[n]) return "<b>Fortified wall</b><br><span class='dim'>Heroes take about five times longer to break through</span>" + (mark[n] ? "<br><span class='dim'>Marked for digging</span>" : "");
   if (t === T_ROCK) return "<b>Rock</b>" + (mark[n] ? "<br><span class='dim'>Marked for digging</span>" : "");
   if (t === T_HWALL) return "<b>Fortress wall</b><br><span class='dim'>Slow to dig</span>";
   var o = owner[n], r = room[n];
-  if (r && r < R_BRIDGE && o === 1 && complete(n)) {
+  if (r && !isBr(r) && o === 1 && complete(n)) {
     var tr = roomTier(n), sz = compSize[roomComp[n]];
     return "<b>" + TIER_NAMES[tr] + ROOMS[r].name + "</b><br><span class='dim'>" + sz + " tiles" + (tr === 3 ? " · 30% bonus" : tr === 2 ? " · 15% bonus. Grows grand at 16 tiles" : " · grows great at 8 tiles") + (r === R_TREAS ? " · " + Math.floor(tgold[n]) + " / " + tileStore(n) + " gold here" : "") + (tr >= 2 ? "<br>" + TIER_PERKS[r] : "") + "</span>";
   }
@@ -4164,6 +4322,7 @@ function updateHover() {
   if (e) {
     var U = UT[e.type];
     html = "<b>" + U.name + "</b> <span class='dim'>Level " + e.level + "</span><br>" + Math.ceil(e.hp) + " / " + e.maxhp + " health<br><span class='dim'>" + statusText(e) + "</span>";
+    if (e.side === "cr") { var hp2 = Math.round((e.happy || 0) * 100); html += "<br>Mood: " + (hp2 >= 75 ? "Happy" : hp2 >= 45 ? "Content" : hp2 >= 25 ? "Unhappy" : "Furious") + " <span class='dim'>(" + hp2 + "%)</span>"; (e.moodWhy || []).forEach(function (w) { html += "<br><span class='dim'>" + (w[0] === "+" ? "+ " + w.slice(1) : w[0] === "-" ? "− " + w.slice(1) : w) + "</span>"; }); }
   } else if (n >= 0 && !paint.on) html = tileText(n);
   if (!html) { tooltipEl.hidden = true; return; }
   if (tooltipEl._h !== html) { tooltipEl._h = html; tooltipEl.innerHTML = html; }
@@ -4571,7 +4730,7 @@ function resetState() {
   waveNo = 0; raidT = 330; raidWarned = false; pending = []; spawnCd = 0;
   payT = 150; portalT = 20; hintLair = false; noStoreT = -99;
   rally = null; gameOver = false; elapsed = 0; kills = 0; peakCr = 0; freePlay = false;
-  msgLog = []; logUnread = 0; if ($("logBadge")) $("logBadge").hidden = true; prevTier.fill(0); tierInit = false;
+  graves = 0; msgLog = []; logUnread = 0; if ($("logBadge")) $("logBadge").hidden = true; prevTier.fill(0); tierInit = false;
   tut = cfg.tutorial ? { step: 0, dropped: false, slapped: false, possessed: false, goldMarked: false } : null;
 }
 function newGame(s, carry) {
@@ -4602,7 +4761,7 @@ function serialize() {
     v: 1, mode: mode, cfg: cfg, run: run, seed: seed, tiles: arr(tiles), owner: arr(owner), room: arr(room), struct: arr(struct), mark: arr(mark),
     tgold: arr(tgold).map(function (v) { return Math.round(v); }), explored: arr(explored), fort: arr(fort), under: arr(under), trap: arr(trap), doorHp: arr(doorHp).map(function (v) { return Math.round(v); }), digP: arr(digP).map(function (v) { return Math.round(v * 100) / 100; }),
     heartGold: Math.round(heartGold), mana: Math.round(mana), researchIdx: researchIdx, researchPts: researchPts, unlocked: unlocked,
-    waveNo: waveNo, raidT: raidT, payT: payT, portalT: portalT, kills: kills, peakCr: peakCr, elapsed: elapsed,
+    graves: graves, waveNo: waveNo, raidT: raidT, payT: payT, portalT: portalT, kills: kills, peakCr: peakCr, elapsed: elapsed,
     heartHp: heart.hp, altarHp: altar.hp, rally: rally, rv: rv, rheartHp: rheart ? rheart.hp : 0, rmark: arr(rmark), rfort: arr(rfort), cam: { tx: cam.tx, tz: cam.tz, yaw: cam.yawT, dist: cam.distT },
     ents: ents.filter(function (e) { return !e.dead; }).map(function (e) {
       return { raid: !!e.raid, type: e.type, x: e.x, z: e.z, hp: e.hp, level: e.level, xp: e.xp, carry: e.carry, hunger: e.hunger, tired: e.tired, happy: e.happy, guard: e.guard, held: e.held, leaving: e.leaving, side: e.side, converted: e.converted, ko: e.ko, prison: e.prison, convert: e.convert, koT: e.koT };
@@ -4626,7 +4785,7 @@ function load(d) {
   if (!heart || !altar) return false;
   recount(); placeStructs();
   heartGold = d.heartGold || 0; mana = d.mana || 0; researchIdx = d.researchIdx || 0; researchPts = d.researchPts || 0; unlocked = d.unlocked || {};
-  waveNo = d.waveNo || 0; raidT = d.raidT || 200; payT = d.payT || 150; portalT = d.portalT || 20; kills = d.kills || 0; peakCr = d.peakCr || 0; elapsed = d.elapsed || 0;
+  graves = d.graves || 0; waveNo = d.waveNo || 0; raidT = d.raidT || 200; payT = d.payT || 150; portalT = d.portalT || 20; kills = d.kills || 0; peakCr = d.peakCr || 0; elapsed = d.elapsed || 0;
   heart.hp = d.heartHp > 0 ? d.heartHp : heart.maxhp; altar.hp = typeof d.altarHp === "number" ? d.altarHp : altar.maxhp;
   rally = d.rally || null; hintLair = true;
   if (d.rmark) for (n = 0; n < N; n++) rmark[n] = d.rmark[n] || 0;
@@ -4716,6 +4875,7 @@ window.__ed = { win: function () { altar.hp = 0; if (rheart) rheart.hp = 0; }, k
   possess: function (id) { startPossess(entById[id]); return !!possessed; }, keys: function (k, v) { keys[k] = v; }, attack: function () { pAttack = true; },
   spawn: function (t, x, z) { return spawnUnit(t, x, z, 1).id; },
   rich: function () { HEART_STORE = 1e7; heartGold = 1e7; },
+  unlockAll: function () { RESEARCH.forEach(function (r) { unlocked[r.id] = true; }); researchIdx = RESEARCH.length; },
   tile: function (x, y) { var n = idx(x, y); return { t: tiles[n], o: owner[n], r: room[n], s: struct[n], m: mark[n] }; },
   giveGold: function (a) { return addGoldAny(a); },
   setRaid: function (t) { raidT = t; },
