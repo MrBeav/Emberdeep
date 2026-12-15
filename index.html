@@ -78,6 +78,9 @@ button:focus-visible, .card:focus-visible { outline: 2px solid var(--gold); outl
 .toast.warn { border-color: var(--danger); color: #ffe0d8; }
 .toast.good { border-color: var(--gold); }
 .toast.out { opacity: 0; transform: translateY(-6px); }
+.devjump { border: 1px dashed var(--line); border-radius: 8px; padding: 10px; margin: 10px 0; }
+.devjump .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.devjump .mbtn { min-width: 64px; padding: 8px 10px; }
 .logbadge { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; border-radius: 9px; background: var(--ember); color: var(--ember-deep); font: 800 11px/18px var(--font-ui); text-align: center; padding: 0 4px; }
 .logsheet { max-width: 520px; }
 .loglist { max-height: min(60vh, 480px); overflow-y: auto; display: flex; flex-direction: column; gap: 4px; margin: 10px 0 14px; }
@@ -1194,29 +1197,26 @@ function rebuildWalls() {
     if (t === T_FLOOR || liquid(t)) continue;
     if (t === T_BED) { put(imBed, cbed++, cx, 0, cz, 1, WALL_H + 0.3, 1); continue; }
     var h = wallH(n), mk = mark[n];
-    if (t === T_HWALL) {
-      h -= 0.07; put(imBrick, cb, cx, 0, cz, 1, h, 1);
-      var v = 0.9 + hash(x, y, 3) * 0.1;
-      if (mk) tint(imBrick, cb, 1, 0.75, 0.5); else tint(imBrick, cb, 0.86, 0.9, 1.0);
-      wallCap(x, y, n, h, 2, [0.62, 0.8, 1.0]);
-      cb++;
-    } else {
-      if (fort[n]) {
+    var isH = t === T_HWALL;
+    {
+      if (fort[n] || isH) {
         for (var fd = 0; fd < 4; fd++) {
           var fnx = x + DIRS[fd][0], fny = y + DIRS[fd][1]; if (!inb(fnx, fny)) continue;
           var fm = fny * W + fnx; if (tiles[fm] !== T_FLOOR) continue;
           var fal = DIRS[fd][1] !== 0, fdx = DIRS[fd][0], fdz = DIRS[fd][1];
           put(imFort, cfr, cx + fdx * 0.5, 0, cz + fdz * 0.5, fal ? 1.04 : 0.05, h - 0.02, fal ? 0.05 : 1.04);
-          if (mk) tint(imFort, cfr, 1, 0.7, 0.45); else tint(imFort, cfr, 1, 0.94, 0.86); cfr++;
+          if (mk) tint(imFort, cfr, 1, 0.7, 0.45); else if (isH) tint(imFort, cfr, 0.82, 0.9, 1.05); else tint(imFort, cfr, 1, 0.94, 0.86); cfr++;
           put(imFort, cfr, cx + fdx * 0.42, h - 0.04, cz + fdz * 0.42, fal ? 1.04 : 0.2, 0.08, fal ? 0.2 : 1.04);
-          if (mk) tint(imFort, cfr, 1, 0.7, 0.45); else tint(imFort, cfr, 0.62, 0.58, 0.52); cfr++;
-          if (owner[fm] === 1) { put(imOwn, cown, cx + fdx * 0.47, h + 0.04, cz + fdz * 0.47, fal ? 1.04 : 0.07, 0.02, fal ? 0.07 : 1.04); tint(imOwn, cown, 1.0, 0.48, 0.18); cown++; }
+          if (mk) tint(imFort, cfr, 1, 0.7, 0.45); else if (isH) tint(imFort, cfr, 0.5, 0.56, 0.66); else tint(imFort, cfr, 0.62, 0.58, 0.52); cfr++;
+          if (isH && owner[fm] === 2) { put(imOwn, cown, cx + fdx * 0.47, h + 0.04, cz + fdz * 0.47, fal ? 1.04 : 0.07, 0.02, fal ? 0.07 : 1.04); tint(imOwn, cown, 0.62, 0.8, 1.0); cown++; }
+          else if (owner[fm] === 1) { put(imOwn, cown, cx + fdx * 0.47, h + 0.04, cz + fdz * 0.47, fal ? 1.04 : 0.07, 0.02, fal ? 0.07 : 1.04); tint(imOwn, cown, 1.0, 0.48, 0.18); cown++; }
         }
       }
       put(imRock, cr, cx, 0, cz, 1, h, 1);
       var w = 0.86 + hash(x, y, 1) * 0.14, r0, g0, b0;
       if (t === T_GOLD) { r0 = 0.62 * w; g0 = 0.5 * w; b0 = 0.34 * w; }
       else if (t === T_GEM) { r0 = 0.46 * w; g0 = 0.38 * w; b0 = 0.6 * w; }
+      else if (isH) { r0 = 0.38 * w; g0 = 0.37 * w; b0 = 0.4 * w; }
       else { r0 = 0.45 * w; g0 = 0.39 * w; b0 = 0.35 * w; }
       if (mk) { r0 = r0 * 0.6 + 0.42; g0 = g0 * 0.6 + 0.24; b0 = b0 * 0.6 + 0.08; }
       tint(imRock, cr, r0, g0, b0); cr++;
@@ -4184,6 +4184,7 @@ function defaultCfg() {
     burnMul: 1, lanternGold: 0, gnarlBoom: false, surviveRaids: 0, partyLantern: false, unlock: [], label: "", fog: true, terrain: "caverns", opp: "heroes", rvGold: 1200, rvIncome: 1.5, rvFirst: 420, rvInterval: 260, rvSpawn: 55, rvCap: 12, rvLvl: 1, rvHeartHp: 2000 };
 }
 function roomCost(r) { return Math.round(ROOMS[r].cost * cfg.roomMul); }
+var DEV_JUMP = true; /* testing only: remove with the devjump action and .devjump style */
 var RUN_DEPTHS = 10, endWin = false, freePlay = false, DEPTH_OPP = ["heroes", "heroes", "rival", "heroes", "rival", "both", "heroes", "rival", "both", "heroes"];
 function depthTerrain(d) { return d <= 4 ? "caverns" : d <= 6 ? "water" : d === 7 ? "flooded" : "lava"; }
 var TERRAIN_NAMES = { caverns: "Caverns", water: "Waterways", flooded: "Flooded keep", lava: "Lava fields" };
@@ -4358,6 +4359,7 @@ var SCREENS = {
   campaign: function () {
     var inRun = !!readJSON(RUN_KEY) || (function () { var d = readJSON(SAVE_KEY); return !!(d && d.mode === "campaign"); })();
     var h = '<div class="sheet-head"><div><h2>Campaign</h2><p>A run is ' + RUN_DEPTHS + " depths. Depths 1 to 4 are open caverns. From depth 5 water cuts through the rock, depth 7 is a keep surrounded by water, and the last depths are lava fields. Research bridges to cross them. Clear each depth by burning its Sun Altar or surviving 4 raids. Then pick a bargain and choose your next depth. Your best creatures and some gold come with you. The last depth is the Grand Cathedral, and only burning its altar will do.</p></div>" + shardsHtml(meta.shards) + "</div>";
+    if (DEV_JUMP) h += '<div class="devjump"><b>Testing: jump to depth</b><div class="tags">' + DEPTH_OPP.map(function (o, i) { return '<button class="mbtn" data-act="devjump" data-arg="' + (i + 1) + '">' + (i + 1) + "<small>" + (o === "heroes" ? "Heroes" : o === "rival" ? "Rival" : "Both") + "</small></button>"; }).join("") + "</div></div>";
     h += '<div class="menu-list wide">' + (inRun ? '<button class="mbtn primary" data-act="continue">Continue run</button>' : "") +
       '<button class="mbtn' + (inRun ? "" : " primary") + '" data-act="newrun">' + (inRun ? "Abandon it and start a new run" : "Start a run") + "</button></div>";
     h += '<h3>Keeper upgrades</h3><p class="dim-p">These last forever. You earn embershards for every depth you clear, even when the run ends badly.</p><div class="ups">';
@@ -4516,6 +4518,7 @@ var ACTS = {
     showScreen("main");
   },
   newrun: function () { startRun(); },
+  devjump: function (d) { removeKey(SAVE_KEY); run = { depth: +d, node: "cavern", bargains: [], carry: [], gold: 400 * (+d - 1), shards: 0, kills: 0, stage: null }; removeKey(RUN_KEY); beginDepth(); },
   buy: function (id) {
     var u = UPGRADES.filter(function (x) { return x.id === id; })[0], l = upLvl(id);
     if (!u || l >= u.max || meta.shards < u.cost[l]) return;
