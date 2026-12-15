@@ -424,6 +424,7 @@ function liquid(t) { return t === T_LAVA || t === T_WATER; }
 var R_TREAS = 1, R_LAIR = 2, R_HATCH = 3, R_LIB = 4, R_TRAIN = 5, R_SHRINE = 6, R_PRISON = 7, R_WORK = 8, R_BRIDGE = 9, R_SBRIDGE = 10;
 var S_HEART = 1, S_PORTAL = 2, S_GATE = 3, S_ALTAR = 4, S_RHEART = 5;
 var rheart = null, rv = null, occR = null, rmark = null, rres = null;
+function doorBlocks(e, n) { if (!(doorHp[n] > 0) || trap[n] !== 3) return false; var tm = teamOf(e); return owner[n] === 3 ? tm !== "R" : tm !== "P"; }
 function teamOf(o) { if (o.struct) return o.kind === "heart" ? "P" : o.kind === "altar" ? "H" : "R"; return o.side === "hero" ? "H" : (o.side === "rimp" || o.side === "rcr") ? "R" : "P"; }
 function foreign(e) { return teamOf(e) !== "P"; }
 var DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -506,7 +507,7 @@ var tiles = new Uint8Array(N), owner = new Uint8Array(N), room = new Uint8Array(
 var claimP = new Float32Array(N), digP = new Float32Array(N), tgold = new Float32Array(N), douseP = new Float32Array(N);
 var reserved = new Int32Array(N), workRes = new Int32Array(N), bedOwner = new Int32Array(N);
 var prevTier = new Uint8Array(N), tierInit = false, tut = null;
-var occP = new Uint8Array(N), occH = new Uint8Array(N); occR = new Uint8Array(N); rmark = new Uint8Array(N); rres = new Int32Array(N);
+var occP = new Uint8Array(N), occH = new Uint8Array(N); occR = new Uint8Array(N); rmark = new Uint8Array(N); rres = new Int32Array(N); var rfortA = new Uint8Array(N);
 var fort = new Uint8Array(N), trap = new Uint8Array(N), trapCd = new Float32Array(N), doorHp = new Float32Array(N), cellOwner = new Int32Array(N), occK = new Int32Array(N), trapTiles = [];
 var roomComp = new Int32Array(N), compSize = [], compTiles = [], roomTotal = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], MIN_ROOM = 4, under = new Uint8Array(N);
 function live(n) { if (room[n] >= R_BRIDGE) return owner[n] === 1; return owner[n] === 1 && room[n] > 0 && roomComp[n] >= 0 && compSize[roomComp[n]] >= MIN_ROOM; }
@@ -705,7 +706,7 @@ var dj = new Float32Array(N), dprev = new Int32Array(N), heapN = new Int32Array(
 function heroCost(n) {
   var t = tiles[n];
   if (t === T_FLOOR) return passable(n) ? (doorHp[n] > 0 ? 9 : 1) : -1;
-  if (heroDiggable(t)) return fort[n] ? 22 : 7;
+  if (heroDiggable(t)) return rfort[n] ? 45 : fort[n] ? 22 : 7;
   return -1;
 }
 function dijkstra(start, goalFn) {
@@ -756,8 +757,8 @@ function genMap(s) {
   var r = mulberry(s), x, y, i;
   tiles.fill(T_ROCK); owner.fill(0); room.fill(0); struct.fill(0); mark.fill(0);
   claimP.fill(0); digP.fill(0); tgold.fill(0); douseP.fill(0); reserved.fill(0); workRes.fill(0); bedOwner.fill(0); under.fill(0);
-  var TER = cfg.terrain || "caverns", PX = 8, PY = 20 + DY, OPP = cfg.opp || "heroes", RX = OPP === "rival" ? 47 : 46, RY = OPP === "rival" ? 8 : 44;
-  rmark.fill(0); rres.fill(0);
+  var TER = cfg.terrain || "caverns", PX = 8, PY = 20 + DY, OPP = cfg.opp || "heroes", RX = 44, RY = OPP === "rival" ? 10 : 44;
+  rmark.fill(0); rres.fill(0); rbp = null; rfort.fill(0);
   if (TER === "flooded") { PX = 13; PY = 43 + DY - 16; }
   trap.fill(0); trapCd.fill(0); doorHp.fill(0); cellOwner.fill(0); fort.fill(0);
   for (x = 0; x < W; x++) { tiles[idx(x, 0)] = T_BED; tiles[idx(x, H - 1)] = T_BED; }
@@ -767,7 +768,7 @@ function genMap(s) {
     if (x >= 23 + DX && y <= 17) return false;
     if (Math.abs(x - 7) < 5 && Math.abs(y - 32 - DY) < 5) return false;
     if (Math.abs(x - PX) < 3 && Math.abs(y - PY) < 3) return false;
-    if (OPP !== "heroes" && Math.abs(x - RX) < 6 && Math.abs(y - RY) < 6) return false;
+    if (OPP !== "heroes" && Math.abs(x - RX) < 11 && Math.abs(y - RY) < 11) return false;
     return true;
   }
   function walk(x, y, len, type) {
@@ -800,8 +801,11 @@ function genMap(s) {
   struct[idx(31 + DX, 7)] = S_ALTAR; struct[idx(31 + DX, 12)] = S_GATE;
   }
   if (OPP !== "heroes") {
-    for (y = RY - 3; y <= RY + 3; y++) for (x = RX - 3; x <= RX + 3; x++) { tiles[idx(x, y)] = T_FLOOR; owner[idx(x, y)] = 3; }
-    for (y = RY + 2; y <= RY + 3; y++) for (x = RX - 3; x <= RX + 3; x++) room[idx(x, y)] = x <= RX ? R_LAIR : R_HATCH;
+    rfort.fill(0);
+    for (y = RY - 8; y <= RY + 8; y++) for (x = RX - 8; x <= RX + 8; x++) if (tiles[idx(x, y)] !== T_BED) tiles[idx(x, y)] = T_ROCK;
+    for (y = RY - 1; y <= RY + 1; y++) for (x = RX - 1; x <= RX + 1; x++) { tiles[idx(x, y)] = T_FLOOR; owner[idx(x, y)] = 3; }
+    rbp = buildBlueprint(RX, RY, OPP === "rival" ? "N" : "E");
+    for (var bk in rbp) { var bq2 = rbp[bk]; if (bq2.ring === 2 && bq2.k === "W") { fort[+bk] = 1; rfort[+bk] = 1; } }
     struct[idx(RX, RY)] = S_RHEART;
   }
   for (y = 30 + DY; y <= 34 + DY; y++) for (x = 5; x <= 9; x++) { tiles[idx(x, y)] = T_FLOOR; owner[idx(x, y)] = 1; }
@@ -2215,7 +2219,13 @@ function moveAlong(e, dt, sp) {
   var rem = sp * dt;
   while (rem > 0 && e.path.length) {
     var n = e.path[0];
-    if (!passable(n) || (e.side === "hero" && doorHp[n] > 0)) { e.path = []; return; }
+    if (!passable(n)) { e.path = []; return; }
+    if (doorBlocks(e, n)) {
+      e.heading = Math.atan2(tcx(n) - e.x, tcz(n) - e.z);
+      if (e.cd <= 0) { var du = UT[e.type]; e.cd = du.cd; e.atkAnim = 0.35; snd("door", tcx(n), tcz(n)); doorHp[n] -= du.dmg * lvlMul(e.level); decorDirty = true; burst(tcx(n), 0.6, tcz(n), 3, 0x9aa0a8, 1.4);
+        if (doorHp[n] <= 0) { doorHp[n] = 0; trap[n] = 0; rebuildTrapList(); toast(owner[n] === 3 ? "Your creatures broke down a rival door." : "Enemies smashed through an Iron Door.", owner[n] === 3 ? "good" : "warn"); } }
+      return;
+    }
     var tx = n % W + 0.5, tz = ((n / W) | 0) + 0.5, dx = tx - e.x, dz = tz - e.z, d = Math.hypot(dx, dz);
     if (d > 0.001) e.heading = Math.atan2(dx, dz);
     if (d <= rem) { e.x = tx; e.z = tz; e.path.shift(); rem -= d; }
@@ -2363,7 +2373,7 @@ function fightUpdate(e, dt) {
       if (g < 0) { e.target = null; e.st = "idle"; e.think = 0.5; return; }
       e.path = pathFrom(g);
     }
-    if (e.side === "hero" && e.path.length && doorHp[e.path[0]] > 0) { e.st = "hdoor"; e.job = e.path[0]; e.target = null; return; }
+    if ((e.side === "hero" || e.raid) && e.path.length && doorBlocks(e, e.path[0])) { e.st = "hdoor"; e.job = e.path[0]; e.target = null; return; }
     if (e.path.length) moveAlong(e, dt, speedOf(e)); else stepToward(e, f.x, f.z, dt, speedOf(e), range * 0.85);
   }
   e.think -= dt;
@@ -2405,7 +2415,7 @@ function findDig(e) {
       var x = cx + DIRS[d][0], y = cy + DIRS[d][1];
       if (!inb(x, y)) continue;
       var m = y * W + x, t = tiles[m];
-      if (!mark[m] || !impDiggable(t)) continue;
+      if (!mark[m] || !impDiggable(t) || rfort[m]) continue;
       if (carrying && (t === T_GOLD || t === T_GEM)) continue;
       if (reserved[m] && reserved[m] !== e.id) continue;
       job = m; return true;
@@ -2712,6 +2722,31 @@ function heroThink(e) {
   e.path = pathFromD(g); e.st = "walk"; e.goal = "raid"; e.pathT = 4;
 }
 
+
+/* Rival keep blueprint: 17x17, gate on the far side, two ring corridors with doors on opposite sides. */
+var rbp = null, rfort = rfortA;
+function buildBlueprint(cx, cy, gateSide) {
+  var m = {}, L, x, y;
+  function room(lx, ly) {
+    var ring = Math.max(Math.abs(lx - 8), Math.abs(ly - 8));
+    if (ring <= 1) return R_TREAS;
+    if (ring <= 4) return (lx >= 11 && ly >= 7 && ly <= 9) ? R_TREAS : R_LAIR;
+    if (ly <= 2 || ly >= 14) return R_TRAIN;
+    return lx <= 2 ? R_HATCH : R_HATCH;
+  }
+  for (y = 0; y <= 16; y++) for (x = 0; x <= 16; x++) {
+    var ring = Math.max(Math.abs(x - 8), Math.abs(y - 8)), k;
+    if (ring === 8 || ring === 5 || ring === 2) k = "W"; else k = "F";
+    if (x === 8 && y === 8) k = "H";
+    if (x === 8 && y === 0) k = "D";
+    if (x === 8 && y === 13) k = "D";
+    if (x === 8 && y === 6) k = "D";
+    var gx, gy;
+    if (gateSide === "E") { gx = cx + (8 - y); gy = cy + (x - 8); } else { gx = cx + (x - 8); gy = cy + (y - 8); }
+    m[gy * W + gx] = { k: k, r: k === "F" ? room(x, y) : 0, ring: ring, order: (ring <= 1 ? 0 : ring <= 4 ? 1 : 2) };
+  }
+  return m;
+}
 /* ---------- Rival keeper ---------- */
 var rivalRingMat = new THREE.MeshBasicMaterial({ color: 0x3ad6c8, transparent: true, opacity: 0.75, depthWrite: false });
 function spawnRival(type, x, z, lvl, side) {
@@ -2737,27 +2772,28 @@ function rivalInit() {
 }
 function rivalCount(side, raid) { var c = 0; for (var i = 0; i < ents.length; i++) { var e = ents[i]; if (!e.dead && e.side === side && (raid === undefined || !!e.raid === raid)) c++; } return c; }
 function rivalPlan() {
-  var hx = rheart.tile % W, hy = (rheart.tile / W) | 0, R = Math.min(7, 3 + Math.floor(rv.age / 70)), x, y, n, marked = 0, terr = 0;
-  for (n = 0; n < N; n++) { if (rmark[n]) marked++; if (owner[n] === 3 && tiles[n] === T_FLOOR) terr++; }
-  for (y = hy - R; y <= hy + R && marked < 40; y++) for (x = hx - R; x <= hx + R && marked < 40; x++) {
-    if (!inb(x, y) || x < 2 || y < 2 || x > W - 3 || y > H - 3) continue; n = y * W + x;
-    if ((tiles[n] === T_ROCK || tiles[n] === T_GOLD) && !fort[n] && !rmark[n]) { rmark[n] = 1; marked++; }
-  }
-  rv.goldT -= 3;
-  if (rv.goldT <= 0) {
-    rv.goldT = 45; var best = -1, bd = 17;
-    for (n = 0; n < N; n++) if (tiles[n] === T_GOLD && !rmark[n]) { var dd = Math.hypot(n % W - hx, ((n / W) | 0) - hy); if (dd < bd) { bd = dd; best = n; } }
-    if (best >= 0) {
-      var tx = best % W, ty = (best / W) | 0; x = hx; y = hy;
-      while (x !== tx || y !== ty) { if (x !== tx) x += x < tx ? 1 : -1; else y += y < ty ? 1 : -1; n = y * W + x; if ((tiles[n] === T_ROCK || tiles[n] === T_GOLD) && !fort[n]) rmark[n] = 1; }
+  if (!rbp) rbp = buildBlueprint(rheart.tile % W, (rheart.tile / W) | 0, cfg.opp === "rival" ? "N" : "E");
+  var n, k, b, terr = 0, gate = -1;
+  for (n = 0; n < N; n++) if (owner[n] === 3 && tiles[n] === T_FLOOR) terr++;
+  for (k in rbp) {
+    n = +k; b = rbp[k];
+    if ((b.k === "F" || b.k === "D") && (tiles[n] === T_ROCK || tiles[n] === T_GOLD) && !fort[n]) rmark[n] = 1;
+    if (b.k === "D" && b.ring === 8 && tiles[n] === T_FLOOR) gate = n;
+    if (b.k === "F" && owner[n] === 3 && tiles[n] === T_FLOOR && !room[n] && rv.gold >= 240) { room[n] = b.r; rv.gold -= 40; mapDirty = true; }
+    if (b.k === "D" && owner[n] === 3 && tiles[n] === T_FLOOR && !trap[n] && rv.age > 90 && rv.gold >= 200 && !occP[n] && !occH[n]) {
+      trap[n] = 3; doorHp[n] = 420; rv.gold -= 150; rebuildTrapList(); decorDirty = true; burst(tcx(n), 0.4, tcz(n), 8, 0x3ad6c8, 1.5);
     }
   }
-  var order = [R_LAIR, R_HATCH, R_TREAS, R_TRAIN];
-  for (n = 0; n < N && rv.gold >= 340; n++) {
-    if (owner[n] !== 3 || tiles[n] !== T_FLOOR || room[n] || struct[n]) continue;
-    x = n % W; y = (n / W) | 0; if (Math.max(Math.abs(x - hx), Math.abs(y - hy)) < 2) continue;
-    var sec = Math.floor(((Math.atan2(y - hy, x - hx) + Math.PI) / TAU) * 4) % 4;
-    room[n] = order[sec]; rv.gold -= 40; mapDirty = true;
+  rv.goldT -= 3;
+  if (gate >= 0 && rv.goldT <= 0) {
+    rv.goldT = 50;
+    var hx = rheart.tile % W, hy = (rheart.tile / W) | 0, gx = gate % W, gy = (gate / W) | 0, ox = gx + Math.sign(gx - hx), oy = gy + Math.sign(gy - hy), best = -1, bd = 22;
+    for (n = 0; n < N; n++) if (tiles[n] === T_GOLD && !rmark[n] && !rbp[n]) { var dd = Math.hypot(n % W - ox, ((n / W) | 0) - oy); if (dd < bd) { bd = dd; best = n; } }
+    if (best >= 0) {
+      var tx = best % W, ty = (best / W) | 0, x = ox, y = oy, guard = 0;
+      while ((x !== tx || y !== ty) && guard++ < 80) { n = y * W + x; if (!rbp[n] && (tiles[n] === T_ROCK || tiles[n] === T_GOLD) && !fort[n]) rmark[n] = 1; if (x !== tx) x += x < tx ? 1 : -1; else y += y < ty ? 1 : -1; }
+      if (!rbp[best]) rmark[best] = 1;
+    }
   }
   return terr;
 }
@@ -2810,6 +2846,15 @@ function updateRImp(e, dt) {
         return false;
       }, 40);
       if (g >= 0) { e.rjob = tgt; rres[tgt] = e.id; e.path = pathFrom(g); e.st = "walk"; e.goal = "rdig"; break; }
+      if (rbp) {
+        g = bfsFrom(ti(e), function (c) {
+          if (owner[c] !== 3) return false;
+          var cx = c % W, cy = (c / W) | 0;
+          for (var d = 0; d < 4; d++) { var nx = cx + DIRS[d][0], ny = cy + DIRS[d][1]; if (!inb(nx, ny)) continue; var k = ny * W + nx, bb = rbp[k]; if (bb && bb.k === "W" && (tiles[k] === T_ROCK || tiles[k] === T_GOLD) && !fort[k] && (!rres[k] || rres[k] === e.id)) { tgt = k; return true; } }
+          return false;
+        }, 40);
+        if (g >= 0) { e.rjob = tgt; rres[tgt] = e.id; e.path = pathFrom(g); e.st = "walk"; e.goal = "rfort"; break; }
+      }
       g = bfsFrom(ti(e), function (c) {
         if (owner[c] === 3 || owner[c] === 2 || struct[c] || occP[c] || occH[c] || (rres[c] && rres[c] !== e.id)) return false;
         var cx = c % W, cy = (c / W) | 0;
@@ -2824,7 +2869,7 @@ function updateRImp(e, dt) {
       break;
     case "walk":
       moveAlong(e, dt, speedOf(e));
-      if (!e.path.length) { e.st = e.goal === "rdig" ? "rdig" : e.goal === "rclaim" ? "rclaim" : "idle"; e.t = 0; e.goal = null; }
+      if (!e.path.length) { e.st = e.goal === "rdig" ? "rdig" : e.goal === "rclaim" ? "rclaim" : e.goal === "rfort" ? "rfort" : "idle"; e.t = 0; e.goal = null; }
       break;
     case "rdig":
       m = e.rjob;
@@ -2837,6 +2882,13 @@ function updateRImp(e, dt) {
         tiles[m] = T_FLOOR; owner[m] = 0; mark[m] = 0; rmark[m] = 0; digP[m] = 0; rres[m] = 0; mapDirty = true;
         burst(tcx(m), 0.6, tcz(m), 8, 0x8a7a6a, 2); e.st = "idle"; e.think = 0;
       }
+      break;
+    case "rfort":
+      m = e.rjob;
+      if (m < 0 || fort[m] || !(tiles[m] === T_ROCK || tiles[m] === T_GOLD) || !adj4(ti(e), m)) { e.st = "idle"; e.think = 0; break; }
+      e.heading = Math.atan2(tcx(m) - e.x, tcz(m) - e.z);
+      e.t += dt; if (Math.random() < dt * 3) { e.atkAnim = 0.3; burst(tcx(m), 0.6, tcz(m), 1, 0x3ad6c8, 1); }
+      if (e.t >= 2.5) { if (tiles[m] === T_GOLD) tiles[m] = T_ROCK; fort[m] = 1; rfort[m] = 1; rres[m] = 0; wallDirty = true; mapDirty = true; e.st = "idle"; e.think = 0; }
       break;
     case "rclaim":
       n = ti(e);
@@ -2918,7 +2970,7 @@ function updateHero(e, dt) {
       e.think -= dt;
       if (e.think <= 0) { e.think = 0.6; var f = findFoe(e, e.guard >= 0 ? 6 : 5); if (f) { startFight(e, f); break; } }
       if (e.goal === "raid") { e.pathT -= dt; if (e.pathT <= 0) { heroThink(e); break; } }
-      if (e.path.length && doorHp[e.path[0]] > 0) { e.st = "hdoor"; e.job = e.path[0]; break; }
+      if (e.path.length && doorBlocks(e, e.path[0])) { e.st = "hdoor"; e.job = e.path[0]; break; }
       var nx = e.path[0];
       if (nx !== undefined && !passable(nx)) {
         if (heroDiggable(tiles[nx])) { e.st = "hdig"; e.job = nx; e.t = 0; break; }
@@ -2956,7 +3008,7 @@ function updateHero(e, dt) {
       if (e.think <= 0) { e.think = 0.6; var df = findFoe(e, 2.5); if (df) { startFight(e, df); break; } }
       if (e.cd <= 0) {
         e.cd = u.cd; e.atkAnim = 0.35; snd("door", tcx(dn), tcz(dn)); doorHp[dn] -= u.dmg * lvlMul(e.level); decorDirty = true; burst(tcx(dn), 0.6, tcz(dn), 3, 0x9aa0a8, 1.4);
-        if (doorHp[dn] <= 0) { doorHp[dn] = 0; trap[dn] = 0; rebuildTrapList(); toast("Heroes smashed through an Iron Door.", "warn"); e.st = "walk"; }
+        if (doorHp[dn] <= 0) { doorHp[dn] = 0; trap[dn] = 0; rebuildTrapList(); if (owner[dn] === 1) toast(e.side === "hero" ? "Heroes smashed through an Iron Door." : "The rival army smashed through an Iron Door.", "warn"); e.st = "walk"; }
       }
       break;
     case "fight": fightUpdate(e, dt); break;
@@ -3102,7 +3154,7 @@ function placeTrap(n, k, first) {
   var T = TRAPS[k];
   if (!roomCount[R_WORK]) { if (first) toast("Build a Workshop first. Each Workshop tile supports 2 traps."); return; }
   if (tiles[n] !== T_FLOOR || owner[n] !== 1 || room[n] || struct[n] || trap[n]) { if (first) toast("Traps go on open ember floor, away from rooms."); return; }
-  if (trapTiles.length >= trapCap()) { if (first || !paint.warned) { paint.warned = true; toast("Your Workshop supports " + trapCap() + " traps. Build more Workshop tiles."); } return; }
+  if (trapTiles.filter(function (t) { return owner[t] === 1; }).length >= trapCap()) { if (first || !paint.warned) { paint.warned = true; toast("Your Workshop supports " + trapCap() + " traps. Build more Workshop tiles."); } return; }
   if (!spendGold(T.cost)) { if (!paint.warned) { paint.warned = true; toast("A " + T.name + " costs " + T.cost + " gold."); } return; }
   trap[n] = k; trapCd[n] = 0; if (k === 3) doorHp[n] = 320;
   rebuildTrapList(); decorDirty = true; burst(tcx(n), 0.2, tcz(n), 6, 0xf2b544, 1.5);
@@ -3277,6 +3329,7 @@ function buildTile(n, r, first) {
   room[n] = r; mapDirty = true; paint.built = r; snd("build", tcx(n), tcz(n)); burst(tcx(n), 0.1, tcz(n), 4, 0xf2b544, 1.4);
 }
 function sellTile(n, first) {
+  if (trap[n] && owner[n] !== 1) return;
   if (trap[n]) {
     var tk = trap[n]; trap[n] = 0; doorHp[n] = 0; rebuildTrapList(); decorDirty = true;
     var tb = addGoldAny(Math.floor(TRAPS[tk].cost / 2)); floater(tcx(n), 0.6, tcz(n), "+" + tb, "#f2b544"); return;
@@ -4539,7 +4592,7 @@ function serialize() {
     tgold: arr(tgold).map(function (v) { return Math.round(v); }), explored: arr(explored), fort: arr(fort), under: arr(under), trap: arr(trap), doorHp: arr(doorHp).map(function (v) { return Math.round(v); }), digP: arr(digP).map(function (v) { return Math.round(v * 100) / 100; }),
     heartGold: Math.round(heartGold), mana: Math.round(mana), researchIdx: researchIdx, researchPts: researchPts, unlocked: unlocked,
     waveNo: waveNo, raidT: raidT, payT: payT, portalT: portalT, kills: kills, peakCr: peakCr, elapsed: elapsed,
-    heartHp: heart.hp, altarHp: altar.hp, rally: rally, rv: rv, rheartHp: rheart ? rheart.hp : 0, rmark: arr(rmark), cam: { tx: cam.tx, tz: cam.tz, yaw: cam.yawT, dist: cam.distT },
+    heartHp: heart.hp, altarHp: altar.hp, rally: rally, rv: rv, rheartHp: rheart ? rheart.hp : 0, rmark: arr(rmark), rfort: arr(rfort), cam: { tx: cam.tx, tz: cam.tz, yaw: cam.yawT, dist: cam.distT },
     ents: ents.filter(function (e) { return !e.dead; }).map(function (e) {
       return { raid: !!e.raid, type: e.type, x: e.x, z: e.z, hp: e.hp, level: e.level, xp: e.xp, carry: e.carry, hunger: e.hunger, tired: e.tired, happy: e.happy, guard: e.guard, held: e.held, leaving: e.leaving, side: e.side, converted: e.converted, ko: e.ko, prison: e.prison, convert: e.convert, koT: e.koT };
     })
@@ -4566,6 +4619,7 @@ function load(d) {
   heart.hp = d.heartHp > 0 ? d.heartHp : heart.maxhp; altar.hp = typeof d.altarHp === "number" ? d.altarHp : altar.maxhp;
   rally = d.rally || null; hintLair = true;
   if (d.rmark) for (n = 0; n < N; n++) rmark[n] = d.rmark[n] || 0;
+  rfort.fill(0); if (d.rfort) for (n = 0; n < N; n++) rfort[n] = d.rfort[n] || 0; rbp = null;
   rv = null; if (rheart) { rv = d.rv || null; if (!rv) rivalInit(); rheart.hp = d.rheartHp > 0 ? d.rheartHp : rheart.maxhp; }
   placeStructs();
   (d.ents || []).forEach(function (s) {
@@ -4636,7 +4690,7 @@ function boot(data) {
   last = performance.now();
   requestAnimationFrame(frame);
 }
-window.__ed = { abil: function () { return abilUses; }, rv: function () { return rv && { gold: Math.round(rv.gold), terr: rv.terr, atk: Math.round(rv.atkT), hp: Math.round(rheart.hp), x: rheart.x, z: rheart.z, lair: (function () { var a = 0, b = 0; for (var n = 0; n < N; n++) if (owner[n] === 3 && room[n] === R_LAIR) { a++; if (complete(n)) b++; } return a + '/' + b; })() }; }, BUILD: BUILD, THREE: THREE, nests: function () { return Object.keys(nests).length; }, buildNest: buildNest,
+window.__ed = { keepPath: function () { var hx = rheart.tile % W, hy = (rheart.tile / W) | 0, gate = (hy - 8) * W + hx; if (cfg.opp !== "rival") gate = hy * W + hx + 8; var g = bfsFrom(gate, function (c) { return adj4(c, rheart.tile); }, 400); var len = 0; while (g >= 0 && bprev[g] >= 0) { len++; g = bprev[g]; } return { gateFloor: tiles[gate] === T_FLOOR, door: trap[gate] === 3, steps: len }; }, abil: function () { return abilUses; }, rv: function () { return rv && { gold: Math.round(rv.gold), terr: rv.terr, atk: Math.round(rv.atkT), hp: Math.round(rheart.hp), x: rheart.x, z: rheart.z, forts: (function () { var a = 0; for (var n = 0; n < N; n++) if (rfort[n]) a++; return a; })(), doors: (function () { var a = 0; for (var n = 0; n < N; n++) if (trap[n] === 3 && owner[n] === 3) a++; return a; })(), lair: (function () { var a = 0, b = 0; for (var n = 0; n < N; n++) if (owner[n] === 3 && room[n] === R_LAIR) { a++; if (complete(n)) b++; } return a + '/' + b; })() }; }, BUILD: BUILD, THREE: THREE, nests: function () { return Object.keys(nests).length; }, buildNest: buildNest,
   run: function (sec) { var steps = Math.round(sec / 0.05); for (var i = 0; i < steps && !gameOver; i++) simStep(0.05); },
   markRect: function (x0, y0, x1, y1) { for (var y = y0; y <= y1; y++) for (var x = x0; x <= x1; x++) if (impDiggable(tiles[idx(x, y)])) mark[idx(x, y)] = 1; wallDirty = true; },
   buildRect: function (r, x0, y0, x1, y1) { var c = 0; for (var y = y0; y <= y1; y++) for (var x = x0; x <= x1; x++) { var n = idx(x, y); if (tiles[n] === T_FLOOR && owner[n] === 1 && !room[n] && !struct[n] && spendGold(ROOMS[r].cost)) { room[n] = r; c++; } } mapDirty = true; recount(); return c; },
