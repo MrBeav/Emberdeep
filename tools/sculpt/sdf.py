@@ -49,6 +49,7 @@ def build(parts, k, bounds, res, colour, detail=None):
     # label = nearest part
     ds = np.stack([fn(verts) for _, fn in parts], -1); lab = ds.argmin(-1)
     cols = colour(verts, nrm, np.array([parts[i][0] for i in lab]))
+    faces = faces[:, ::-1]
     return encode(verts, nrm, cols, faces)
 
 def encode(v, n, c, f):
