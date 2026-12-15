@@ -3282,8 +3282,8 @@ function simStep(dt) {
   syncNests();
   if (rally) { rally.t -= dt; if (rally.t <= 0) { rally = null; toast("Your creatures stand down."); buildStrip(); } }
   if (heart.hp <= 0) endGame(false);
-  else if ((cfg.opp === "rival" || altar.hp <= 0) && (!rheart || rheart.hp <= 0)) endGame(true);
-  else if (cfg.opp === "heroes" && cfg.surviveRaids && waveNo >= cfg.surviveRaids && !pending.length && !ents.some(function (h) { return h.side === "hero" && h.guard < 0 && !h.dead && !h.ko; })) endGame(true);
+  else if (!freePlay && (cfg.opp === "rival" || altar.hp <= 0) && (!rheart || rheart.hp <= 0)) endGame(true);
+  else if (!freePlay && cfg.opp === "heroes" && cfg.surviveRaids && waveNo >= cfg.surviveRaids && !pending.length && !ents.some(function (h) { return h.side === "hero" && h.guard < 0 && !h.dead && !h.ko; })) endGame(true);
 }
 
 /* =========================================================
@@ -3391,6 +3391,7 @@ function endGame(win) {
   snd(win ? "win" : "lose");
   gameOver = true; endWin = win;
   try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+  if (mode === "campaign" && run && freePlay) { showScreen("cleared"); return; }
   if (mode === "campaign" && run) { if (win) depthCleared(); else runOver(false); return; }
   showScreen("skEnd", win);
 }
@@ -4183,7 +4184,7 @@ function defaultCfg() {
     burnMul: 1, lanternGold: 0, gnarlBoom: false, surviveRaids: 0, partyLantern: false, unlock: [], label: "", fog: true, terrain: "caverns", opp: "heroes", rvGold: 1200, rvIncome: 1.5, rvFirst: 420, rvInterval: 260, rvSpawn: 55, rvCap: 12, rvLvl: 1, rvHeartHp: 2000 };
 }
 function roomCost(r) { return Math.round(ROOMS[r].cost * cfg.roomMul); }
-var RUN_DEPTHS = 10, endWin = false, DEPTH_OPP = ["heroes", "heroes", "rival", "heroes", "rival", "both", "heroes", "rival", "both", "heroes"];
+var RUN_DEPTHS = 10, endWin = false, freePlay = false, DEPTH_OPP = ["heroes", "heroes", "rival", "heroes", "rival", "both", "heroes", "rival", "both", "heroes"];
 function depthTerrain(d) { return d <= 4 ? "caverns" : d <= 6 ? "water" : d === 7 ? "flooded" : "lava"; }
 var TERRAIN_NAMES = { caverns: "Caverns", water: "Waterways", flooded: "Flooded keep", lava: "Lava fields" };
 var UPGRADES = [
@@ -4349,6 +4350,7 @@ var SCREENS = {
   pause: function () {
     return '<h2>Paused</h2><p class="dim-p">' + (mode === "campaign" && run ? "Campaign, depth " + run.depth + " of " + RUN_DEPTHS + ": " + cfg.label : "Skirmish") + '</p><div class="menu-list">' +
       '<button class="mbtn primary" data-act="resume">Resume</button>' +
+      (freePlay ? '<button class="mbtn" data-act="' + (mode === "campaign" ? "nextdepth" : "nextmap") + '">' + (mode === "campaign" ? "Next depth" : "Next map") + '<small>You already won this one</small></button>' : "") +
       '<button class="mbtn" data-act="slots" data-arg="save">Save game</button><button class="mbtn" data-act="slots" data-arg="load">Load game</button>' +
       '<button class="mbtn" data-act="options">Options</button>' +
       '<button class="mbtn" data-act="help">How to play</button><button class="mbtn" data-act="leave">' + (mode === "campaign" ? "Abandon run" : "Leave skirmish") + "</button></div>";
@@ -4409,6 +4411,7 @@ var SCREENS = {
         return '<button class="choice" data-act="bargain" data-arg="' + id + '"><em>Bargain</em><b>' + b.name + "</b><span>" + b.text + "</span></button>";
       }).join("") + "</div>";
     if (run.bargains.length) h += '<p class="dim-p">Already struck:</p><div class="tags">' + run.bargains.map(function (id) { return "<span>" + bargainName(id) + "</span>"; }).join("") + "</div>";
+    if (heart && heart.hp > 0 && gameOver) h += '<div class="sheet-actions"><button class="btn-sec" data-act="keepplay">Keep playing this depth</button><span class="dim-p" style="align-self:center">Pick a bargain to go to the next depth.</span></div>';
     return h;
   },
   map: function () {
@@ -4441,10 +4444,12 @@ var SCREENS = {
     return h + '</div><div class="sheet-actions"><button class="btn-sec" data-act="slotsBack">Back</button></div>';
   },
   skEnd: function (win) {
-    return "<h2>" + (win ? "The altar burns" : "The heart is broken") + "</h2><p>" +
+    return "<h2>" + (win ? (cfg.opp === "rival" ? "The rival falls" : cfg.opp === "both" ? "Victory in the deep" : "The altar burns") : "The heart is broken") + "</h2><p>" +
       (win ? (cfg.opp === "rival" ? "The rival keeper's heart is shattered. The deep is yours." : cfg.opp === "both" ? "The heroes and the rival keeper are broken. The dungeon is yours." : "The heroes' light goes out of the deep. The dungeon is yours.") : (cfg.opp === "rival" ? "The rival keeper's army shattered your dungeon heart and the ember goes cold." : "Your dungeon heart is shattered and the ember goes cold.")) + "</p>" +
       statsHtml([["Time", fmtTime(elapsed)], ["Raids survived", waveNo], ["Heroes slain", kills], ["Most creatures", peakCr]]) +
-      '<div class="sheet-actions"><button class="btn-sec" data-act="main">Main menu</button><button class="btn-sec" data-act="skirmish">Change settings</button><button class="btn-main" data-act="startsk">Play again</button></div>';
+      '<div class="sheet-actions"><button class="btn-sec" data-act="main">Main menu</button><button class="btn-sec" data-act="skirmish">Change settings</button>' +
+      (win ? '<button class="btn-sec" data-act="keepplay">Keep playing</button>' : '<button class="btn-sec" data-act="startsk">Retry map</button>') +
+      '<button class="btn-main" data-act="nextmap">Next map</button></div>';
   }
 };
 function showScreen(name, arg) {
@@ -4518,6 +4523,9 @@ var ACTS = {
   },
   sk: function (arg) { var p = arg.split(":"); opts.sk[p[0]] = p[1]; saveOpts(); showScreen("skirmish"); },
   startsk: function () { startSkirmish(); },
+  keepplay: function () { freePlay = true; gameOver = false; hideMenu(); $("end").hidden = true; if (paused) togglePause(); toast("Keep playing as long as you like. Open the menu and choose Next when you're ready.", "good"); },
+  nextmap: function () { var k = opts.sk, old = k.seed; k.seed = ""; startSkirmish(); k.seed = old; },
+  nextdepth: function () { freePlay = false; gameOver = true; showScreen("cleared"); },
   opt: function (arg) {
     var p = arg.split(":"), k = p[0], v = p[1];
     opts[k] = k === "hints" ? v === "on" : (k === "speed" || /vol$|Vol$/.test(k)) ? +v : v;
@@ -4559,7 +4567,7 @@ function resetState() {
   heartGold = 1500; mana = 250; researchIdx = 0; researchPts = 0; unlocked = {};
   waveNo = 0; raidT = 330; raidWarned = false; pending = []; spawnCd = 0;
   payT = 150; portalT = 20; hintLair = false; noStoreT = -99;
-  rally = null; gameOver = false; elapsed = 0; kills = 0; peakCr = 0;
+  rally = null; gameOver = false; elapsed = 0; kills = 0; peakCr = 0; freePlay = false;
   msgLog = []; logUnread = 0; if ($("logBadge")) $("logBadge").hidden = true; prevTier.fill(0); tierInit = false;
   tut = cfg.tutorial ? { step: 0, dropped: false, slapped: false, possessed: false, goldMarked: false } : null;
 }
@@ -4690,7 +4698,7 @@ function boot(data) {
   last = performance.now();
   requestAnimationFrame(frame);
 }
-window.__ed = { keepPath: function () { var hx = rheart.tile % W, hy = (rheart.tile / W) | 0, gate = (hy - 8) * W + hx; if (cfg.opp !== "rival") gate = hy * W + hx + 8; var g = bfsFrom(gate, function (c) { return adj4(c, rheart.tile); }, 400); var len = 0; while (g >= 0 && bprev[g] >= 0) { len++; g = bprev[g]; } return { gateFloor: tiles[gate] === T_FLOOR, door: trap[gate] === 3, steps: len }; }, abil: function () { return abilUses; }, rv: function () { return rv && { gold: Math.round(rv.gold), terr: rv.terr, atk: Math.round(rv.atkT), hp: Math.round(rheart.hp), x: rheart.x, z: rheart.z, forts: (function () { var a = 0; for (var n = 0; n < N; n++) if (rfort[n]) a++; return a; })(), doors: (function () { var a = 0; for (var n = 0; n < N; n++) if (trap[n] === 3 && owner[n] === 3) a++; return a; })(), lair: (function () { var a = 0, b = 0; for (var n = 0; n < N; n++) if (owner[n] === 3 && room[n] === R_LAIR) { a++; if (complete(n)) b++; } return a + '/' + b; })() }; }, BUILD: BUILD, THREE: THREE, nests: function () { return Object.keys(nests).length; }, buildNest: buildNest,
+window.__ed = { win: function () { altar.hp = 0; if (rheart) rheart.hp = 0; }, keepPath: function () { var hx = rheart.tile % W, hy = (rheart.tile / W) | 0, gate = (hy - 8) * W + hx; if (cfg.opp !== "rival") gate = hy * W + hx + 8; var g = bfsFrom(gate, function (c) { return adj4(c, rheart.tile); }, 400); var len = 0; while (g >= 0 && bprev[g] >= 0) { len++; g = bprev[g]; } return { gateFloor: tiles[gate] === T_FLOOR, door: trap[gate] === 3, steps: len }; }, abil: function () { return abilUses; }, rv: function () { return rv && { gold: Math.round(rv.gold), terr: rv.terr, atk: Math.round(rv.atkT), hp: Math.round(rheart.hp), x: rheart.x, z: rheart.z, forts: (function () { var a = 0; for (var n = 0; n < N; n++) if (rfort[n]) a++; return a; })(), doors: (function () { var a = 0; for (var n = 0; n < N; n++) if (trap[n] === 3 && owner[n] === 3) a++; return a; })(), lair: (function () { var a = 0, b = 0; for (var n = 0; n < N; n++) if (owner[n] === 3 && room[n] === R_LAIR) { a++; if (complete(n)) b++; } return a + '/' + b; })() }; }, BUILD: BUILD, THREE: THREE, nests: function () { return Object.keys(nests).length; }, buildNest: buildNest,
   run: function (sec) { var steps = Math.round(sec / 0.05); for (var i = 0; i < steps && !gameOver; i++) simStep(0.05); },
   markRect: function (x0, y0, x1, y1) { for (var y = y0; y <= y1; y++) for (var x = x0; x <= x1; x++) if (impDiggable(tiles[idx(x, y)])) mark[idx(x, y)] = 1; wallDirty = true; },
   buildRect: function (r, x0, y0, x1, y1) { var c = 0; for (var y = y0; y <= y1; y++) for (var x = x0; x <= x1; x++) { var n = idx(x, y); if (tiles[n] === T_FLOOR && owner[n] === 1 && !room[n] && !struct[n] && spendGold(ROOMS[r].cost)) { room[n] = r; c++; } } mapDirty = true; recount(); return c; },
