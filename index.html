@@ -2432,7 +2432,7 @@ function snd(name, x, z) {
     case "dig": noise(0.06, 0.08 * v, "bandpass", 1500 + Math.random() * 900, { q: 2, pan: pan }); tone(240 + Math.random() * 60, 0.03, "square", 0.012 * v, { to: 150, pan: pan }); break;
     case "rockbreak": noise(0.3, 0.22 * v, "lowpass", 1100, { to: 240, pan: pan }); tone(95, 0.22, "triangle", 0.12 * v, { to: 45, pan: pan }); break;
     case "claim": tone(520, 0.14, "sine", 0.07 * v, { to: 820, pan: pan }); tone(1040, 0.1, "sine", 0.03 * v, { delay: 0.05, pan: pan }); break;
-    case "coin": tone(1320, 0.09, "triangle", 0.1 * v, o); tone(1760, 0.12, "triangle", 0.08 * v, { delay: 0.05, pan: pan }); break;
+    case "coin": break;
     case "build": tone(260, 0.06, "square", 0.06 * v, { to: 200, pan: pan }); noise(0.06, 0.12 * v, "highpass", 2500, o); break;
     case "sell": tone(700, 0.12, "triangle", 0.08 * v, { to: 330, pan: pan }); break;
     case "swing": noise(0.08, 0.25 * v, "bandpass", 2600, { q: 1.5, to: 900, pan: pan }); tone(170, 0.09, "sawtooth", 0.1 * v, { to: 80, lp: 900, pan: pan }); break;
@@ -4671,7 +4671,7 @@ function ambientTick(dt) {
   if (Math.random() < 0.22) { var rx = cam.tx + (Math.random() - 0.5) * 16, rz = cam.tz + (Math.random() - 0.5) * 16; snd("drip", rx, rz); return; }
   if (!near.length) return;
   var t0 = near[Math.floor(Math.random() * near.length)], r = room[t0], x = tcx(t0), z = tcz(t0);
-  var map = {}; map[R_TREAS] = "coin"; map[R_HATCH] = "cluck"; map[R_LIB] = "page"; map[R_TRAIN] = "thwack"; map[R_SHRINE] = "crackle"; map[R_WORK] = "anvil"; map[R_GRAVE] = "wind"; map[R_TEMPLE] = "chime"; map[R_PRISON] = "chain"; map[R_LAIR] = "snore";
+  var map = {}; map[R_HATCH] = "cluck"; map[R_LIB] = "page"; map[R_TRAIN] = "thwack"; map[R_SHRINE] = "crackle"; map[R_WORK] = "anvil"; map[R_GRAVE] = "wind"; map[R_TEMPLE] = "chime"; map[R_PRISON] = "chain"; map[R_LAIR] = "snore";
   if (map[r]) snd(map[r], x, z);
 }
 function voice(e, kind) {
