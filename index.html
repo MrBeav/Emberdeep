@@ -972,7 +972,8 @@ function inst(geo, mat, cap, colored) {
 function put(m, i, x, y, z, sx, sy, sz, ry, rx) {
   dummy.position.set(x, y, z); dummy.scale.set(sx, sy, sz); dummy.rotation.set(rx || 0, ry || 0, 0);
   dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix);
-}var imCap = inst(gBox, lam(0x4a4440), N * 2, true), imOwn = inst(gBox, new THREE.MeshBasicMaterial({ color: 0xffffff }), N * 4, true);
+}var TORCH_TIP = null;
+var imCap = inst(gBox, lam(0x4a4440), N * 2, true), imOwn = inst(gBox, new THREE.MeshBasicMaterial({ color: 0xffffff }), N * 4, true);
 
 function tint(m, i, r, g, b) { tmpC.setRGB(r, g, b); m.setColorAt(i, tmpC); }
 function fin(m, c) { m.count = c; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
@@ -1035,6 +1036,9 @@ function loadModels() {
         if (mesh) {
           var geo = mesh.geometry.clone(); geo.applyMatrix4(mesh.matrixWorld); geo.computeBoundingBox();
           var bb = geo.boundingBox; geo.translate(-(bb.min.x + bb.max.x) / 2, -bb.min.y, k === "torch" ? 0 : -(bb.min.z + bb.max.z) / 2);
+          if (k === "torch") { geo.computeBoundingBox(); var tb = geo.boundingBox, cut = tb.max.y - (tb.max.y - tb.min.y) * 0.18, pa = geo.attributes.position, sx = 0, sz = 0, sc = 0;
+            for (var vi = 0; vi < pa.count; vi++) if (pa.getY(vi) >= cut) { sx += pa.getX(vi); sz += pa.getZ(vi); sc++; }
+            TORCH_TIP = sc ? [sx / sc, tb.max.y, sz / sc] : [0, tb.max.y, (tb.min.z + tb.max.z) / 2]; }
           PR[k] = inst(geo, mesh.material, k === "barrier" ? N * 2 : N, false);
           decorDirty = true;
         }
@@ -1101,7 +1105,7 @@ function playAct(ud, name) {
 function rebuildWalls() {
   var cr = 0, cb = 0, cbed = 0, cn = 0, cg = 0, cm = 0, cfo = 0, cnd = 0, cfr = 0, crb = 0, ccap = 0, cown = 0, k;
   function wallCap(x, y, n, h, who, col) {
-    put(imCap, ccap, x + 0.5, h, y + 0.5, 1.02, 0.07, 1.02); var cv = 0.8 + hash(x, y, 7) * 0.2; tint(imCap, ccap, cv, cv, cv); ccap++;
+    put(imCap, ccap, x + 0.5, h, y + 0.5, 1.02, 0.07, 1.02); var cv = 0.8 + hash(x, y, 7) * 0.2; if (mark[n]) tint(imCap, ccap, 1.6, 1.1, 0.6); else tint(imCap, ccap, cv, cv, cv); ccap++;
     for (var d = 0; d < 4; d++) {
       var nx = x + DIRS[d][0], ny = y + DIRS[d][1]; if (!inb(nx, ny)) continue;
       var m = ny * W + nx; if (tiles[m] !== T_FLOOR || owner[m] !== who) continue;
@@ -1415,7 +1419,9 @@ function rebuildDecor() {
         if (tiles[fn] !== T_FLOOR || owner[fn] !== 1 || room[fn] === R_LIB || trap[fn] || struct[fn]) continue;
         var px2 = tx2 + 0.5 + DIRS[d2][0] * 0.5, pz2 = ty2 + 0.5 + DIRS[d2][1] * 0.5, ry2 = Math.atan2(DIRS[d2][0], DIRS[d2][1]);
         pp("torch", px2, 0.55, pz2, 0.4, ry2);
-        flameList.push([px2 + DIRS[d2][0] * 0.2, 0.86, pz2 + DIRS[d2][1] * 0.2, 0.08]);
+        if (TORCH_TIP) { var tcs = Math.cos(ry2), tsn = Math.sin(ry2), tlx = TORCH_TIP[0] * 0.4, tlz = TORCH_TIP[2] * 0.4;
+          flameList.push([px2 + tlx * tcs + tlz * tsn, 0.55 + TORCH_TIP[1] * 0.4 + 0.03, pz2 - tlx * tsn + tlz * tcs, 0.08]); }
+        else flameList.push([px2 + DIRS[d2][0] * 0.2, 0.86, pz2 + DIRS[d2][1] * 0.2, 0.08]);
         break;
       }
     }
