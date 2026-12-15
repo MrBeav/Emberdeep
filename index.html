@@ -491,7 +491,7 @@ var occP = new Uint8Array(N), occH = new Uint8Array(N);
 var fort = new Uint8Array(N), trap = new Uint8Array(N), trapCd = new Float32Array(N), doorHp = new Float32Array(N), cellOwner = new Int32Array(N), occK = new Int32Array(N), trapTiles = [];
 var roomComp = new Int32Array(N), compSize = [], compTiles = [], roomTotal = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], MIN_ROOM = 4, under = new Uint8Array(N);
 function live(n) { if (room[n] >= R_BRIDGE) return owner[n] === 1; return owner[n] === 1 && room[n] > 0 && roomComp[n] >= 0 && compSize[roomComp[n]] >= MIN_ROOM; }
-function roomTier(n) { if (!room[n] || room[n] >= R_BRIDGE || roomComp[n] < 0) return 0; var z = compSize[roomComp[n]]; return z >= 36 ? 3 : z >= 16 ? 2 : z >= MIN_ROOM ? 1 : 0; }
+function roomTier(n) { if (!room[n] || room[n] >= R_BRIDGE || roomComp[n] < 0) return 0; var z = compSize[roomComp[n]]; return z >= 16 ? 3 : z >= 8 ? 2 : z >= MIN_ROOM ? 1 : 0; }
 function tierBonus(n) { var t = roomTier(n); return t === 3 ? 1.3 : t === 2 ? 1.15 : 1; }
 var TIER_NAMES = ["", "", "Great ", "Grand "];
 var TIER_PERKS = { 1: "Each tile holds more gold", 2: "Creatures sleep and heal faster", 3: "Creatures eat faster", 4: "Research is faster", 5: "Training is faster",
@@ -3261,7 +3261,7 @@ function tileText(n) {
   var o = owner[n], r = room[n];
   if (r && r < R_BRIDGE && o === 1 && complete(n)) {
     var tr = roomTier(n), sz = compSize[roomComp[n]];
-    return "<b>" + TIER_NAMES[tr] + ROOMS[r].name + "</b><br><span class='dim'>" + sz + " tiles" + (tr === 3 ? " · 30% bonus" : tr === 2 ? " · 15% bonus. Grows grand at 36 tiles" : " · grows great at 16 tiles") + (r === R_TREAS ? " · " + Math.floor(tgold[n]) + " / " + tileStore(n) + " gold here" : "") + (tr >= 2 ? "<br>" + TIER_PERKS[r] : "") + "</span>";
+    return "<b>" + TIER_NAMES[tr] + ROOMS[r].name + "</b><br><span class='dim'>" + sz + " tiles" + (tr === 3 ? " · 30% bonus" : tr === 2 ? " · 15% bonus. Grows grand at 16 tiles" : " · grows great at 8 tiles") + (r === R_TREAS ? " · " + Math.floor(tgold[n]) + " / " + tileStore(n) + " gold here" : "") + (tr >= 2 ? "<br>" + TIER_PERKS[r] : "") + "</span>";
   }
   var base = r ? ROOMS[r].name : o === 1 ? "Ember floor" : o === 2 ? "Hero ground" : "Cold floor";
   if (trap[n]) return "<b>" + TRAPS[trap[n]].name + "</b><br><span class='dim'>" + (trap[n] === 3 ? Math.ceil(doorHp[n]) + " / 320 strength" : trap[n] === 1 && owner[n] !== 1 ? "Doused, so it won't fire" : "Armed") + "</span>";
