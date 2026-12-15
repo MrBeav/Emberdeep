@@ -1060,7 +1060,21 @@ function bas(c, add) {
   if (!matCache[k]) matCache[k] = new THREE.MeshBasicMaterial(add ? { color: c, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false } : { color: c });
   return matCache[k];
 }
-var rockMat = new THREE.MeshLambertMaterial({ map: rockTex }); var rockWallMat = addWarp(new THREE.MeshLambertMaterial({ map: rockTex }));
+var rockMat = new THREE.MeshLambertMaterial({ map: rockTex });
+var slabTex = (function () {
+  var S = 512, cv = document.createElement("canvas"); cv.width = cv.height = S; var g = cv.getContext("2d"), r = mulberry(23);
+  g.fillStyle = "#cbc1b5"; g.fillRect(0, 0, S, S);
+  function wrap(fn) { for (var ox = -S; ox <= S; ox += S) for (var oy = -S; oy <= S; oy += S) fn(ox, oy); }
+  for (var i = 0; i < 260; i++) { var x = r() * S, y = r() * S, rad = 6 + r() * 34, col = r() < 0.55 ? "rgba(60,38,22," + (0.05 + r() * 0.08) + ")" : "rgba(255,244,228," + (0.04 + r() * 0.07) + ")", a = r() * 3;
+    wrap(function (ox, oy) { g.fillStyle = col; g.beginPath(); g.ellipse(x + ox, y + oy, rad * (0.8 + r() * 0.8), rad * (0.5 + r() * 0.5), a, 0, 7); g.fill(); }); }
+  for (i = 0; i < 70; i++) { var x0 = r() * S, y0 = r() * S, pts = []; for (var k = 0; k < 4; k++) pts.push([(r() - 0.5) * 40, (r() - 0.5) * 40]);
+    wrap(function (ox, oy) { g.strokeStyle = "rgba(38,24,14,.3)"; g.lineWidth = 1.2 + r(); g.beginPath(); g.moveTo(x0 + ox, y0 + oy); var cx = x0, cy = y0; pts.forEach(function (p) { cx += p[0]; cy += p[1]; g.lineTo(cx + ox, cy + oy); }); g.stroke(); }); }
+  for (i = 0; i < 9000; i++) { g.fillStyle = r() < 0.5 ? "rgba(0,0,0,.09)" : "rgba(255,240,220,.07)"; g.fillRect(r() * S, r() * S, 2, 2); }
+  var t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t;
+})();
+var fogData = new Uint8Array(56 * 56 * 4).fill(255), fogTex = new THREE.DataTexture(fogData, 56, 56, THREE.RGBAFormat);
+fogTex.magFilter = fogTex.minFilter = THREE.LinearFilter; fogTex.needsUpdate = true;
+var rockWallMat = addWarp(new THREE.MeshLambertMaterial({ map: slabTex }), true);
 var brickMat = new THREE.MeshLambertMaterial({ map: brickTex });
 var fortTex = (function () {
   var c = document.createElement("canvas"); c.width = 256; c.height = 256; var g = c.getContext("2d");
@@ -1113,10 +1127,16 @@ function wallWarp(x, y, z) {
           (Math.sin(x * 2.9 + yy * 0.8) * 0.5 + Math.sin(x * 6.7 - z * 1.9 + yy) * 0.3 + Math.sin(x * 1.1 + z * 0.9) * 0.4) * WARP_AMP];
 }
 var WARP_GLSL = "vec2 wallWarp(vec3 p){ float yy = p.y * 2.3; return vec2(sin(p.z*3.1+yy)*0.5 + sin(p.z*7.3+p.x*1.7+yy*1.3)*0.3 + sin(p.z*1.3-p.x*0.7)*0.4, sin(p.x*2.9+yy*0.8)*0.5 + sin(p.x*6.7-p.z*1.9+yy)*0.3 + sin(p.x*1.1+p.z*0.9)*0.4) * " + WARP_AMP.toFixed(3) + "; }\n";
-function addWarp(mat) {
+function addWarp(mat, slab) {
+  mat.customProgramCacheKey = function () { return (slab ? "slab-" : "warp-") + mat.type; };
   mat.onBeforeCompile = function (sh) {
-    sh.vertexShader = WARP_GLSL + sh.vertexShader.replace("#include <project_vertex>",
-      "vec4 wpos = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nwpos = instanceMatrix * wpos;\n#endif\nwpos = modelMatrix * wpos; wpos.xz += wallWarp(wpos.xyz);\nvec4 mvPosition = viewMatrix * wpos;\ngl_Position = projectionMatrix * mvPosition;");
+    sh.vertexShader = WARP_GLSL + (slab ? "varying vec3 vWp;\n" : "") + sh.vertexShader.replace("#include <project_vertex>",
+      "vec4 wpos = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nwpos = instanceMatrix * wpos;\n#endif\nwpos = modelMatrix * wpos; wpos.xz += wallWarp(wpos.xyz);\n" +
+      (slab ? "vWp = wpos.xyz;\n#ifdef USE_UV\nvUv = abs(normal.y) > 0.5 ? wpos.xz * 0.3 : vec2(wpos.x + wpos.z, wpos.y * 1.3) * 0.3;\n#endif\n" : "") +
+      "vec4 mvPosition = viewMatrix * wpos;\ngl_Position = projectionMatrix * mvPosition;");
+    if (slab) sh.uniforms.fogT = { value: fogTex };
+    if (slab) sh.fragmentShader = "varying vec3 vWp;\nuniform sampler2D fogT;\n" + sh.fragmentShader.replace("#include <map_fragment>",
+      "#include <map_fragment>\ndiffuseColor.rgb *= texture2D(fogT, vWp.xz / 56.0).r;\nfloat lf = sin(vWp.x * 0.37 + sin(vWp.z * 0.23) * 2.0) * sin(vWp.z * 0.41 + sin(vWp.x * 0.19) * 2.0) + 0.5 * sin(vWp.x * 1.1 - vWp.z * 0.9);\ndiffuseColor.rgb *= 0.9 + 0.1 * lf;");
   };
   return mat;
 }
@@ -1278,7 +1298,7 @@ var fogHalfMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: tru
 var imFogHalf = inst(gBox, fogHalfMat, N, false);
 var sightLv = new Uint8Array(N), fogB = new Float32Array(N), fogV = new Float32Array(N);
 function computeSight() {
-  sightLv.fill(0); fogB.fill(1); if (!cfg.fog) return;
+  sightLv.fill(0); fogB.fill(1); if (!cfg.fog) { fogData.fill(255); fogTex.needsUpdate = true; return; }
   var q = [], n, x, y, d;
   for (n = 0; n < N; n++) {
     if (tiles[n] === T_BED || openT(tiles[n]) || !explored[n]) continue;
@@ -1299,6 +1319,8 @@ function computeSight() {
     for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) { if (!dx && !dy) continue; var ax = x + dx, ay = y + dy; if (!inb(ax, ay)) continue; var wt = dx && dy ? 0.7 : 1; sum += fogV[ay * W + ax] * wt; w += wt; }
     fogB[n] = Math.min(fogV[n], Math.pow(sum / w, 1.3) * 1.08);
   }
+  for (n = 0; n < N; n++) { var fv2 = openT(tiles[n]) ? fogB[n] : Math.min(1, fogV[n] * 0.85 + fogB[n] * 0.15); fogData[n * 4] = Math.round(Math.max(0, Math.min(1, fv2)) * 255); }
+  fogTex.needsUpdate = true;
 }
 function rebuildWalls() {
   computeSight(); var cfh = 0;
@@ -1345,13 +1367,13 @@ function rebuildWalls() {
         }
       }
       put(imRock, cr, cx, 0, cz, 1.06, h, 1.06);
-      var w = 0.86 + hash(x, y, 1) * 0.14, r0, g0, b0;
+      var w = 1, r0, g0, b0;
       if (t === T_GOLD) { r0 = 0.62 * w; g0 = 0.5 * w; b0 = 0.34 * w; }
       else if (t === T_GEM) { r0 = 0.46 * w; g0 = 0.38 * w; b0 = 0.6 * w; }
       else if (isH) { r0 = 0.38 * w; g0 = 0.37 * w; b0 = 0.4 * w; }
       else { r0 = 0.45 * w; g0 = 0.39 * w; b0 = 0.35 * w; }
       if (mk) { r0 = r0 * 0.6 + 0.42; g0 = g0 * 0.6 + 0.24; b0 = b0 * 0.6 + 0.08; }
-      tint(imRock, cr, r0, g0, b0); cr++;
+      var fmS = fogMul; fogMul = 1; tint(imRock, cr, r0, g0, b0); fogMul = fmS; cr++;
       for (var rb = 0; rb < 3; rb++) {
         if (hash(x, y, 120 + rb) < 0.25) continue;
         var rs = 0.12 + hash(x, y, 130 + rb) * 0.14;
