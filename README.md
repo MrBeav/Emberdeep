@@ -1,6 +1,6 @@
 # Emberdeep (Dungeon Dominion 3D)
 
-A 3D dungeon management game for the browser, in the spirit of classic dungeon keeper games. Everything in it is original: creatures, heroes, names and art. It plays with mouse and keyboard or touch, and runs on Android phones in Chrome.
+A 3D dungeon-building and management game for the browser. Everything in it is original: creatures, heroes, names and art. It plays with mouse and keyboard or touch, and runs on Android phones in Chrome.
 
 **Play:** https://castone1990-hue.github.io/Emberdeep/ (once GitHub Pages is turned on).
 
@@ -14,7 +14,7 @@ Every tile your Scuttlers claim catches ember. Ember pays for your spells. On em
 
 ## Features
 - Digging, claiming, gold and gem mining, and a hand that picks up, drops and slaps creatures
-- Rooms that work once 4 or more tiles are joined: Treasury, Lair, Hatchery, Library, Training Ground, Ember Shrine, Prison and Workshop
+- Rooms that work once 4 or more tiles are joined: Treasury, Den, Feastery, Library, Training Ground, Ember Shrine, Prison and Workshop
 - Rooms grow as they merge: at 16 tiles they become Great rooms with a centerpiece and a 15% bonus, and at 36 tiles Grand rooms with a bigger, animated centerpiece and a 30% bonus (more gold per Treasury tile, faster sleep, eating, research, training and prisoner conversion, more ember from Shrines and more traps per Workshop). Libraries are lined with bookshelves and big ones get a floating magical tome
 - Wooden Bridges (water) and Stone Bridges (water or lava), each unlocked by research
 - Four terrains: Caverns, Waterways, Flooded keep and Lava fields (pick one in Skirmish)

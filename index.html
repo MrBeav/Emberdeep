@@ -6,7 +6,7 @@
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}img{max-width:100%}[hidden]{display:none!important}</style>
 <title>Emberdeep</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<meta name="claude:search" content="Emberdeep is a 3D dungeon management game in the spirit of classic dungeon keeper games. Dig tunnels with Scuttlers, claim ember ground, build treasuries, lairs, hatcheries, libraries and training grounds, lure creatures through a portal, research spells, fight off hero raids and burn down the heroes' Sun Altar. Its twist: claimed ground burns with ember that powers spells and strengthens your creatures, while Lanternbearer heroes douse it. Plays with mouse and keyboard or touch.">
+<meta name="claude:search" content="Emberdeep is a 3D dungeon-building and management game. Dig tunnels with Scuttlers, claim ember ground, build treasuries, dens, feasteries, libraries and training grounds, lure creatures through a portal, research spells, fight off hero raids and burn down the heroes' Sun Altar. Its twist: claimed ground burns with ember that powers spells and strengthens your creatures, while Lanternbearer heroes douse it. Plays with mouse and keyboard or touch.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Grenze+Gotisch:wght@500;700&display=swap">
 <style>
 /* Layout: a full-bleed 3D view with a HUD layer on top. Resources and the objective sit top left, system buttons and the minimap top right, and a dock of tools, tabs and cards sits along the bottom. */
@@ -439,8 +439,8 @@ var sysReduce = !!(window.matchMedia && window.matchMedia("(prefers-reduced-moti
 
 var ROOMS = [null,
   { id: 1, name: "Treasury", cost: 40, col: [0.80, 0.63, 0.30], text: "Stores 400 gold per tile.", icon: "treasury" },
-  { id: 2, name: "Lair", cost: 50, col: [0.56, 0.41, 0.46], text: "One bed per creature. Without beds, no creature will come.", icon: "lair" },
-  { id: 3, name: "Hatchery", cost: 60, col: [0.62, 0.55, 0.32], text: "Cave hens feed hungry creatures.", icon: "hatchery" },
+  { id: 2, name: "Den", cost: 50, col: [0.56, 0.41, 0.46], text: "One bed per creature. Without beds, no creature will come.", icon: "lair" },
+  { id: 3, name: "Feastery", cost: 60, col: [0.62, 0.55, 0.32], text: "Cave hens feed hungry creatures.", icon: "hatchery" },
   { id: 4, name: "Library", cost: 80, col: [0.42, 0.44, 0.66], text: "Creatures research new spells and rooms here.", icon: "library" },
   { id: 5, name: "Training Ground", cost: 90, col: [0.66, 0.47, 0.31], text: "Creatures train up to level 4. Each trainee costs 1 gold every 3 seconds.", icon: "train", research: "train" },
   { id: 6, name: "Ember Shrine", cost: 120, col: [0.78, 0.31, 0.22], text: "More ember income and storage. Lanterns can't douse ember within 3 tiles.", icon: "shrine", research: "shrine" },
@@ -481,7 +481,7 @@ function buildResearch() {
 var SPELLS = {
   summon: { name: "Summon Scuttler", text: "A new digger crawls up onto your ember floor.", icon: "summon", cost: function () { return 60 + 20 * Math.max(0, countSide("imp") - 4); } },
   possess: { name: "Possess", text: "Take direct control of one of your creatures. Costs 20 ember, then 1.5 ember a second.", icon: "possess", cost: function () { return 20; } },
-  rally: { name: "Call to Arms", text: "Every creature marches to the banner and fights there for 90 seconds.", icon: "rally", cost: function () { return 40; } },
+  rally: { name: "War Horn", text: "Every creature marches to the banner and fights there for 90 seconds.", icon: "rally", cost: function () { return 40; } },
   lash: { name: "Ember Lash", text: "Strikes heroes in a small area for heavy damage.", icon: "lash", r: 1.6, research: "lash", cost: function () { return 120; } },
   mend: { name: "Mend", text: "Heals your creatures in an area.", icon: "mend", r: 2.5, research: "mend", cost: function () { return 100; } },
   rekindle: { name: "Rekindle", text: "Instantly re-embers doused floor in an area.", icon: "rekindle", r: 3, research: "rekindle", cost: function () { return 150; } },
@@ -493,15 +493,15 @@ var roomCount = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 var UT = {
   scuttler: { side: "imp", name: "Scuttler", hp: 40, dmg: 3, cd: 1.2, range: 0, speed: 3.3, col: "#c49ab8" },
   gnarl: { side: "cr", name: "Gnarl", hp: 110, dmg: 9, cd: 1.0, range: 0, speed: 2.5, wage: 40, research: 0.2, work: [R_TRAIN], weight: 5, col: "#9fb36f",
-    req: function () { return roomCount[R_LAIR] >= 1; }, reqText: "Comes for any Lair" },
+    req: function () { return roomCount[R_LAIR] >= 1; }, reqText: "Comes for any Den" },
   cinderwisp: { side: "cr", name: "Cinderwisp", hp: 60, dmg: 10, cd: 1.5, range: 4.5, proj: 0xff8a2a, speed: 3.0, wage: 60, research: 0.45, work: [R_TRAIN, R_LIB], weight: 3, col: "#ff9a4a", hover: true,
-    req: function () { return roomCount[R_LAIR] >= 1 && roomCount[R_HATCH] >= 6; }, reqText: "Needs a Hatchery of 6" },
+    req: function () { return roomCount[R_LAIR] >= 1 && roomCount[R_HATCH] >= 6; }, reqText: "Needs a Feastery of 6" },
   mothwitch: { side: "cr", name: "Mothwitch", hp: 52, dmg: 6, cd: 1.4, range: 4, proj: 0xc39bff, speed: 2.6, wage: 50, research: 1.2, work: [R_LIB, R_TRAIN], weight: 4, col: "#c3a4f0",
     req: function () { return roomCount[R_LAIR] >= 1 && roomCount[R_LIB] >= 6; }, reqText: "Needs a Library of 6" },
   bonewarden: { side: "cr", name: "Bonewarden", hp: 180, dmg: 13, cd: 1.3, range: 0, speed: 2.0, wage: 90, research: 0.1, work: [R_TRAIN], weight: 3, col: "#e6dfcc",
     req: function () { return roomCount[R_LAIR] >= 1 && roomCount[R_TRAIN] >= 9; }, reqText: "Needs a Training Ground of 9" },
   ashdrake: { side: "cr", name: "Ashdrake", hp: 250, dmg: 17, cd: 1.6, range: 2.6, proj: 0xff5a1a, speed: 2.7, wage: 150, research: 0.5, work: [R_TRAIN, R_LIB], weight: 2, col: "#e0553a", scale: 1.2,
-    req: function () { return roomCount[R_LAIR] >= 16 && roomCount[R_TREAS] >= 12; }, reqText: "Needs a Lair of 16 and Treasury of 12" },
+    req: function () { return roomCount[R_LAIR] >= 16 && roomCount[R_TREAS] >= 12; }, reqText: "Needs a Den of 16 and Treasury of 12" },
   gravewight: { side: "cr", name: "Gravewight", hp: 140, dmg: 11, cd: 1.2, range: 0, speed: 2.4, wage: 80, research: 0.2, work: [R_TRAIN], weight: 3, col: "#9fe0b0", drain: 0.3, hover: true,
     req: function () { return roomCount[R_LAIR] >= 1 && roomCount[R_GRAVE] >= 6; }, reqText: "Needs a Graveyard of 6" },
   cindermonk: { side: "cr", name: "Cindermonk", hp: 85, dmg: 5, cd: 1.3, range: 3.5, proj: 0xffc060, speed: 2.4, wage: 70, research: 0.6, work: [R_LIB, R_TRAIN], weight: 3, col: "#f0b860", mends: true,
@@ -1616,7 +1616,7 @@ function animateCenterpieces(t) {
   });
   centerLights.forEach(function (l, i) { if (l.userData.base) l.intensity = l.userData.base * (0.85 + 0.15 * Math.sin(t * 3 + i)); });
 }
-var henList = [], flameList = [], troughs = [], dummies = [];
+var henList = [], flameList = [], troughs = [], dummies = [], denBits = [], shrineBits = [], prisonFence = [], prisonBits = [];
 function buildRoomExtras() {
   var gH = MG.sph || (MG.sph = new THREE.SphereGeometry(1, 22, 16)), wood = lam(0x6a4a2c), woodD = lam(0x4a3420), straw = lam(0xd8b860), burlap = lam(0xa88a5a), grain = lam(0xc8a860), red = lam(0xa02a22), rope = lam(0x8a7050), white = lam(0xe8e0d0);
   troughs.forEach(function (t) {
@@ -1624,6 +1624,32 @@ function buildRoomExtras() {
     P(g, gBoxC, woodD, 0.62, 0.05, 0.18, 0, 0.1, 0); P(g, gBoxC, wood, 0.62, 0.12, 0.03, 0, 0.16, 0.08); P(g, gBoxC, wood, 0.62, 0.12, 0.03, 0, 0.16, -0.08);
     P(g, gBoxC, wood, 0.03, 0.12, 0.18, 0.3, 0.16, 0); P(g, gBoxC, wood, 0.03, 0.12, 0.18, -0.3, 0.16, 0); P(g, gBoxC, grain, 0.58, 0.04, 0.13, 0, 0.18, 0);
     P(g, gBoxC, woodD, 0.04, 0.12, 0.04, 0.26, 0.04, 0); P(g, gBoxC, woodD, 0.04, 0.12, 0.04, -0.26, 0.04, 0);
+    roomPropG.add(g);
+  });
+  var hay = lam(0xc8a050), hayD = lam(0xa07c38), bone = lam(0xe6dfcc), iron = lam(0x3a3a3e), ironL = lam(0x5a5a60), obs = lam(0x221a1c), emb = bas(0xff7a2a), stoneS = lam(0x4a4244);
+  denBits.forEach(function (b) {
+    var g = new THREE.Group(); g.position.set(b[0], 0, b[1]); g.rotation.y = b[3];
+    if (b[2] === 0) { P(g, gH, hay, 0.24, 0.1, 0.2, 0, 0.02, 0); P(g, gH, hayD, 0.16, 0.08, 0.14, 0.08, 0.06, 0.04); for (var k = 0; k < 6; k++) P(g, gCyl, hay, 0.006, 0.18, 0.006, (k - 2.5) * 0.06, 0.1, 0.1, 1.3, k, 0); }
+    else { P(g, gCyl, bone, 0.015, 0.16, 0.015, 0, 0.015, 0, Math.PI / 2, 0.4, 0); P(g, gH, bone, 0.025, 0.02, 0.025, 0.07, 0.015, 0.03); P(g, gH, bone, 0.025, 0.02, 0.025, -0.07, 0.015, -0.03); }
+    roomPropG.add(g);
+  });
+  shrineBits.forEach(function (b) {
+    var g = new THREE.Group(); g.position.set(b[0], 0, b[1]); g.rotation.y = b[3];
+    if (b[2] === 0) { P(g, gBoxC, stoneS, 0.16, 0.5, 0.1, 0, 0.25, 0, 0, 0, 0.05); P(g, gConeB, stoneS, 0.1, 0.1, 0.07, 0, 0.5, 0, 0, Math.PI / 4); P(g, gBoxC, emb, 0.05, 0.12, 0.005, 0, 0.3, 0.052); P(g, gBoxC, emb, 0.09, 0.012, 0.005, 0, 0.32, 0.052); }
+    else { for (var k = 0; k < 3; k++) P(g, gOct, k ? obs : emb, 0.04 + k * 0.01, 0.1 + k * 0.03, 0.04, (k - 1) * 0.06, 0.04, (k % 2) * 0.05, 0.2 * (k - 1), 0, 0.25 * (k - 1)); }
+    roomPropG.add(g);
+  });
+  prisonFence.forEach(function (f) {
+    var g = new THREE.Group(); g.position.set(f[0], 0, f[1]); if (!f[2]) g.rotation.y = Math.PI / 2;
+    P(g, gBoxC, iron, 1.0, 0.04, 0.04, 0, 0.02, 0); P(g, gBoxC, iron, 1.0, 0.04, 0.04, 0, 0.78, 0);
+    for (var k = 0; k < 7; k++) { P(g, gCylB, ironL, 0.014, 0.78, 0.014, -0.45 + k * 0.15, 0, 0); P(g, gCone, ironL, 0.02, 0.06, 0.02, -0.45 + k * 0.15, 0.82, 0); }
+    roomPropG.add(g);
+  });
+  prisonBits.forEach(function (b) {
+    var g = new THREE.Group(); g.position.set(b[0], 0, b[1]); g.rotation.y = b[2];
+    P(g, gBoxC, iron, 0.08, 0.03, 0.08, 0.2, 0.015, -0.2);
+    for (var k = 0; k < 5; k++) P(g, gTorus, ironL, 0.025, 0.025, 0.04, 0.2 - k * 0.05, 0.012, -0.2 + k * 0.035, Math.PI / 2, 0, k * 0.8);
+    P(g, gTorus, ironL, 0.05, 0.05, 0.12, -0.06, 0.012, -0.03, Math.PI / 2);
     roomPropG.add(g);
   });
   dummies.forEach(function (d) {
@@ -1672,7 +1698,8 @@ function rebuildRoomProps() {
         if (t === mid) { P(g, gBoxC, stone, 0.6, 0.3, 0.4, 0, 0.15, 0); P(g, gBoxC, cloth, 0.62, 0.02, 0.2, 0, 0.31, 0); P(g, gCylB, gold, 0.08, 0.16, 0.08, 0, 0.32, 0); P(g, gCone, flame, 0.06, 0.14, 0.06, 0, 0.55, 0); for (var c = -1; c <= 1; c += 2) { P(g, gCylB, wax, 0.025, 0.12, 0.025, c * 0.22, 0.32, 0.08); P(g, gCone, flame, 0.02, 0.05, 0.02, c * 0.22, 0.47, 0.08); } }
         else if ((x + y) % 2 === 0) {
           var edge = lst.length > 4 && DIRS.some(function (dd) { var m = (y + dd[1]) * W + x + dd[0]; return roomComp[m] !== ci; });
-          if (edge && h < 0.5) { P(g, gCylB, stone, 0.1, 1.0, 0.1, 0, 0, 0); P(g, gBoxC, stoneD, 0.16, 0.06, 0.16, 0, 1.0, 0); P(g, gBoxC, stoneD, 0.16, 0.06, 0.16, 0, 0.03, 0); }
+          if (edge && h < 0.5 && PR.pillarD) { }
+          else if (edge && h < 0.5) { P(g, gCylB, stone, 0.1, 1.0, 0.1, 0, 0, 0); P(g, gBoxC, stoneD, 0.16, 0.06, 0.16, 0, 1.0, 0); P(g, gBoxC, stoneD, 0.16, 0.06, 0.16, 0, 0.03, 0); }
           else { P(g, gCylB, lam(0x8a6a3a), 0.16, 0.02, 0.16, 0, 0, 0); for (var cn = 0; cn < 3; cn++) { var ax = (hash(x, y, 50 + cn) - 0.5) * 0.3, az = (hash(x, y, 60 + cn) - 0.5) * 0.3, ch = 0.06 + hash(x, y, 70 + cn) * 0.1; P(g, gCylB, wax, 0.02, ch, 0.02, ax, 0.02, az); P(g, gCone, flame, 0.015, 0.04, 0.015, ax, 0.04 + ch, az); } }
         }
       }
@@ -1684,7 +1711,7 @@ function rebuildDecor() {
   rebuildRoomProps();
   var cc = 0, cs = 0, cn = 0, cle = 0, cbo = 0, cca = 0, cpo = 0, cba = 0, cdh = 0, cbr = 0, cbars = 0, can = 0, csh = 0, cbk = 0, pc = {};
   function pp(k, x, y, z, sc, ry) { if (!PR[k]) return false; var i = pc[k] || 0; put(PR[k], i, x, y, z, sc, sc, sc, ry || 0); pc[k] = i + 1; return true; }
-  henList.length = 0; flameList.length = 0; troughs = []; dummies = [];
+  henList.length = 0; flameList.length = 0; troughs = []; dummies = []; denBits = []; shrineBits = []; prisonFence = []; prisonBits = [];
   for (var lg = 0; lg < N; lg++) if (looseGold[lg] > 0.5 && tiles[lg] === T_FLOOR && seen(lg)) {
     var lf = Math.min(1, looseGold[lg] / 400), lx = tcx(lg), lz = tcz(lg), lr = hash(lg % W, (lg / W) | 0, 13) * TAU;
     if (!pp(lf > 0.6 ? "coinM" : "coinS", lx, 0, lz, 0.26, lr)) put(imCoin, cc++, lx, 0, lz, 0.2 + 0.15 * lf, 0.05 + 0.3 * lf, 0.2 + 0.15 * lf);
@@ -1699,7 +1726,16 @@ function rebuildDecor() {
         if (ed.length === 1 && (x + y) % 3 === 0) { var d1 = ed[0]; pp("trunk", cx + DIRS[d1][0] * 0.28, 0, cz + DIRS[d1][1] * 0.28, 0.22, faceIn(d1)); }
         if (tgold[n] > 0.5) { var f = tgold[n] / tileStore(n); if (!pp(f > 0.66 ? "coinL" : f > 0.33 ? "coinM" : "coinS", cx, 0, cz, 0.3, rot)) put(imCoin, cc++, cx, 0, cz, 0.22 + 0.16 * f, 0.05 + 0.4 * f, 0.22 + 0.16 * f, rot); }
         break;
-      case R_LAIR: break;
+      case R_TEMPLE:
+        var tpe = edgeDirs(n);
+        if (tpe.length && (x + y) % 2 === 0 && hash(x, y, 41) < 0.5) pp("pillarD", cx, 0, cz, 0.2, 0);
+        else if (tpe.length === 1 && (x + y) % 2 === 1) pp("bannerY", cx + DIRS[tpe[0]][0] * 0.44, 0.15, cz + DIRS[tpe[0]][1] * 0.44, 0.22, faceIn(tpe[0]));
+        break;
+      case R_LAIR:
+        var le = edgeDirs(n);
+        if (le.length && (x * 2 + y) % 3 === 0) denBits.push([cx + DIRS[le[0]][0] * 0.3, cz + DIRS[le[0]][1] * 0.3, 0, rot]);
+        else if (!le.length && hash(x, y, 75) < 0.18) denBits.push([cx + (hash(x, y, 76) - 0.5) * 0.5, cz + (hash(x, y, 77) - 0.5) * 0.5, 1, rot]);
+        break;
       case R_HATCH:
         var he = edgeDirs(n);
         if (he.length >= 2) { var hd0 = he[0]; pp(hash(x, y, 72) < 0.5 ? "barrelL" : "boxes", cx + DIRS[hd0][0] * 0.22, 0, cz + DIRS[hd0][1] * 0.22, 0.22, faceIn(hd0)); henList.push(n); break; }
@@ -1746,15 +1782,16 @@ function rebuildDecor() {
         if (te.length >= 2) { pp("barrelL", cx + DIRS[te[0]][0] * 0.2, 0, cz + DIRS[te[0]][1] * 0.2, 0.2, rot); break; }
         if (!te.length && (x + y) % 2 === 0) dummies.push([cx, cz, rot]);
         break;
-      case R_SHRINE: put(imBrazier, cbr++, cx, 0, cz, 0.2, 0.3, 0.2); flameList.push([cx, 0.3, cz, 0.17]); break;
+      case R_SHRINE:
+        var se = edgeDirs(n);
+        if ((x + y) % 3 === 0 && !se.length) { put(imBrazier, cbr++, cx, 0, cz, 0.2, 0.3, 0.2); flameList.push([cx, 0.3, cz, 0.17]); }
+        else if (se.length && (x + y) % 2 === 0) shrineBits.push([cx + DIRS[se[0]][0] * 0.3, cz + DIRS[se[0]][1] * 0.3, 0, faceIn(se[0])]);
+        else if (hash(x, y, 78) < 0.35) shrineBits.push([cx + (hash(x, y, 79) - 0.5) * 0.4, cz + (hash(x, y, 80) - 0.5) * 0.4, 1, rot]);
+        break;
       case R_PRISON:
-        if (PR.barrier) {
-          for (var dd = 0; dd < 4; dd++) {
-            var bx = x + DIRS[dd][0], by = y + DIRS[dd][1];
-            if (inb(bx, by) && room[by * W + bx] === R_PRISON) continue;
-            pp("barrier", cx + DIRS[dd][0] * 0.45, 0, cz + DIRS[dd][1] * 0.45, 0.25, DIRS[dd][0] !== 0 ? Math.PI / 2 : 0);
-          }
-        } else [[-0.42, -0.42], [0.42, -0.42], [-0.42, 0.42], [0.42, 0.42]].forEach(function (q) { put(imBars, cbars++, cx + q[0], 0, cz + q[1], 0.03, 0.9, 0.03); });
+        edgeDirs(n).forEach(function (dd) { prisonFence.push([cx + DIRS[dd][0] * 0.46, cz + DIRS[dd][1] * 0.46, DIRS[dd][1] !== 0]); });
+        if ((x + y) % 2 === 0) prisonBits.push([cx, cz, rot]);
+        var pe = edgeDirs(n); if (pe.length >= 2 && hash(x, y, 81) < 0.5) pp("keys", cx + DIRS[pe[0]][0] * 0.4, 0.55, cz + DIRS[pe[0]][1] * 0.4, 0.2, faceIn(pe[0]));
         if (hash(x, y, 74) < 0.12) pp("rubble", cx + 0.15, 0, cz - 0.1, 0.12, rot);
         break;
       case R_WORK:
@@ -2947,7 +2984,7 @@ function updateImp(e, dt) {
       if (claimP[c] >= 1) {
         owner[c] = 1; claimP[c] = 0; mapDirty = true; snd("claim", tcx(c), tcz(c)); releaseJob(e); e.st = "idle"; e.think = 0;
         burst(tcx(c), 0.1, tcz(c), 6, 0xff7a2f, 1.8);
-        if (c === portalTile) toast("The portal is yours. Creatures will come once you have a Lair.", "good");
+        if (c === portalTile) toast("The portal is yours. Creatures will come once you have a Den.", "good");
       }
       break;
     case "fortify":
@@ -3616,7 +3653,7 @@ function attract() {
   if (owner[portalTile] !== 1) return;
   var crs = countSide("cr"), cap = Math.min(roomCount[R_LAIR], 36);
   if (crs >= cap) {
-    if (cap === 0 && !hintLair) { hintLair = true; toast("The portal is open. Build a Lair so creatures have somewhere to sleep."); }
+    if (cap === 0 && !hintLair) { hintLair = true; toast("The portal is open. Build a Den so creatures have somewhere to sleep."); }
     return;
   }
   var pool = [], tw = 0;
@@ -3809,7 +3846,7 @@ function castSpell(id, n) {
       if (!passable(n)) { toast("Plant the banner on open floor."); return; }
       rally = { tile: n, x: cx, z: cz, t: 90 };
       ents.forEach(function (o) { if (o.side === "cr" && !o.held && o.st !== "fight") { releaseWork(o); o.st = "idle"; o.think = 0; } });
-      toast("Call to Arms. Your creatures march to the banner."); setTool("hand"); buildStrip(); break;
+      toast("War Horn. Your creatures march to the banner."); setTool("hand"); buildStrip(); break;
     case "lash":
       for (i = 0; i < ents.length; i++) { e = ents[i]; if (foreign(e) && !e.dead && !e.ko && Math.hypot(e.x - cx, e.z - cz) <= S.r) { hit(null, e, 70); count++; } }
       beam(cx, cz, 0xff8a2a, 0.5); burst(cx, 0.3, cz, 16, 0xffb347, 3); break;
@@ -3924,8 +3961,8 @@ var IC = {
   dig: svg('<path d="M3.5 10C6.5 4 15 3 20.5 8"/><path d="M12.2 5.6 6 20.5"/>'),
   sell: svg('<circle cx="12" cy="12" r="8"/><path d="M8.5 12h7"/>'),
   treasury: svg('<ellipse cx="12" cy="7" rx="7" ry="3"/><path d="M5 7v5c0 1.7 3.1 3 7 3s7-1.3 7-3V7"/><path d="M5 12v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5"/>'),
-  lair: svg('<path d="M3 19V6M3 15h18v4M21 15v-3a3 3 0 0 0-3-3h-8v6"/><circle cx="6.5" cy="11" r="1.6"/>'),
-  hatchery: svg('<path d="M12 3c3.5 0 6.5 5.5 6.5 10a6.5 6.5 0 0 1-13 0C5.5 8.5 8.5 3 12 3z"/>'),
+  den: svg('<path d="M3 19V6M3 15h18v4M21 15v-3a3 3 0 0 0-3-3h-8v6"/><circle cx="6.5" cy="11" r="1.6"/>'),
+  feastery: svg('<path d="M12 3c3.5 0 6.5 5.5 6.5 10a6.5 6.5 0 0 1-13 0C5.5 8.5 8.5 3 12 3z"/>'),
   library: svg('<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/>'),
   train: svg('<path d="M4 4l10 10M20 4 10 14M13 15l5 5M11 15l-5 5M15 13l3 3M9 13l-3 3"/>'),
   shrine: svg('<path d="M5 14h14l-2 6H7z"/><path d="M12 3c2 2.5 3 4 3 6a3 3 0 0 1-6 0c0-1.5 1-2.6 3-6z"/>'),
@@ -4021,7 +4058,7 @@ function buildStrip() {
       var S = SPELLS[id], key = k++;
       addCard({ icon: IC[S.icon], key: key, act: function () {
           if (S.research && !unlocked[S.research]) { toast("Research " + S.name + " in a Library first."); return; }
-          if (id === "rally" && rally) { rally = null; toast("Call to Arms cancelled."); buildStrip(); return; }
+          if (id === "rally" && rally) { rally = null; toast("War Horn cancelled."); buildStrip(); return; }
           setTool("spell:" + id);
         },
         update: function () {
@@ -4136,28 +4173,28 @@ var goldEl = $("gold"), goldCapEl = $("goldCap"), manaEl = $("mana"), manaMaxEl 
 var raidLbl = $("raidLbl"), raidTEl = $("raidT"), pRaid = $("pRaid"), objEl = $("objective");
 function objectiveBase() {
   if (owner[portalTile] !== 1) return "Dig " + dirTo(tcx(portalTile), tcz(portalTile)) + " to the purple portal. Scuttlers claim floor next to your ember, and claiming the portal opens it.";
-  if (roomCount[R_LAIR] === 0) return "Build a Lair of at least 4 joined tiles on your ember floor. Each lair tile is a bed for one creature.";
-  if (roomCount[R_HATCH] === 0) return "Build a Hatchery of at least 4 joined tiles so your creatures can eat.";
+  if (roomCount[R_LAIR] === 0) return "Build a Den of at least 4 joined tiles on your ember floor. Each den tile is a bed for one creature.";
+  if (roomCount[R_HATCH] === 0) return "Build a Feastery of at least 4 joined tiles so your creatures can eat.";
   if (roomCount[R_TREAS] === 0) return "Build a Treasury to store gold, then mark gold seams for your Scuttlers to mine.";
   if (roomCount[R_LIB] < 6) return "Build a Library of 6 tiles. Mothwitches come for it and research new spells.";
   if (cfg.terrain === "flooded" && !roomCount[R_BRIDGE]) return "Water surrounds your keep. Build a Wooden Bridge from your ember floor to reach the gold beyond.";
   if (mapLava && !unlocked.stonebridge) return "Lava blocks the way. Keep researching to unlock the Stone Bridge.";
   if (roomCount[R_PRISON] === 0 && unlocked.prison) return "Build a Prison of at least 4 tiles. Heroes beaten on your ember will be dragged there and turn to your side.";
   if (altar.tile >= 0 && waveNo === 0 && !countSide("hero_raid")) return "Get ready for the first raid. Lanternbearers douse your ember, and your creatures fight harder on it.";
-  if (rheart && rheart.hp > 0 && (cfg.opp === "rival" || altar.hp <= 0)) return "Destroy the rival keeper's teal fire to the " + dirTo(rheart.x, rheart.z) + ". Their creatures will raid you too, so build up, then cast Call to Arms near their fire.";
+  if (rheart && rheart.hp > 0 && (cfg.opp === "rival" || altar.hp <= 0)) return "Destroy the rival keeper's teal fire to the " + dirTo(rheart.x, rheart.z) + ". Their creatures will raid you too, so build up, then cast War Horn near their fire.";
   if (rheart && rheart.hp > 0) return "Two enemies: burn the Sun Altar to the " + dirTo(altar.x, altar.z) + " and destroy the rival keeper's teal fire to the " + dirTo(rheart.x, rheart.z) + ".";
-  return "Burn the Sun Altar in the fortress to the " + dirTo(altar.x, altar.z) + ". Claim a path to it, then cast Call to Arms near the altar.";
+  return "Burn the Sun Altar in the fortress to the " + dirTo(altar.x, altar.z) + ". Claim a path to it, then cast War Horn near the altar.";
 }
 var TUT = [
   { t: "Welcome to Emberdeep. Pick the Dig tool (pickaxe), then drag across the rock between your ember and the purple portal (tap here to look). Your Scuttlers will dig it out.", done: function () { for (var n = 0; n < N; n++) if (mark[n]) return true; return owner[portalTile] === 1; }, at: function () { return [tcx(portalTile), tcz(portalTile)]; } },
   { t: "Scuttlers dig marked rock and claim floor next to your ember. Keep marking a tunnel until they claim the portal. Creatures come through it.", done: function () { return owner[portalTile] === 1; }, at: function () { return [tcx(portalTile), tcz(portalTile)]; } },
-  { t: "Open Rooms, choose Lair and paint at least 4 joined tiles on your ember floor. Each lair tile is a sleeping spot, and each creature builds its own nest there.", done: function () { return roomCount[R_LAIR] >= 4; }, at: function () { return [heart.x, heart.z]; } },
-  { t: "Creatures need food. Paint a Hatchery of at least 4 joined tiles.", done: function () { return roomCount[R_HATCH] >= 4; }, at: function () { return [heart.x, heart.z]; } },
+  { t: "Open Rooms, choose Den and paint at least 4 joined tiles on your ember floor. Each den tile is a sleeping spot, and each creature builds its own nest there.", done: function () { return roomCount[R_LAIR] >= 4; }, at: function () { return [heart.x, heart.z]; } },
+  { t: "Creatures need food. Paint a Feastery of at least 4 joined tiles.", done: function () { return roomCount[R_HATCH] >= 4; }, at: function () { return [heart.x, heart.z]; } },
   { t: "Paint a Treasury, then use Dig on a yellow gold seam. Scuttlers mine it and carry the gold home.", done: function () { if (!roomCount[R_TREAS]) return false; for (var n = 0; n < N; n++) if (mark[n] && tiles[n] === T_GOLD) return true; return totalGold() > cfg.startGold + 150; }, at: function () { var b = -1, bd = 1e9; for (var n = 0; n < N; n++) if (tiles[n] === T_GOLD && seen(n)) { var d = Math.hypot(tcx(n) - heart.x, tcz(n) - heart.z); if (d < bd) { bd = d; b = n; } } return b >= 0 ? [tcx(b), tcz(b)] : [heart.x, heart.z]; } },
-  { t: "Wait for a creature to arrive. It walks to your fire, then to its lair spot. Then pick it up with the Hand and drop it anywhere on your ember.", done: function () { return tut.dropped; }, at: function () { return [tcx(portalTile), tcz(portalTile)]; } },
+  { t: "Wait for a creature to arrive. It walks to your fire, then to its den spot. Then pick it up with the Hand and drop it anywhere on your ember.", done: function () { return tut.dropped; }, at: function () { return [tcx(portalTile), tcz(portalTile)]; } },
   { t: "Choose the Slap tool and slap one of your creatures or Scuttlers. Slapped units work faster for a while, but don't overdo it.", done: function () { return tut.slapped; } },
   { t: "Open Spells and cast Possess on a creature to control it directly. Move with the joystick or WASD, attack with the button or Space, and leave with the back arrow or Esc.", done: function () { return tut.possessed; } },
-  { t: "Heroes march from their fortress across the map. Creatures fight harder on your ember, use special moves, and pull back to their nests when badly hurt. Cast Call to Arms to rally them. The first raid is on its way now.", done: function () { return waveNo >= 1 && !ents.some(function (h) { return h.side === "hero" && h.guard < 0 && !h.dead && !h.ko; }); }, start: function () { raidT = Math.min(raidT, 45); }, at: function () { return [tcx(gateTile), tcz(gateTile)]; } }
+  { t: "Heroes march from their fortress across the map. Creatures fight harder on your ember, use special moves, and pull back to their nests when badly hurt. Cast War Horn to rally them. The first raid is on its way now.", done: function () { return waveNo >= 1 && !ents.some(function (h) { return h.side === "hero" && h.guard < 0 && !h.dead && !h.ko; }); }, start: function () { raidT = Math.min(raidT, 45); }, at: function () { return [tcx(gateTile), tcz(gateTile)]; } }
 ];
 function tutStep() {
   if (!tut || tut.step >= TUT.length) return null;
