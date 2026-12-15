@@ -44,8 +44,5 @@ Every tile your Scuttlers claim catches ember. Ember pays for your spells. On em
 ## Credits
 3D models by Kay Lousberg (KayKit Dungeon Remastered, Adventurers and Skeletons packs), released under CC0. See `assets/models/LICENSE.md`.
 
-## Optional: Stylized Dungeon Modular Kit
-If the files from the free *Stylized Dungeon Modular Kit* by Nickben12 are placed in `assets/kit/`, the game uses them for fortified and fortress walls, arched doorways and doors, wall torches, workshop tables and crates, prison bones and mine plates. Its licence does not allow the files to be redistributed, so they are not in this repo, and the game falls back to its own pieces without them.
-
 ## Backup
 The branch `backup/pre-models` holds the version from before the models were added.
