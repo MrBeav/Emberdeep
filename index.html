@@ -830,18 +830,14 @@ function blot(c, s, r, n, light, dark, min, max) {
     c.beginPath(); c.ellipse(r() * s, r() * s, br, br * 0.75, r() * 3, 0, TAU); c.fill();
   }
 }
-var rockTex = (function () {
-  var S = 256, c0 = document.createElement("canvas"); c0.width = c0.height = S; var c = c0.getContext("2d"), r = mulberry(11);
-  c.fillStyle = "#c9bfb2"; c.fillRect(0, 0, S, S);
-  function wrap(fn) { for (var ox = -S; ox <= S; ox += S) for (var oy = -S; oy <= S; oy += S) fn(ox, oy); }
-  for (var b = 0; b < 5; b++) { var by = b * 51 + r() * 10, bc = r() < 0.5 ? "rgba(70,45,25,.10)" : "rgba(255,240,220,.08)"; c.fillStyle = bc; c.fillRect(0, by, S, 12 + r() * 14); }
-  for (var i = 0; i < 90; i++) { var x = r() * S, y = r() * S, rad = 6 + r() * 22, col = r() < 0.55 ? "rgba(60,38,20,.13)" : "rgba(255,245,230,.10)";
-    wrap(function (ox, oy) { c.fillStyle = col; c.beginPath(); c.ellipse(x + ox, y + oy, rad * 1.4, rad * 0.8, 0, 0, 7); c.fill(); }); }
-  for (i = 0; i < 40; i++) { var x0 = r() * S, y0 = r() * S, d1x = (r() - .5) * 40, d1y = (r() - .5) * 30, d2x = (r() - .5) * 50, d2y = (r() - .5) * 40;
-    wrap(function (ox, oy) { c.strokeStyle = "rgba(35,22,12,.32)"; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x0 + ox, y0 + oy); c.lineTo(x0 + d1x + ox, y0 + d1y + oy); c.lineTo(x0 + d2x + ox, y0 + d2y + oy); c.stroke(); }); }
-  for (i = 0; i < 3000; i++) { c.fillStyle = r() < 0.5 ? "rgba(0,0,0,.1)" : "rgba(255,240,220,.08)"; c.fillRect(r() * S, r() * S, 2, 2); }
-  var t = new THREE.CanvasTexture(c0); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
-})();
+var rockTex = mkTex(128, function (c, s) {
+  var r = mulberry(11);
+  c.fillStyle = "#cfc5ba"; c.fillRect(0, 0, s, s);
+  blot(c, s, r, 30, "rgba(255,245,230,.10)", "rgba(40,25,15,.16)", 0.05, 0.16);
+  c.strokeStyle = "rgba(40,25,15,.35)"; c.lineWidth = 2;
+  for (var i = 0; i < 5; i++) { var x0 = r() * s, y0 = r() * s; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x0 + (r() - .5) * 50, y0 + (r() - .5) * 50); c.lineTo(x0 + (r() - .5) * 70, y0 + (r() - .5) * 70); c.stroke(); }
+  c.strokeStyle = "rgba(20,12,8,.5)"; c.lineWidth = 5; c.strokeRect(0, 0, s, s);
+});
 var brickTex = mkTex(128, function (c, s) {
   c.fillStyle = "#8f877a"; c.fillRect(0, 0, s, s);
   var rows = 6, bh = s / rows, r = mulberry(5);
@@ -1005,23 +1001,7 @@ function put(m, i, x, y, z, sx, sy, sz, ry, rx) {
   dummy.position.set(x, y, z); dummy.scale.set(sx, sy, sz); dummy.rotation.set(rx || 0, ry || 0, 0);
   dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix);
 }var TORCH_TIP = null;
-var capTex = (function () {
-  var S = 256, cv = document.createElement("canvas"); cv.width = cv.height = S; var g = cv.getContext("2d"), r = mulberry(57);
-  g.fillStyle = "#3a352d"; g.fillRect(0, 0, S, S);
-  var cols = [0, 70, 150, 256], rowsA = [[0, 90, 170, 256], [0, 60, 140, 210, 256], [0, 110, 256]];
-  for (var ci = 0; ci < 3; ci++) { var rr = rowsA[ci];
-    for (var ri = 0; ri < rr.length - 1; ri++) {
-      var x0 = cols[ci] + 3, x1 = cols[ci + 1] - 3, y0 = rr[ri] + 3, y1 = rr[ri + 1] - 3, b = 120 + r() * 40;
-      var gr = g.createLinearGradient(x0, y0, x1, y1);
-      gr.addColorStop(0, "rgb(" + (b + 18 | 0) + "," + (b + 14 | 0) + "," + (b | 0) + ")"); gr.addColorStop(1, "rgb(" + (b - 18 | 0) + "," + (b - 22 | 0) + "," + (b - 32 | 0) + ")");
-      g.fillStyle = gr; g.beginPath(); g.moveTo(x0 + r() * 4, y0 + r() * 4); g.lineTo(x1 - r() * 4, y0 + r() * 4); g.lineTo(x1 - r() * 4, y1 - r() * 4); g.lineTo(x0 + r() * 4, y1 - r() * 4); g.closePath(); g.fill();
-      g.strokeStyle = "rgba(255,240,210,0.15)"; g.lineWidth = 2; g.beginPath(); g.moveTo(x0 + 2, y1 - 2); g.lineTo(x0 + 2, y0 + 2); g.lineTo(x1 - 2, y0 + 2); g.stroke();
-      if (r() < 0.5) { g.strokeStyle = "rgba(20,15,10,0.5)"; g.lineWidth = 1.2; g.beginPath(); var cx = x0 + (x1 - x0) * r(), cy = y0 + (y1 - y0) * r(); g.moveTo(cx, cy); g.lineTo(cx + (r() - .5) * 30, cy + (r() - .5) * 30); g.lineTo(cx + (r() - .5) * 40, cy + (r() - .5) * 40); g.stroke(); }
-    } }
-  for (var i = 0; i < 2500; i++) { g.fillStyle = r() < 0.5 ? "rgba(0,0,0,.12)" : "rgba(255,240,210,.07)"; g.fillRect(r() * S, r() * S, 2, 2); }
-  var t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
-})();
-var imCap = inst(gBox, new THREE.MeshLambertMaterial({ map: capTex }), N * 2, true), imOwn = inst(gBox, new THREE.MeshBasicMaterial({ color: 0xffffff }), N * 4, true);
+var imCap = inst(gBox, lam(0x4a4440), N * 2, true), imOwn = inst(gBox, new THREE.MeshBasicMaterial({ color: 0xffffff }), N * 4, true);
 
 function tint(m, i, r, g, b) { tmpC.setRGB(r, g, b); m.setColorAt(i, tmpC); }
 function fin(m, c) { m.count = c; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
@@ -1153,7 +1133,7 @@ function playAct(ud, name) {
 function rebuildWalls() {
   var cr = 0, cb = 0, cbed = 0, cn = 0, cg = 0, cm = 0, cfo = 0, cnd = 0, cfr = 0, crb = 0, ccap = 0, cown = 0, k;
   function wallCap(x, y, n, h, who, col) {
-    put(imCap, ccap, x + 0.5, h, y + 0.5, 1, 0.07, 1, ((x * 7 + y * 3) % 4) * Math.PI / 2); var cv = 1.05; if (mark[n]) tint(imCap, ccap, 1.6, 1.1, 0.6); else tint(imCap, ccap, 0.52 * cv, 0.5 * cv, 0.4 * cv); ccap++;
+    put(imCap, ccap, x + 0.5, h, y + 0.5, 1, 0.07, 1); var cv = 0.92; if (mark[n]) tint(imCap, ccap, 1.6, 1.1, 0.6); else tint(imCap, ccap, cv, cv, cv); ccap++;
     for (var d = 0; d < 4; d++) {
       var nx = x + DIRS[d][0], ny = y + DIRS[d][1]; if (!inb(nx, ny)) continue;
       var m = ny * W + nx; if (tiles[m] !== T_FLOOR || owner[m] !== who) continue;
@@ -1190,14 +1170,14 @@ function rebuildWalls() {
         continue;
       }
       put(imRock, cr, cx, 0, cz, 1, h, 1);
-      var w = 1, r0, g0, b0;
+      var w = 0.86 + hash(x, y, 1) * 0.14, r0, g0, b0;
       if (t === T_GOLD) { r0 = 0.62 * w; g0 = 0.5 * w; b0 = 0.34 * w; }
       else if (t === T_GEM) { r0 = 0.46 * w; g0 = 0.38 * w; b0 = 0.6 * w; }
       else { r0 = 0.45 * w; g0 = 0.39 * w; b0 = 0.35 * w; }
       if (mk) { r0 = r0 * 0.6 + 0.42; g0 = g0 * 0.6 + 0.24; b0 = b0 * 0.6 + 0.08; }
       tint(imRock, cr, r0, g0, b0); cr++;
       for (var rb = 0; rb < 3; rb++) {
-        if (true) continue;
+        if (hash(x, y, 120 + rb) < 0.25) continue;
         var rs = 0.12 + hash(x, y, 130 + rb) * 0.14;
         put(imRubble, crb, cx + (hash(x, y, 140 + rb) - 0.5) * 0.6, h - rs * 0.35, cz + (hash(x, y, 150 + rb) - 0.5) * 0.6, rs, rs * 0.7, rs, hash(x, y, 160 + rb) * 3, hash(x, y, 170 + rb));
         var rv = 0.85 + hash(x, y, 180 + rb) * 0.2; tint(imRubble, crb, r0 * rv, g0 * rv, b0 * rv); crb++;
