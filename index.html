@@ -1364,7 +1364,7 @@ function rebuildDecor() {
       case R_TREAS:
         if (tgold[n] > 0.5) { var f = tgold[n] / tileStore(n); if (!pp(f > 0.66 ? "coinL" : f > 0.33 ? "coinM" : "coinS", cx, 0, cz, 0.3, rot)) put(imCoin, cc++, cx, 0, cz, 0.22 + 0.16 * f, 0.05 + 0.4 * f, 0.22 + 0.16 * f, rot); }
         break;
-      case R_LAIR: if (!pp("bed", cx, 0, cz, 0.28, Math.floor(hash(x, y, 9) * 2) * Math.PI / 2)) put(imStraw, cs++, cx, 0.04, cz, 0.38, 0.1, 0.3, rot); break;
+      case R_LAIR: break;
       case R_HATCH: put(imNest, cn++, cx + 0.18, 0.04, cz - 0.15, 0.14, 0.14, 0.14); henList.push(n); if ((x * 3 + y) % 5 === 0) pp("keg", cx - 0.25, 0, cz + 0.25, 0.14, rot); break;
       case R_LIB:
         var shelves = 0;
@@ -2071,6 +2071,56 @@ function spawnUnit(type, x, z, level, guard) {
 }
 function releaseJob(e) { if (e.job >= 0 && reserved[e.job] === e.id) reserved[e.job] = 0; e.job = -1; }
 function releaseWork(e) { if (e.work >= 0 && workRes[e.work] === e.id) workRes[e.work] = 0; e.work = -1; }
+var nests = {};
+function buildNest(type) {
+  var g = new THREE.Group(), gH = MG.sph || (MG.sph = new THREE.SphereGeometry(1, 22, 16)), stone = lam(0x6a625a), stoneD = lam(0x4a443e), bone = lam(0xe6dfcc), r = Math.random;
+  if (type === "gnarl") {
+    for (var i = 0; i < 9; i++) { var a = i / 9 * TAU; P(g, gH, i % 2 ? stone : stoneD, 0.09, 0.07, 0.08, Math.cos(a) * 0.34, 0.03, Math.sin(a) * 0.34, r(), a, 0); }
+    P(g, gH, lam(0x7a5a3a), 0.3, 0.05, 0.26, 0, 0.03, 0);
+    P(g, gH, lam(0x5a4028), 0.2, 0.04, 0.18, 0.04, 0.06, -0.03, 0, 0.6, 0);
+    for (i = 0; i < 4; i++) P(g, gCyl, bone, 0.016, 0.16, 0.016, -0.2 + i * 0.05, 0.03, 0.22, Math.PI / 2, i * 0.7, 0);
+    P(g, gH, bone, 0.045, 0.04, 0.05, 0.24, 0.04, 0.2);
+  } else if (type === "cinderwisp") {
+    P(g, gCylB, stoneD, 0.3, 0.12, 0.3);
+    P(g, gTorus, stone, 0.3, 0.3, 0.25, 0, 0.12, 0, Math.PI / 2);
+    P(g, gCylB, bas(0x3a1408), 0.25, 0.125, 0.25);
+    for (var c = 0; c < 9; c++) { var ca = r() * TAU, cr = r() * 0.18; P(g, gH, bas(c % 3 ? 0xff6a1a : 0xffc04a), 0.05, 0.035, 0.05, Math.cos(ca) * cr, 0.13, Math.sin(ca) * cr, r(), r(), 0); }
+    for (c = 0; c < 4; c++) { var sa = c / 4 * TAU + 0.4; P(g, gBoxC, stoneD, 0.08, 0.2, 0.08, Math.cos(sa) * 0.33, 0.1, Math.sin(sa) * 0.33, 0, sa, 0.1); }
+  } else if (type === "mothwitch") {
+    var silk = lam(0xe8e0f0), wood = lam(0x5a4632);
+    P(g, gCylB, wood, 0.025, 0.7, 0.025, -0.33, 0, 0); P(g, gCylB, wood, 0.025, 0.7, 0.025, 0.33, 0, 0);
+    P(g, gCyl, wood, 0.02, 0.7, 0.02, 0, 0.68, 0, 0, 0, Math.PI / 2);
+    P(g, gH, silk, 0.12, 0.2, 0.12, 0, 0.42, 0);
+    P(g, gCone, silk, 0.05, 0.12, 0.05, 0, 0.6, 0);
+    for (c = 0; c < 5; c++) P(g, gTorus, lam(0xcfc4dc), 0.12 - Math.abs(c - 2) * 0.02, 0.12 - Math.abs(c - 2) * 0.02, 0.05, 0, 0.3 + c * 0.06, 0, Math.PI / 2);
+    for (c = -1; c <= 1; c += 2) P(g, gCyl, silk, 0.004, 0.42, 0.004, c * 0.17, 0.55, 0, 0, 0, c * 1.0);
+    P(g, gOct, bas(0x9effd0), 0.03, 0.05, 0.03, 0.33, 0.6, 0.05);
+  } else if (type === "bonewarden") {
+    P(g, gBoxC, stoneD, 0.36, 0.16, 0.66, 0, 0.08, 0);
+    P(g, gBoxC, lam(0x2a2420), 0.28, 0.02, 0.56, 0, 0.165, 0);
+    P(g, gBoxC, stone, 0.38, 0.06, 0.68, 0.24, 0.05, 0.08, 0, 0.35, 0.25);
+    P(g, gH, bone, 0.07, 0.06, 0.07, 0.24, 0.12, -0.2);
+    for (c = 0; c < 3; c++) P(g, gCyl, bone, 0.014, 0.14, 0.014, -0.28 + c * 0.04, 0.02, 0.32, Math.PI / 2, c, 0);
+    P(g, gSphLo, bas(0x5fe0ff), 0.025, 0.025, 0.025, 0, 0.2, -0.27);
+  } else if (type === "ashdrake") {
+    for (var k = 0; k < 12; k++) { var ka = k / 12 * TAU; P(g, gH, k % 3 ? stoneD : lam(0x3a1c18), 0.12, 0.1 + r() * 0.05, 0.1, Math.cos(ka) * 0.38, 0.05, Math.sin(ka) * 0.38, r(), ka, 0); }
+    P(g, gCylB, lam(0x5a524a), 0.36, 0.04, 0.36);
+    P(g, gH, lam(0x8a8078), 0.3, 0.04, 0.3, 0, 0.04, 0);
+    for (k = 0; k < 6; k++) P(g, gH, bas(0xff6a1a), 0.03, 0.02, 0.03, (r() - 0.5) * 0.4, 0.07, (r() - 0.5) * 0.4);
+    P(g, gH, lam(0xd8c8a8), 0.07, 0.09, 0.07, 0.1, 0.1, 0.05); P(g, gH, lam(0xc8b090), 0.06, 0.08, 0.06, -0.06, 0.09, -0.08);
+  } else {
+    P(g, gH, lam(0xb89a5a), 0.3, 0.05, 0.25, 0, 0.03, 0);
+  }
+  return g;
+}
+function setNest(n, e) {
+  var cur = nests[n];
+  if (cur && (!e || cur.id !== e.id)) { scene.remove(cur.g); delete nests[n]; cur = null; }
+  if (e && !cur) { var g = buildNest(e.type); g.position.set(tcx(n), 0, tcz(n)); g.rotation.y = Math.floor(hash(n, 3, 5) * 4) * Math.PI / 2; scene.add(g); nests[n] = { id: e.id, g: g }; burst(tcx(n), 0.3, tcz(n), 6, 0xd8c8a0, 1); }
+}
+function syncNests() {
+  for (var k in nests) { var n = +k, b = entById[nests[k].id]; if (!b || b.dead || b.bed !== n || bedOwner[n] !== b.id || room[n] !== R_LAIR) setNest(n, null); }
+}
 function releaseBed(e) { if (e.bed >= 0 && bedOwner[e.bed] === e.id) bedOwner[e.bed] = 0; e.bed = -1; }
 function dropCaptive(e) {
   if (!e.carryHero) return;
@@ -2460,6 +2510,14 @@ function crThink(e) {
     if (Math.hypot(rally.x - e.x, rally.z - e.z) > 1.8) { if (goTile(e, rally.tile, "rally", 160)) return; }
     else { e.st = "idle"; e.think = 0.8; return; }
   }
+  if (e.reg === false) {
+    var hg = bfsFrom(ti(e), function (c) { return passable(c) && Math.hypot(tcx(c) - heart.x, tcz(c) - heart.z) < 2.2; }, 200);
+    if (hg >= 0 && Math.hypot(e.x - heart.x, e.z - heart.z) > 2.4) { e.path = pathFrom(hg); e.st = "walk"; e.goal = "register"; return; }
+    e.reg = true; e.claimNest = true;
+    burst(e.x, 0.8, e.z, 10, 0xff8a3a, 1.5); floater(e.x, 1.1, e.z, "Registered", "#ffb070");
+  }
+  if (e.claimNest && (e.bed < 0 || !nests[e.bed])) { if (goSleep(e)) { e.goal = "claim"; return; } }
+  e.claimNest = false;
   if (e.tired > 0.8 && goSleep(e)) return;
   if (e.hunger > 0.65 && goEat(e)) return;
   var wk = u.work || [R_TRAIN];
@@ -2473,7 +2531,9 @@ function crThink(e) {
 }
 function crArrive(e) {
   var g = e.goal, n = ti(e);
-  if (g === "sleep" && e.bed === n && room[n] === R_LAIR && live(n)) { e.goal = null; e.st = "sleep"; e.t = 9 / tierBonus(n); e.restMul = tierBonus(n); return; }
+  if (g === "register") { e.goal = null; e.st = "idle"; e.think = 0; return; }
+  if (g === "claim" && e.bed === n && room[n] === R_LAIR && live(n)) { setNest(n, e); e.claimNest = false; e.goal = null; e.st = "idle"; e.think = 0.6; return; }
+  if (g === "sleep" && e.bed === n && room[n] === R_LAIR && live(n)) { setNest(n, e); e.goal = null; e.st = "sleep"; e.t = 9 / tierBonus(n); e.restMul = tierBonus(n); return; }
   if (g === "eat" && room[n] === R_HATCH && live(n)) { e.goal = null; e.st = "eat"; e.t = 3 / tierBonus(n); return; }
   if ((g === "research" || g === "train") && e.work === n && workValid(e)) { e.st = g; e.goal = null; e.think = 0.8; e.t = 3; return; }
   if (g === "leave") { if (n === portalTile || adj4(n, portalTile)) { vanish(e); return; } }
@@ -2808,7 +2868,7 @@ function attract() {
   if (!pool.length) return;
   var r = Math.random() * tw, pick = pool[0];
   for (var i = 0; i < pool.length; i++) { r -= UT[pool[i]].weight; if (r <= 0) { pick = pool[i]; break; } }
-  spawnUnit(pick, tcx(portalTile), tcz(portalTile), 1);
+  var ne = spawnUnit(pick, tcx(portalTile), tcz(portalTile), 1); if (ne) ne.reg = false;
   burst(tcx(portalTile), 0.6, tcz(portalTile), 14, 0xa070ff, 2);
   snd("portal", tcx(portalTile), tcz(portalTile));
   toast("A " + UT[pick].name + " has come through the portal.", "good");
@@ -2896,6 +2956,7 @@ function simStep(dt) {
   } else impRescueT = 0;
   payT -= dt; if (payT <= 0) { payT = 150; payday(); }
   portalT -= dt; if (portalT <= 0) { portalT = 26 * cfg.portalMul; attract(); }
+  syncNests();
   if (rally) { rally.t -= dt; if (rally.t <= 0) { rally = null; toast("Your creatures stand down."); buildStrip(); } }
   if (heart.hp <= 0) endGame(false);
   else if (altar.hp <= 0) endGame(true);
@@ -4242,7 +4303,7 @@ function boot(data) {
   last = performance.now();
   requestAnimationFrame(frame);
 }
-window.__ed = { BUILD: BUILD, THREE: THREE,
+window.__ed = { BUILD: BUILD, THREE: THREE, nests: function () { return Object.keys(nests).length; }, buildNest: buildNest,
   run: function (sec) { var steps = Math.round(sec / 0.05); for (var i = 0; i < steps && !gameOver; i++) simStep(0.05); },
   markRect: function (x0, y0, x1, y1) { for (var y = y0; y <= y1; y++) for (var x = x0; x <= x1; x++) if (impDiggable(tiles[idx(x, y)])) mark[idx(x, y)] = 1; wallDirty = true; },
   buildRect: function (r, x0, y0, x1, y1) { var c = 0; for (var y = y0; y <= y1; y++) for (var x = x0; x <= x1; x++) { var n = idx(x, y); if (tiles[n] === T_FLOOR && owner[n] === 1 && !room[n] && !struct[n] && spendGold(ROOMS[r].cost)) { room[n] = r; c++; } } mapDirty = true; recount(); return c; },
