@@ -1006,7 +1006,7 @@ var imCap = inst(gBox, lam(0x4a4440), N * 2, true), imOwn = inst(gBox, new THREE
 function tint(m, i, r, g, b) { tmpC.setRGB(r, g, b); m.setColorAt(i, tmpC); }
 function fin(m, c) { m.count = c; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
 
-var imRubble = inst(gIco, rockMat, N * 3, true), imFort = inst(gBox, fortMat, N, true), imNuggetDim = inst(gOct, lam(0x7a5a18), N * 3, false), imFog = inst(gBox, rockMat, N, true), imRock = inst(gBox, rockMat, N, true), imBrick = inst(gBox, fortMat, N, true), imBed = inst(gBox, bedMat, N, false);
+var imRubble = inst(gIco, rockMat, N * 3, true), imFort = inst(gBox, fortMat, N * 8, true), imNuggetDim = inst(gOct, lam(0x7a5a18), N * 3, false), imFog = inst(gBox, rockMat, N, true), imRock = inst(gBox, rockMat, N, true), imBrick = inst(gBox, fortMat, N, true), imBed = inst(gBox, bedMat, N, false);
 var roomFloorTex = mkTex(128, function (c, s) {
   var r = mulberry(61);
   c.fillStyle = "#d8cfc2"; c.fillRect(0, 0, s, s);
@@ -1161,13 +1161,16 @@ function rebuildWalls() {
       cb++;
     } else {
       if (fort[n]) {
-        put(imFort, cfr, cx, 0, cz, 1, h - 0.07, 1);
-        var fw = 0.85 + hash(x, y, 1) * 0.15;
-        if (mk) tint(imFort, cfr, 1, 0.7, 0.45); else tint(imFort, cfr, 1, 0.94, 0.86);
-        wallCap(x, y, n, h - 0.07, 1, [1.0, 0.48, 0.18]);
-        cfr++;
-        if (mk) put(imMark, cm++, cx, h + 0.072, cz, 1, 1, 1);
-        continue;
+        for (var fd = 0; fd < 4; fd++) {
+          var fnx = x + DIRS[fd][0], fny = y + DIRS[fd][1]; if (!inb(fnx, fny)) continue;
+          var fm = fny * W + fnx; if (tiles[fm] !== T_FLOOR) continue;
+          var fal = DIRS[fd][1] !== 0, fdx = DIRS[fd][0], fdz = DIRS[fd][1];
+          put(imFort, cfr, cx + fdx * 0.5, 0, cz + fdz * 0.5, fal ? 1.04 : 0.05, h - 0.02, fal ? 0.05 : 1.04);
+          if (mk) tint(imFort, cfr, 1, 0.7, 0.45); else tint(imFort, cfr, 1, 0.94, 0.86); cfr++;
+          put(imFort, cfr, cx + fdx * 0.42, h - 0.04, cz + fdz * 0.42, fal ? 1.04 : 0.2, 0.08, fal ? 0.2 : 1.04);
+          if (mk) tint(imFort, cfr, 1, 0.7, 0.45); else tint(imFort, cfr, 0.62, 0.58, 0.52); cfr++;
+          if (owner[fm] === 1) { put(imOwn, cown, cx + fdx * 0.47, h + 0.04, cz + fdz * 0.47, fal ? 1.04 : 0.07, 0.02, fal ? 0.07 : 1.04); tint(imOwn, cown, 1.0, 0.48, 0.18); cown++; }
+        }
       }
       put(imRock, cr, cx, 0, cz, 1, h, 1);
       var w = 0.86 + hash(x, y, 1) * 0.14, r0, g0, b0;
