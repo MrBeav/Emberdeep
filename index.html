@@ -976,7 +976,6 @@ function put(m, i, x, y, z, sx, sy, sz, ry, rx) {
 function tint(m, i, r, g, b) { tmpC.setRGB(r, g, b); m.setColorAt(i, tmpC); }
 function fin(m, c) { m.count = c; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
 
-var imCap = inst(gBox, lam(0x4a4440), N * 2, true), imOwn = inst(gBox, new THREE.MeshBasicMaterial({ color: 0xffffff }), N * 4, true);
 var imRubble = inst(gIco, rockMat, N * 3, true), imFort = inst(gBox, brickMat, N, true), imNuggetDim = inst(gOct, lam(0x7a5a18), N * 3, false), imFog = inst(gBox, rockMat, N, true), imRock = inst(gBox, rockMat, N, true), imBrick = inst(gBox, brickMat, N, true), imBed = inst(gBox, bedMat, N, false);
 var roomFloorTex = mkTex(128, function (c, s) {
   var r = mulberry(61);
@@ -1010,7 +1009,7 @@ imEmber.renderOrder = 2; imMark.renderOrder = 3;
    ========================================================= */
 var PR = {}, MODELS = { chars: {}, loaded: 0, total: 0 };
 var PROP_FILES = { coinL: "coin_stack_large", coinM: "coin_stack_medium", coinS: "coin_stack_small", bed: "bed_floor", table: "table_medium_decorated_A",
-  candle: "candle_lit", crates: "crates_stacked", kwall: "wall", kdoorway: "wall_doorway", tableP: "table_medium", barrel: "barrel_small", rack: "sword_shield", barrier: "barrier_column", torch: "torch_mounted", keg: "keg" };
+  candle: "candle_lit", crates: "crates_stacked", barrel: "barrel_small", rack: "sword_shield", barrier: "barrier_column", torch: "torch_mounted", keg: "keg" };
 var WEAPON_PARTS = ["1H_Sword_Offhand", "Badge_Shield", "Rectangle_Shield", "Round_Shield", "Spike_Shield", "1H_Sword", "2H_Sword", "Spellbook", "Spellbook_open", "1H_Wand", "2H_Staff",
   "Knife_Offhand", "1H_Crossbow", "2H_Crossbow", "Knife", "Throwable", "1H_Axe_Offhand", "Barbarian_Round_Shield", "1H_Axe", "2H_Axe", "Mug"];
 var CHAR_FILES = {
@@ -1022,29 +1021,26 @@ var CHAR_FILES = {
   bonewarden: { file: "Skeleton_Warrior", keep: [], attack: "1H_Melee_Attack_Chop" }
 };
 var MODEL_BASE = "assets/models/";
-function addProp(k, g, keepZ, cap) {
-  try {
-    g.scene.updateMatrixWorld(true);
-    var parts = [];
-    g.scene.traverse(function (o) { if (o.isMesh) { var geo = o.geometry.clone(); geo.applyMatrix4(o.matrixWorld); parts.push({ geo: geo, mat: o.material }); } });
-    if (!parts.length) return;
-    var bb = new THREE.Box3();
-    parts.forEach(function (q) { q.geo.computeBoundingBox(); bb.union(q.geo.boundingBox); });
-    var ox = -(bb.min.x + bb.max.x) / 2, oy = -bb.min.y, oz = keepZ ? 0 : -(bb.min.z + bb.max.z) / 2;
-    PR[k] = parts.map(function (q) { q.geo.translate(ox, oy, oz); return inst(q.geo, q.mat, cap, false); });
-    decorDirty = true; wallDirty = true;
-  } catch (e) {}
-}
-var kitWallMat = null;
 function loadModels() {
   if (!THREE.GLTFLoader || location.protocol === "about:") return;
   var loader;
   try { loader = new THREE.GLTFLoader(); } catch (e) { return; }
   Object.keys(PROP_FILES).forEach(function (k) {
     MODELS.total++;
-    loader.load(MODEL_BASE + "props/" + PROP_FILES[k] + ".glb", function (g) { addProp(k, g, k === "torch", k === "barrier" || k === "kwall" ? N * 2 : k === "kdoorway" ? 256 : N); MODELS.loaded++; }, undefined, function () { MODELS.loaded++; });
+    loader.load(MODEL_BASE + "props/" + PROP_FILES[k] + ".glb", function (g) {
+      try {
+        var mesh = null; g.scene.updateMatrixWorld(true);
+        g.scene.traverse(function (o) { if (o.isMesh && !mesh) mesh = o; });
+        if (mesh) {
+          var geo = mesh.geometry.clone(); geo.applyMatrix4(mesh.matrixWorld); geo.computeBoundingBox();
+          var bb = geo.boundingBox; geo.translate(-(bb.min.x + bb.max.x) / 2, -bb.min.y, k === "torch" ? 0 : -(bb.min.z + bb.max.z) / 2);
+          PR[k] = inst(geo, mesh.material, k === "barrier" ? N * 2 : N, false);
+          decorDirty = true;
+        }
+      } catch (e) {}
+      MODELS.loaded++;
+    }, undefined, function () { MODELS.loaded++; });
   });
-
   if (!THREE.SkeletonUtils) return;
   Object.keys(CHAR_FILES).forEach(function (type) {
     var C = CHAR_FILES[type]; MODELS.total++;
@@ -1102,21 +1098,7 @@ function playAct(ud, name) {
 
 /* walls */
 function rebuildWalls() {
-  var cr = 0, cb = 0, cbed = 0, cn = 0, cg = 0, cm = 0, cfo = 0, cnd = 0, cfr = 0, crb = 0, ccap = 0, cown = 0, k;
-  function wallCap(x, y, n, h, who, col) {
-    put(imCap, ccap, x + 0.5, h, y + 0.5, 1.035, 0.07, 1.035); var cv = 0.8 + hash(x, y, 7) * 0.2; tint(imCap, ccap, cv, cv, cv); ccap++;
-    for (var d = 0; d < 4; d++) {
-      var nx = x + DIRS[d][0], ny = y + DIRS[d][1]; if (!inb(nx, ny)) continue;
-      var m = ny * W + nx; if (tiles[m] !== T_FLOOR || owner[m] !== who) continue;
-      var along = DIRS[d][1] !== 0;
-      put(imOwn, cown, x + 0.5 + DIRS[d][0] * 0.47, h + 0.005, y + 0.5 + DIRS[d][1] * 0.47, along ? 1.0 : 0.07, 0.065, along ? 0.07 : 1.0);
-      tint(imOwn, cown, col[0], col[1], col[2]); cown++;
-      for (var b = -1; b <= 1; b += 2) {
-        put(imOwn, cown, x + 0.5 + DIRS[d][0] * 0.4 + (along ? b * 0.36 : 0), h + 0.03, y + 0.5 + DIRS[d][1] * 0.4 + (along ? 0 : b * 0.36), 0.14, 0.07, 0.14);
-        tint(imOwn, cown, col[0] * 0.75, col[1] * 0.75, col[2] * 0.75); cown++;
-      }
-    }
-  }
+  var cr = 0, cb = 0, cbed = 0, cn = 0, cg = 0, cm = 0, cfo = 0, cnd = 0, cfr = 0, crb = 0, k;
   for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
     var n = y * W + x, t = tiles[n], cx = x + 0.5, cz = y + 0.5;
     if (t !== T_BED && !seen(n)) { if (mark[n] && impDiggable(t)) put(imMark, cm++, cx, WALL_H + 0.012, cz, 1, 1, 1); put(imFog, cfo, cx, 0, cz, 1, WALL_H, 1); var fv = 0.13 + hash(x, y, 1) * 0.04;
@@ -1131,17 +1113,15 @@ function rebuildWalls() {
     if (t === T_HWALL) {
       h += 0.1; put(imBrick, cb, cx, 0, cz, 1, h, 1);
       var v = 0.9 + hash(x, y, 3) * 0.1;
-      if (mk) tint(imBrick, cb, 1, 0.75, 0.5); else if (kitWallMat) tint(imBrick, cb, 0.95 * v, 0.95 * v, 1.0 * v); else tint(imBrick, cb, v, v * 0.98, v * 0.93);
+      if (mk) tint(imBrick, cb, 1, 0.75, 0.5); else tint(imBrick, cb, v, v * 0.98, v * 0.93);
       cb++;
-      wallCap(x, y, n, h, 2, [0.62, 0.8, 1.0]);
     } else {
       if (fort[n]) {
-        put(imFort, cfr, cx, 0, cz, 1, h - 0.07, 1);
+        put(imFort, cfr, cx, 0, cz, 1, h + 0.06, 1);
         var fw = 0.85 + hash(x, y, 1) * 0.15;
-        if (mk) tint(imFort, cfr, 1, 0.7, 0.45); else if (kitWallMat) tint(imFort, cfr, 0.78 * fw, 0.72 * fw, 0.68 * fw); else tint(imFort, cfr, 0.6 * fw, 0.36 * fw, 0.27 * fw);
+        if (mk) tint(imFort, cfr, 1, 0.7, 0.45); else tint(imFort, cfr, 0.6 * fw, 0.36 * fw, 0.27 * fw);
         cfr++;
-        wallCap(x, y, n, h - 0.07, 1, [1.0, 0.48, 0.18]);
-        if (mk) put(imMark, cm++, cx, h + 0.012, cz, 1, 1, 1);
+        if (mk) put(imMark, cm++, cx, h + 0.072, cz, 1, 1, 1);
         continue;
       }
       put(imRock, cr, cx, 0, cz, 1, h, 1);
@@ -1170,7 +1150,7 @@ function rebuildWalls() {
     }
     if (mk) put(imMark, cm++, cx, h + 0.012, cz, 1, 1, 1);
   }
-  fin(imCap, ccap); fin(imOwn, cown); fin(imFog, cfo); fin(imNuggetDim, cnd); fin(imFort, cfr); fin(imRubble, crb); fin(imRock, cr); fin(imBrick, cb); fin(imBed, cbed); fin(imNugget, cn); fin(imGem, cg); fin(imMark, cm);
+  fin(imFog, cfo); fin(imNuggetDim, cnd); fin(imFort, cfr); fin(imRubble, crb); fin(imRock, cr); fin(imBrick, cb); fin(imBed, cbed); fin(imNugget, cn); fin(imGem, cg); fin(imMark, cm);
 }
 function rebuildFloors() {
   var cf = 0, ce = 0, cl = 0, crf = 0, ctr = 0, cw = 0, cdk = 0, crl = 0;
@@ -1199,7 +1179,6 @@ function rebuildFloors() {
       for (var d = 0; d < 4; d++) {
         var nx = x + DIRS[d][0], ny = y + DIRS[d][1], m = ny * W + nx;
         if (inb(nx, ny) && roomComp[m] === roomComp[n]) continue;
-        if (!inb(nx, ny) || tiles[m] !== T_FLOOR) continue;
         var ex = cx + DIRS[d][0] * 0.46, ez = cz + DIRS[d][1] * 0.46, alongX = DIRS[d][1] !== 0;
         put(imTrim, ctr, ex, 0, ez, alongX ? 1 : 0.08, 0.07, alongX ? 0.08 : 1);
         tint(imTrim, ctr, rc[0] * 0.55, rc[1] * 0.55, rc[2] * 0.55); ctr++;
@@ -1328,7 +1307,7 @@ function animateCenterpieces(t) {
 var henList = [], flameList = [];
 function rebuildDecor() {
   var cc = 0, cs = 0, cn = 0, cle = 0, cbo = 0, cca = 0, cpo = 0, cba = 0, cdh = 0, cbr = 0, cbars = 0, can = 0, csh = 0, cbk = 0, pc = {};
-  function pp(k, x, y, z, sc, ry, sy, sz) { if (!PR[k]) return false; var i = pc[k] || 0; PR[k].forEach(function (im) { put(im, i, x, y, z, sc, sy || sc, sz || sc, ry || 0); }); pc[k] = i + 1; return true; }
+  function pp(k, x, y, z, sc, ry) { if (!PR[k]) return false; var i = pc[k] || 0; put(PR[k], i, x, y, z, sc, sc, sc, ry || 0); pc[k] = i + 1; return true; }
   henList.length = 0; flameList.length = 0;
   for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
     var n = y * W + x; if (tiles[n] !== T_FLOOR || !room[n] || !complete(n)) continue;
@@ -1356,13 +1335,9 @@ function rebuildDecor() {
           shelves++;
         }
         if (shelves) break;
-        if ((x * 3 + y) % 4 === 0) {
-          put(imLectern, cle++, cx, 0, cz, 0.24, 0.42, 0.18, rot);
-          put(imBook, cbo, cx, 0.42, cz, 0.3, 0.04, 0.22, rot); tint(imBook, cbo, 0.36, 0.16, 0.32); cbo++;
-          break;
-        }
-        if ((x + y * 2) % 3 === 0 && (pp("kcandles", cx + 0.1, 0, cz - 0.1, 0.55, rot) || pp("candle", cx + 0.15, 0, cz - 0.1, 0.22))) break;
-        if (false) {
+        if ((x + y) % 2 === 0 && pp("table", cx, 0, cz, 0.24, Math.floor(hash(x, y, 9) * 4) * Math.PI / 2)) {}
+        else if ((x + y) % 2 !== 0 && pp("candle", cx + 0.15, 0, cz - 0.1, 0.22) && pp("candle", cx - 0.14, 0, cz + 0.16, 0.16)) {}
+        else if ((x + y) % 2 === 0) {
           put(imLectern, cle++, cx, 0, cz, 0.3, 0.42, 0.22, rot);
           put(imBook, cbo, cx, 0.42, cz, 0.26, 0.05, 0.2, rot);
           var hb = hash(x, y, 4); tint(imBook, cbo, hb < 0.33 ? 0.55 : hb < 0.66 ? 0.25 : 0.35, hb < 0.33 ? 0.2 : hb < 0.66 ? 0.35 : 0.25, hb < 0.33 ? 0.18 : hb < 0.66 ? 0.6 : 0.5);
@@ -1383,7 +1358,6 @@ function rebuildDecor() {
         break;
       case R_SHRINE: put(imBrazier, cbr++, cx, 0, cz, 0.2, 0.3, 0.2); flameList.push([cx, 0.3, cz, 0.17]); break;
       case R_PRISON:
-        if (hash(x, y, 41) < 0.3) pp("kbones", cx + 0.1, 0, cz + 0.05, 0.45, rot); else if (hash(x, y, 42) < 0.25) pp("kskull", cx - 0.15, 0, cz + 0.15, 0.9, rot);
         if (PR.barrier) {
           for (var dd = 0; dd < 4; dd++) {
             var bx = x + DIRS[dd][0], by = y + DIRS[dd][1];
@@ -1393,8 +1367,8 @@ function rebuildDecor() {
         } else [[-0.42, -0.42], [0.42, -0.42], [-0.42, 0.42], [0.42, 0.42]].forEach(function (q) { put(imBars, cbars++, cx + q[0], 0, cz + q[1], 0.03, 0.9, 0.03); });
         break;
       case R_WORK:
-        if ((x + y) % 2 === 0 && pp("tableP", cx, 0, cz, 0.22, Math.floor(hash(x, y, 9) * 2) * Math.PI / 2)) {}
-        else if ((x + y) % 2 !== 0 && (pp("kcrate", cx, 0, cz, 0.55, rot) || pp("crates", cx, 0, cz, 0.18, rot))) {}
+        if ((x + y) % 2 === 0 && pp("table", cx, 0, cz, 0.24, Math.floor(hash(x, y, 9) * 4) * Math.PI / 2)) {}
+        else if ((x + y) % 2 !== 0 && pp("crates", cx, 0, cz, 0.18, rot)) {}
         else if ((x + y) % 2 === 0) { put(imAnvil, can++, cx, 0, cz, 0.32, 0.26, 0.18, rot); }
         else { put(imBrazier, cbr++, cx, 0, cz, 0.16, 0.22, 0.16); flameList.push([cx, 0.22, cz, 0.12]); }
         break;
@@ -1404,43 +1378,28 @@ function rebuildDecor() {
   for (var i = 0; i < trapTiles.length; i++) {
     var tn = trapTiles[i], tx = tcx(tn), tz = tcz(tn), tt = trap[tn];
     if (tt === 1) { put(imVent, cv2, tx, 0, tz, 0.3, 0.04, 0.3); put(imVentGlow, cv2, tx, 0.045, tz, 0.4, 1, 0.4, Math.PI / 4); cv2++; }
-    else if (tt === 2) { if (pp("kplate", tx, 0, tz, 0.4, 0, 0.4)) put(imMine, cm2++, tx, 0.12, tz, 0.09, 0.07, 0.09, hash(tn, 1, 3) * 3); else put(imMine, cm2++, tx, 0.1, tz, 0.13, 0.1, 0.13, hash(tn, 1, 3) * 3); }
-    else if (tt === 3 && PR.kdoorway) {
-      var wx2 = !passable(tn - 1) || !passable(tn + 1), ry3 = wx2 ? 0 : Math.PI / 2;
-      pp("kdoorway", tx, 0, tz, 0.25, ry3, (WALL_H + 0.06) / 4, 0.25);
-    }
+    else if (tt === 2) put(imMine, cm2++, tx, 0.1, tz, 0.13, 0.1, 0.13, hash(tn, 1, 3) * 3);
     else if (tt === 3) {
       var wx = !passable(tn - 1) || !passable(tn + 1);
       put(imDoor, cd2, tx, 0, tz, wx ? 0.98 : 0.2, 1.1, wx ? 0.2 : 0.98);
       var dh = Math.max(0.35, doorHp[tn] / 320); tint(imDoor, cd2, dh, dh, dh); cd2++;
     }
   }
-  if (PR.kwall) {
-    for (var wy = 1; wy < H - 1; wy++) for (var wx3 = 1; wx3 < W - 1; wx3++) {
-      var wn2 = wy * W + wx3, wt2 = tiles[wn2];
-      if (!((wt2 === T_ROCK && fort[wn2]) || wt2 === T_HWALL) || !seen(wn2) || digP[wn2] > 0.05) continue;
-      for (var d4 = 0; d4 < 4; d4++) {
-        var ax = wx3 + DIRS[d4][0], ay = wy + DIRS[d4][1], am = ay * W + ax;
-        if (tiles[am] !== T_FLOOR) continue;
-        pp("kwall", wx3 + 0.5 + DIRS[d4][0] * 0.392, 0, wy + 0.5 + DIRS[d4][1] * 0.392, 0.25, DIRS[d4][0] !== 0 ? Math.PI / 2 : 0, ((wt2 === T_HWALL ? WALL_H + 0.1 : WALL_H) - 0.075) / 4, 0.25);
-      }
-    }
-  }
-  if (PR.ktorch || PR.torch) {
+  if (PR.torch) {
     for (var ty2 = 1; ty2 < H - 1; ty2++) for (var tx2 = 1; tx2 < W - 1; tx2++) {
       var wn = ty2 * W + tx2, wt = tiles[wn];
       if ((wt !== T_ROCK && wt !== T_HWALL && wt !== T_GOLD) || !seen(wn) || hash(tx2, ty2, 21) > 0.22) continue;
       for (var d2 = 0; d2 < 4; d2++) {
         var fx2 = tx2 + DIRS[d2][0], fy2 = ty2 + DIRS[d2][1], fn = fy2 * W + fx2;
-        if (tiles[fn] !== T_FLOOR || owner[fn] !== 1 || room[fn] === R_LIB || trap[fn] || struct[fn]) continue;
+        if (tiles[fn] !== T_FLOOR || owner[fn] !== 1) continue;
         var px2 = tx2 + 0.5 + DIRS[d2][0] * 0.5, pz2 = ty2 + 0.5 + DIRS[d2][1] * 0.5, ry2 = Math.atan2(DIRS[d2][0], DIRS[d2][1]);
-        if (PR.ktorch) { pp("ktorch", px2, 0.5, pz2, 0.6, ry2); flameList.push([px2 + DIRS[d2][0] * 0.12, 0.86, pz2 + DIRS[d2][1] * 0.12, 0.07]); }
-        else { pp("torch", px2, 0.55, pz2, 0.4, ry2); flameList.push([px2 + DIRS[d2][0] * 0.2, 0.86, pz2 + DIRS[d2][1] * 0.2, 0.08]); }
+        pp("torch", px2, 0.55, pz2, 0.4, ry2);
+        flameList.push([px2 + DIRS[d2][0] * 0.2, 0.86, pz2 + DIRS[d2][1] * 0.2, 0.08]);
         break;
       }
     }
   }
-  Object.keys(PR).forEach(function (k) { PR[k].forEach(function (im) { fin(im, pc[k] || 0); }); });
+  Object.keys(PR).forEach(function (k) { fin(PR[k], pc[k] || 0); });
   fin(imVent, cv2); fin(imVentGlow, cv2); fin(imMine, cm2); fin(imDoor, cd2); fin(imBars, cbars); fin(imAnvil, can);
   fin(imShelf, csh); fin(imBooks, cbk);
   fin(imCoin, cc); fin(imStraw, cs); fin(imNest, cn); fin(imLectern, cle); fin(imBook, cbo); fin(imCandle, cca);
@@ -2282,7 +2241,7 @@ function updateImp(e, dt) {
       var n = e.job;
       if (n < 0 || !mark[n] || !impDiggable(tiles[n])) { releaseJob(e); e.st = "idle"; e.think = 0; break; }
       e.think -= dt; if (e.think <= 0) { e.think = 0.5; if (impFlee(e)) break; }
-      digP[n] += dt * rate / (DIG_TIME[tiles[n]] * (fort[n] ? 2 : 1)); wallDirty = true; if (fort[n] && digP[n] > 0.05 && digP[n] < 0.1) decorDirty = true;
+      digP[n] += dt * rate / (DIG_TIME[tiles[n]] * (fort[n] ? 2 : 1)); wallDirty = true;
       e.t -= dt; if (e.t <= 0) { e.t = 0.18; burst(tcx(n), 0.5, tcz(n), 1, 0x6b5a4b, 1.2); snd("dig", tcx(n), tcz(n)); }
       if (digP[n] >= 1) finishImpDig(e, n);
       break;
@@ -2303,7 +2262,7 @@ function updateImp(e, dt) {
       e.think -= dt; if (e.think <= 0) { e.think = 0.5; if (impFlee(e)) break; }
       claimP[w] += dt * rate / 3;
       e.t -= dt; if (e.t <= 0) { e.t = 0.3; burst(tcx(w), 0.7, tcz(w), 1, 0xd8743a, 1.2); }
-      if (claimP[w] >= 1) { claimP[w] = 0; fort[w] = 1; decorDirty = true; snd("fortify", tcx(w), tcz(w)); wallDirty = true; releaseJob(e); e.st = "idle"; e.think = 0; burst(tcx(w), 0.9, tcz(w), 6, 0xff8a3a, 1.6); }
+      if (claimP[w] >= 1) { claimP[w] = 0; fort[w] = 1; snd("fortify", tcx(w), tcz(w)); wallDirty = true; releaseJob(e); e.st = "idle"; e.think = 0; burst(tcx(w), 0.9, tcz(w), 6, 0xff8a3a, 1.6); }
       break;
     case "fight": e.st = "idle"; break;
   }
@@ -2499,7 +2458,7 @@ function updateHero(e, dt) {
       if (passable(m)) { e.st = "walk"; break; }
       if (!heroDiggable(tiles[m])) { e.st = "idle"; e.think = 0; break; }
       e.heading = Math.atan2(tcx(m) - e.x, tcz(m) - e.z);
-      digP[m] += dt / (fort[m] ? 16 : 3.2); wallDirty = true; if (fort[m] && digP[m] > 0.05 && digP[m] < 0.08) decorDirty = true;
+      digP[m] += dt / (fort[m] ? 16 : 3.2); wallDirty = true;
       if (fort[m] && !e.toldFort) { e.toldFort = true; if (owner[ti(e)] !== 1 || Math.random() < 0.3) toast("Heroes are battering at your fortified walls.", "warn"); }
       e.t -= dt; if (e.t <= 0) { e.t = 0.25; e.atkAnim = 0.3; burst(tcx(m), 0.5, tcz(m), 1, 0x8a7a6a, 1.2); }
       e.think -= dt;
@@ -2941,7 +2900,7 @@ function pickTile(sx, sy) {
     if (inb(X, Z)) {
       var n = Z * W + X, tt = tiles[n];
       if ((tt !== T_FLOOR && !liquid(tt)) || !seen(n)) {
-        var h = tt === T_BED ? WALL_H + 0.3 : wallH(n) + (tt === T_HWALL ? 0.2 : fort[n] ? 0.1 : 0);
+        var h = tt === T_BED ? WALL_H + 0.3 : wallH(n) + (tt === T_HWALL ? 0.1 : 0);
         if (py <= h) return n;
       }
     }
@@ -3606,7 +3565,7 @@ function updateHover() {
   hoverEnt = e;
   if (e) { selRing.visible = true; selRing.position.set(e.x + e.ox, 0.03, e.z + e.oz); var rs = 0.3 * (UT[e.type].scale || 1); selRing.scale.set(rs, rs, rs); }
   if (n >= 0 && (isPaintTool(tool) || tool.indexOf("spell:") === 0 || (tool === "hand" && held.length))) {
-    var t = tiles[n], y = (t === T_FLOOR || liquid(t)) ? 0.02 : (t === T_BED ? WALL_H + 0.32 : wallH(n) + (t === T_HWALL ? 0.12 : fort[n] ? 0.08 : 0.02)), ok = true;
+    var t = tiles[n], y = (t === T_FLOOR || liquid(t)) ? 0.02 : (t === T_BED ? WALL_H + 0.32 : wallH(n) + (t === T_HWALL ? 0.12 : 0.02)), ok = true;
     if (tool === "dig") ok = impDiggable(t);
     else if (tool === "sell") ok = (room[n] > 0 && owner[n] === 1) || trap[n] > 0;
     else if (tool.indexOf("trap:") === 0) ok = t === T_FLOOR && owner[n] === 1 && !room[n] && !struct[n] && !trap[n] && roomCount[R_WORK] > 0;
