@@ -972,7 +972,8 @@ function inst(geo, mat, cap, colored) {
 function put(m, i, x, y, z, sx, sy, sz, ry, rx) {
   dummy.position.set(x, y, z); dummy.scale.set(sx, sy, sz); dummy.rotation.set(rx || 0, ry || 0, 0);
   dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix);
-}
+}var imCap = inst(gBox, lam(0x4a4440), N * 2, true), imOwn = inst(gBox, new THREE.MeshBasicMaterial({ color: 0xffffff }), N * 4, true);
+
 function tint(m, i, r, g, b) { tmpC.setRGB(r, g, b); m.setColorAt(i, tmpC); }
 function fin(m, c) { m.count = c; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
 
@@ -1098,7 +1099,21 @@ function playAct(ud, name) {
 
 /* walls */
 function rebuildWalls() {
-  var cr = 0, cb = 0, cbed = 0, cn = 0, cg = 0, cm = 0, cfo = 0, cnd = 0, cfr = 0, crb = 0, k;
+  var cr = 0, cb = 0, cbed = 0, cn = 0, cg = 0, cm = 0, cfo = 0, cnd = 0, cfr = 0, crb = 0, ccap = 0, cown = 0, k;
+  function wallCap(x, y, n, h, who, col) {
+    put(imCap, ccap, x + 0.5, h, y + 0.5, 1.02, 0.07, 1.02); var cv = 0.8 + hash(x, y, 7) * 0.2; tint(imCap, ccap, cv, cv, cv); ccap++;
+    for (var d = 0; d < 4; d++) {
+      var nx = x + DIRS[d][0], ny = y + DIRS[d][1]; if (!inb(nx, ny)) continue;
+      var m = ny * W + nx; if (tiles[m] !== T_FLOOR || owner[m] !== who) continue;
+      var along = DIRS[d][1] !== 0;
+      put(imOwn, cown, x + 0.5 + DIRS[d][0] * 0.47, h + 0.03, y + 0.5 + DIRS[d][1] * 0.47, along ? 1.0 : 0.07, 0.09, along ? 0.07 : 1.0);
+      tint(imOwn, cown, col[0], col[1], col[2]); cown++;
+      for (var b = -1; b <= 1; b += 2) {
+        put(imOwn, cown, x + 0.5 + DIRS[d][0] * 0.4 + (along ? b * 0.36 : 0), h + 0.07, y + 0.5 + DIRS[d][1] * 0.4 + (along ? 0 : b * 0.36), 0.14, 0.12, 0.14);
+        tint(imOwn, cown, col[0] * 0.75, col[1] * 0.75, col[2] * 0.75); cown++;
+      }
+    }
+  }
   for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
     var n = y * W + x, t = tiles[n], cx = x + 0.5, cz = y + 0.5;
     if (t !== T_BED && !seen(n)) { if (mark[n] && impDiggable(t)) put(imMark, cm++, cx, WALL_H + 0.012, cz, 1, 1, 1); put(imFog, cfo, cx, 0, cz, 1, WALL_H, 1); var fv = 0.13 + hash(x, y, 1) * 0.04;
@@ -1114,12 +1129,14 @@ function rebuildWalls() {
       h += 0.1; put(imBrick, cb, cx, 0, cz, 1, h, 1);
       var v = 0.9 + hash(x, y, 3) * 0.1;
       if (mk) tint(imBrick, cb, 1, 0.75, 0.5); else tint(imBrick, cb, v, v * 0.98, v * 0.93);
+      wallCap(x, y, n, h, 2, [0.62, 0.8, 1.0]);
       cb++;
     } else {
       if (fort[n]) {
         put(imFort, cfr, cx, 0, cz, 1, h + 0.06, 1);
         var fw = 0.85 + hash(x, y, 1) * 0.15;
         if (mk) tint(imFort, cfr, 1, 0.7, 0.45); else tint(imFort, cfr, 0.6 * fw, 0.36 * fw, 0.27 * fw);
+        wallCap(x, y, n, h + 0.06, 1, [1.0, 0.48, 0.18]);
         cfr++;
         if (mk) put(imMark, cm++, cx, h + 0.072, cz, 1, 1, 1);
         continue;
@@ -1150,7 +1167,7 @@ function rebuildWalls() {
     }
     if (mk) put(imMark, cm++, cx, h + 0.012, cz, 1, 1, 1);
   }
-  fin(imFog, cfo); fin(imNuggetDim, cnd); fin(imFort, cfr); fin(imRubble, crb); fin(imRock, cr); fin(imBrick, cb); fin(imBed, cbed); fin(imNugget, cn); fin(imGem, cg); fin(imMark, cm);
+  fin(imCap, ccap); fin(imOwn, cown); fin(imFog, cfo); fin(imNuggetDim, cnd); fin(imFort, cfr); fin(imRubble, crb); fin(imRock, cr); fin(imBrick, cb); fin(imBed, cbed); fin(imNugget, cn); fin(imGem, cg); fin(imMark, cm);
 }
 function rebuildFloors() {
   var cf = 0, ce = 0, cl = 0, crf = 0, ctr = 0, cw = 0, cdk = 0, crl = 0;
@@ -1335,9 +1352,13 @@ function rebuildDecor() {
           shelves++;
         }
         if (shelves) break;
-        if ((x + y) % 2 === 0 && pp("table", cx, 0, cz, 0.24, Math.floor(hash(x, y, 9) * 4) * Math.PI / 2)) {}
-        else if ((x + y) % 2 !== 0 && pp("candle", cx + 0.15, 0, cz - 0.1, 0.22) && pp("candle", cx - 0.14, 0, cz + 0.16, 0.16)) {}
-        else if ((x + y) % 2 === 0) {
+        if ((x * 3 + y) % 4 === 0) {
+          put(imLectern, cle++, cx, 0, cz, 0.24, 0.42, 0.18, rot);
+          put(imBook, cbo, cx, 0.42, cz, 0.3, 0.04, 0.22, rot); tint(imBook, cbo, 0.36, 0.16, 0.32); cbo++;
+          break;
+        }
+        if ((x + y * 2) % 3 === 0 && pp("candle", cx + 0.15, 0, cz - 0.1, 0.22)) break;
+        if (false) {
           put(imLectern, cle++, cx, 0, cz, 0.3, 0.42, 0.22, rot);
           put(imBook, cbo, cx, 0.42, cz, 0.26, 0.05, 0.2, rot);
           var hb = hash(x, y, 4); tint(imBook, cbo, hb < 0.33 ? 0.55 : hb < 0.66 ? 0.25 : 0.35, hb < 0.33 ? 0.2 : hb < 0.66 ? 0.35 : 0.25, hb < 0.33 ? 0.18 : hb < 0.66 ? 0.6 : 0.5);
@@ -1391,7 +1412,7 @@ function rebuildDecor() {
       if ((wt !== T_ROCK && wt !== T_HWALL && wt !== T_GOLD) || !seen(wn) || hash(tx2, ty2, 21) > 0.22) continue;
       for (var d2 = 0; d2 < 4; d2++) {
         var fx2 = tx2 + DIRS[d2][0], fy2 = ty2 + DIRS[d2][1], fn = fy2 * W + fx2;
-        if (tiles[fn] !== T_FLOOR || owner[fn] !== 1) continue;
+        if (tiles[fn] !== T_FLOOR || owner[fn] !== 1 || room[fn] === R_LIB || trap[fn] || struct[fn]) continue;
         var px2 = tx2 + 0.5 + DIRS[d2][0] * 0.5, pz2 = ty2 + 0.5 + DIRS[d2][1] * 0.5, ry2 = Math.atan2(DIRS[d2][0], DIRS[d2][1]);
         pp("torch", px2, 0.55, pz2, 0.4, ry2);
         flameList.push([px2 + DIRS[d2][0] * 0.2, 0.86, pz2 + DIRS[d2][1] * 0.2, 0.08]);
