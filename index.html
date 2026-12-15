@@ -1104,15 +1104,15 @@ function playAct(ud, name) {
 function rebuildWalls() {
   var cr = 0, cb = 0, cbed = 0, cn = 0, cg = 0, cm = 0, cfo = 0, cnd = 0, cfr = 0, crb = 0, ccap = 0, cown = 0, k;
   function wallCap(x, y, n, h, who, col) {
-    put(imCap, ccap, x + 0.5, h, y + 0.5, 1.02, 0.07, 1.02); var cv = 0.8 + hash(x, y, 7) * 0.2; tint(imCap, ccap, cv, cv, cv); ccap++;
+    put(imCap, ccap, x + 0.5, h, y + 0.5, 1.035, 0.07, 1.035); var cv = 0.8 + hash(x, y, 7) * 0.2; tint(imCap, ccap, cv, cv, cv); ccap++;
     for (var d = 0; d < 4; d++) {
       var nx = x + DIRS[d][0], ny = y + DIRS[d][1]; if (!inb(nx, ny)) continue;
       var m = ny * W + nx; if (tiles[m] !== T_FLOOR || owner[m] !== who) continue;
       var along = DIRS[d][1] !== 0;
-      put(imOwn, cown, x + 0.5 + DIRS[d][0] * 0.47, h + 0.03, y + 0.5 + DIRS[d][1] * 0.47, along ? 1.0 : 0.07, 0.09, along ? 0.07 : 1.0);
+      put(imOwn, cown, x + 0.5 + DIRS[d][0] * 0.47, h + 0.005, y + 0.5 + DIRS[d][1] * 0.47, along ? 1.0 : 0.07, 0.065, along ? 0.07 : 1.0);
       tint(imOwn, cown, col[0], col[1], col[2]); cown++;
       for (var b = -1; b <= 1; b += 2) {
-        put(imOwn, cown, x + 0.5 + DIRS[d][0] * 0.4 + (along ? b * 0.36 : 0), h + 0.07, y + 0.5 + DIRS[d][1] * 0.4 + (along ? 0 : b * 0.36), 0.14, 0.12, 0.14);
+        put(imOwn, cown, x + 0.5 + DIRS[d][0] * 0.4 + (along ? b * 0.36 : 0), h + 0.03, y + 0.5 + DIRS[d][1] * 0.4 + (along ? 0 : b * 0.36), 0.14, 0.07, 0.14);
         tint(imOwn, cown, col[0] * 0.75, col[1] * 0.75, col[2] * 0.75); cown++;
       }
     }
@@ -1136,12 +1136,12 @@ function rebuildWalls() {
       wallCap(x, y, n, h, 2, [0.62, 0.8, 1.0]);
     } else {
       if (fort[n]) {
-        put(imFort, cfr, cx, 0, cz, 1, h + 0.06, 1);
+        put(imFort, cfr, cx, 0, cz, 1, h - 0.07, 1);
         var fw = 0.85 + hash(x, y, 1) * 0.15;
         if (mk) tint(imFort, cfr, 1, 0.7, 0.45); else if (kitWallMat) tint(imFort, cfr, 0.78 * fw, 0.72 * fw, 0.68 * fw); else tint(imFort, cfr, 0.6 * fw, 0.36 * fw, 0.27 * fw);
         cfr++;
-        wallCap(x, y, n, h + 0.06, 1, [1.0, 0.48, 0.18]);
-        if (mk) put(imMark, cm++, cx, h + 0.072, cz, 1, 1, 1);
+        wallCap(x, y, n, h - 0.07, 1, [1.0, 0.48, 0.18]);
+        if (mk) put(imMark, cm++, cx, h + 0.012, cz, 1, 1, 1);
         continue;
       }
       put(imRock, cr, cx, 0, cz, 1, h, 1);
@@ -1422,7 +1422,7 @@ function rebuildDecor() {
       for (var d4 = 0; d4 < 4; d4++) {
         var ax = wx3 + DIRS[d4][0], ay = wy + DIRS[d4][1], am = ay * W + ax;
         if (tiles[am] !== T_FLOOR) continue;
-        pp("kwall", wx3 + 0.5 + DIRS[d4][0] * 0.375, 0, wy + 0.5 + DIRS[d4][1] * 0.375, 0.25, DIRS[d4][0] !== 0 ? Math.PI / 2 : 0, (WALL_H + (wt2 === T_HWALL ? 0.1 : 0.06)) / 4, 0.25);
+        pp("kwall", wx3 + 0.5 + DIRS[d4][0] * 0.392, 0, wy + 0.5 + DIRS[d4][1] * 0.392, 0.25, DIRS[d4][0] !== 0 ? Math.PI / 2 : 0, ((wt2 === T_HWALL ? WALL_H + 0.1 : WALL_H) - 0.075) / 4, 0.25);
       }
     }
   }
@@ -2941,7 +2941,7 @@ function pickTile(sx, sy) {
     if (inb(X, Z)) {
       var n = Z * W + X, tt = tiles[n];
       if ((tt !== T_FLOOR && !liquid(tt)) || !seen(n)) {
-        var h = tt === T_BED ? WALL_H + 0.3 : wallH(n) + (tt === T_HWALL ? 0.1 : 0);
+        var h = tt === T_BED ? WALL_H + 0.3 : wallH(n) + (tt === T_HWALL ? 0.2 : fort[n] ? 0.1 : 0);
         if (py <= h) return n;
       }
     }
@@ -3606,7 +3606,7 @@ function updateHover() {
   hoverEnt = e;
   if (e) { selRing.visible = true; selRing.position.set(e.x + e.ox, 0.03, e.z + e.oz); var rs = 0.3 * (UT[e.type].scale || 1); selRing.scale.set(rs, rs, rs); }
   if (n >= 0 && (isPaintTool(tool) || tool.indexOf("spell:") === 0 || (tool === "hand" && held.length))) {
-    var t = tiles[n], y = (t === T_FLOOR || liquid(t)) ? 0.02 : (t === T_BED ? WALL_H + 0.32 : wallH(n) + (t === T_HWALL ? 0.12 : 0.02)), ok = true;
+    var t = tiles[n], y = (t === T_FLOOR || liquid(t)) ? 0.02 : (t === T_BED ? WALL_H + 0.32 : wallH(n) + (t === T_HWALL ? 0.12 : fort[n] ? 0.08 : 0.02)), ok = true;
     if (tool === "dig") ok = impDiggable(t);
     else if (tool === "sell") ok = (room[n] > 0 && owner[n] === 1) || trap[n] > 0;
     else if (tool.indexOf("trap:") === 0) ok = t === T_FLOOR && owner[n] === 1 && !room[n] && !struct[n] && !trap[n] && roomCount[R_WORK] > 0;
