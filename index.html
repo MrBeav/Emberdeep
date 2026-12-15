@@ -1052,17 +1052,39 @@ var shadowTex = mkTex(64, function (c, s) {
   g.addColorStop(0, "rgba(0,0,0,.55)"); g.addColorStop(1, "rgba(0,0,0,0)");
   c.fillStyle = g; c.fillRect(0, 0, s, s);
 });
-var mothWingTex = mkTex(64, function (c, s) {
-  c.clearRect(0, 0, s, s);
-  c.fillStyle = "#b89a72"; c.beginPath(); c.ellipse(s / 2, s / 2, s * 0.48, s * 0.4, 0, 0, TAU); c.fill();
-  c.fillStyle = "#6d4f3a"; c.beginPath(); c.ellipse(s / 2, s / 2, s * 0.48, s * 0.4, 0, 0, TAU); c.lineWidth = 4; c.strokeStyle = "#5a3f2e"; c.stroke();
-  c.fillStyle = "#2d1f2e"; c.beginPath(); c.arc(s * 0.55, s * 0.48, s * 0.13, 0, TAU); c.fill();
-  c.fillStyle = "#d9c3ff"; c.beginPath(); c.arc(s * 0.55, s * 0.48, s * 0.05, 0, TAU); c.fill();
+var mothWingTex = mkTex(128, function (c, s) {
+  function wing() { c.beginPath(); c.moveTo(s * 0.98, s * 0.03); c.bezierCurveTo(s * 0.62, s * 0.0, s * 0.16, s * 0.08, s * 0.04, s * 0.42);
+    c.bezierCurveTo(s * 0.0, s * 0.62, s * 0.08, s * 0.8, s * 0.2, s * 0.86); c.quadraticCurveTo(s * 0.26, s * 0.99, s * 0.42, s * 0.96);
+    c.quadraticCurveTo(s * 0.6, s * 0.95, s * 0.7, s * 0.78); c.bezierCurveTo(s * 0.8, s * 0.6, s * 0.92, s * 0.4, s * 0.98, s * 0.2); c.closePath(); }
+  c.clearRect(0, 0, s, s); wing();
+  var gr = c.createLinearGradient(s, 0, 0, s); gr.addColorStop(0, "#4a3628"); gr.addColorStop(0.45, "#9c7e5e"); gr.addColorStop(1, "#7a5c42"); c.fillStyle = gr; c.fill();
+  c.save(); c.clip();
+  c.lineCap = "round";
+  for (var i = 0; i < 4; i++) { c.strokeStyle = i % 2 ? "rgba(214,186,146,0.45)" : "rgba(52,34,24,0.55)"; c.lineWidth = s * (i % 2 ? 0.025 : 0.05); c.beginPath(); c.arc(s * 0.98, s * 0.03, s * (0.32 + i * 0.17), Math.PI * 0.45, Math.PI * 1.02); c.stroke(); }
+  c.strokeStyle = "rgba(40,26,18,0.55)"; c.lineWidth = 1.2;
+  for (var v = 0; v < 7; v++) { var a = Math.PI * (0.5 + v * 0.085); c.beginPath(); c.moveTo(s * 0.96, s * 0.05); c.quadraticCurveTo(s * (0.98 + Math.cos(a) * 0.4), s * (0.03 + Math.sin(a) * 0.4), s * (0.98 + Math.cos(a) * 1.0), s * (0.03 + Math.sin(a) * 1.0)); c.stroke(); }
+  c.fillStyle = "#2a1c18"; c.beginPath(); c.arc(s * 0.4, s * 0.56, s * 0.085, 0, TAU); c.fill();
+  c.fillStyle = "#c8a878"; c.beginPath(); c.arc(s * 0.4, s * 0.56, s * 0.055, 0, TAU); c.fill();
+  c.fillStyle = "#3a2a3a"; c.beginPath(); c.arc(s * 0.4, s * 0.56, s * 0.03, 0, TAU); c.fill();
+  c.fillStyle = "#d9c3ff"; c.beginPath(); c.arc(s * 0.39, s * 0.55, s * 0.01, 0, TAU); c.fill();
+  c.fillStyle = "rgba(230,210,170,0.5)"; for (var d = 0; d < 8; d++) { c.beginPath(); c.arc(s * (0.1 + d * 0.06), s * (0.62 + Math.sin(d) * 0.04 + d * 0.03), s * 0.012, 0, TAU); c.fill(); }
+  c.restore(); wing(); c.lineWidth = 2.5; c.strokeStyle = "#3a2618"; c.stroke();
 });
-var drakeWingTex = mkTex(64, function (c, s) {
-  c.clearRect(0, 0, s, s);
-  c.fillStyle = "#5a1f17"; c.beginPath(); c.moveTo(0, s * 0.2); c.lineTo(s, 0); c.lineTo(s * 0.8, s); c.closePath(); c.fill();
-  c.strokeStyle = "#2a0e0a"; c.lineWidth = 3; c.beginPath(); c.moveTo(0, s * 0.2); c.lineTo(s * 0.8, s * 0.6); c.moveTo(0, s * 0.2); c.lineTo(s * 0.6, s * 0.95); c.stroke();
+var drakeWingTex = mkTex(128, function (c, s) {
+  var W = [s * 0.36, s * 0.06], tips = [[s * 0.03, s * 0.5], [s * 0.2, s * 0.84], [s * 0.5, s * 0.98], [s * 0.98, s * 0.78]];
+  function wing() { c.beginPath(); c.moveTo(s * 0.99, s * 0.02); c.lineTo(s * 0.01, s * 0.05); c.lineTo(tips[0][0], tips[0][1]);
+    for (var i = 1; i < tips.length; i++) { var p = tips[i - 1], q = tips[i]; c.quadraticCurveTo((p[0] + q[0]) / 2 + s * 0.05, (p[1] + q[1]) / 2 - s * 0.13, q[0], q[1]); }
+    c.closePath(); }
+  c.clearRect(0, 0, s, s); wing();
+  var gr = c.createLinearGradient(0, 0, 0, s); gr.addColorStop(0, "#5a3328"); gr.addColorStop(1, "#7a4632"); c.fillStyle = gr; c.fill();
+  c.save(); c.clip();
+  c.strokeStyle = "rgba(40,18,12,0.35)"; c.lineWidth = 1;
+  for (var v = 0; v < 14; v++) { c.beginPath(); c.moveTo(W[0] + (v - 7) * s * 0.04, W[1]); c.lineTo(W[0] + (v - 7) * s * 0.07, s); c.stroke(); }
+  c.restore();
+  c.strokeStyle = "#2a1610"; c.lineCap = "round";
+  tips.forEach(function (t, i) { c.lineWidth = s * (0.035 - i * 0.004); c.beginPath(); c.moveTo(W[0], W[1]); c.lineTo(t[0], t[1]); c.stroke(); });
+  c.lineWidth = s * 0.05; c.beginPath(); c.moveTo(s * 0.99, s * 0.03); c.lineTo(s * 0.01, s * 0.06); c.stroke();
+  wing(); c.lineWidth = 2; c.strokeStyle = "#2a1610"; c.stroke();
 });
 
 var matCache = {};
@@ -1290,8 +1312,7 @@ var CHAR_FILES = {
   lantern: { file: "Rogue", keep: ["Knife"], attack: "1H_Melee_Attack_Stab", lantern: true },
   fletcher: { file: "Rogue_Hooded", keep: ["1H_Crossbow"], attack: "1H_Ranged_Shoot" },
   chantress: { file: "Mage", keep: ["2H_Staff"], attack: "Spellcast_Shoot" },
-  paladin: { file: "Barbarian", keep: ["2H_Axe"], attack: "2H_Melee_Attack_Chop" },
-  bonewarden: { file: "Skeleton_Warrior", keep: [], attack: "1H_Melee_Attack_Chop" }
+  paladin: { file: "Barbarian", keep: ["2H_Axe"], attack: "2H_Melee_Attack_Chop" }
 };
 var MODEL_BASE = "assets/models/";
 function loadModels() {
@@ -1921,288 +1942,541 @@ function placeStructs() {
    ========================================================= */
 var MG = {};
 function baseG(sh) { var g = new THREE.Group(); P(g, gPlane, shadowMat, sh, 1, sh, 0, 0.014, 0); g.userData = {}; return g; }
+/* ---- Creature modelling kit ----
+   Creatures are modelled in metres inside a scaled group, then baked: every static part sharing a
+   material is merged into one mesh (and each animated part likewise), so a creature costs a handful
+   of draw calls. Each type is built once and cloned, so all units share the same geometry. */
+function sym(f) { f(-1); f(1); }
+function tapG(r) { r = Math.max(0, Math.round(r * 10) / 10); var k = "tp" + r; if (!MG[k]) { MG[k] = new THREE.CylinderGeometry(r, 1, 1, 8, 1); MG[k].translate(0, 0.5, 0); } return MG[k]; }
+var gTip = new THREE.ConeGeometry(1, 1, 6); gTip.translate(0, 0.5, 0);
+var gSphM = new THREE.SphereGeometry(1, 10, 8);
+var _sv = new THREE.Vector3(), _sup = new THREE.Vector3(0, 1, 0);
+function seg(par, mat, a, b, r0, r1, geo) {
+  _sv.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]); var L = _sv.length() || 1e-4;
+  var m = new THREE.Mesh(geo || tapG((r1 == null ? r0 : r1) / r0), mat);
+  m.scale.set(r0, L, r0); m.position.set(a[0], a[1], a[2]); m.quaternion.setFromUnitVectors(_sup, _sv.multiplyScalar(1 / L));
+  par.add(m); return m;
+}
+function spk(par, mat, a, b, r) { return seg(par, mat, a, b, r, 0, gTip); }
+function el(par, mat, rx, ry, rz, x, y, z, ax, ay, az) { return P(par, gSphM, mat, rx, ry, rz, x, y, z, ax, ay, az); }
+function eo(par, mat, rx, ry, rz, x, y, z, ax, ay, az) { return P(par, gSphLo, mat, rx, ry, rz, x, y, z, ax, ay, az); }
+function bx(par, mat, sx, sy, sz, x, y, z, ax, ay, az) { return P(par, gBoxC, mat, sx, sy, sz, x, y, z, ax, ay, az); }
+function band(par, mat, y0, y1, rx, rz) { var m = seg(par, mat, [0, y0, 0], [0, y1, 0], rx); m.scale.z = rz; return m; }
+/* lathe from [radius, y] pairs, bottom first; tatter pulls alternate hem points down into rags */
+function latheG(key, prof, segs, tatter) {
+  if (MG[key]) return MG[key];
+  segs = segs || 14;
+  var g = new THREE.LatheGeometry(prof.map(function (p) { return new THREE.Vector2(p[0], p[1]); }), segs);
+  if (tatter) {
+    var pa = g.attributes.position, np = prof.length;
+    for (var i = 0; i <= segs; i++) { var q = i % segs, d = q % 2 ? tatter * (0.7 + 0.3 * ((q * 5) % 3) / 2) : tatter * 0.12 * ((q * 7) % 3); pa.setY(i * np, pa.getY(i * np) - d); }
+    g.computeVertexNormals();
+  }
+  return (MG[key] = g);
+}
+/* tapered tube along a smooth curve */
+function tubeG(key, pts, r0, r1, n, rs) {
+  if (MG[key]) return MG[key];
+  var cv = new THREE.CatmullRomCurve3(pts.map(function (p) { return new THREE.Vector3(p[0], p[1], p[2]); }));
+  var g = new THREE.TubeGeometry(cv, n || 10, 1, rs || 6, false), pa = g.attributes.position, uv = g.attributes.uv, c = new THREE.Vector3();
+  for (var v = 0; v < pa.count; v++) { var t = uv.getX(v), r = r0 + (r1 - r0) * t; cv.getPointAt(t, c); pa.setXYZ(v, c.x + (pa.getX(v) - c.x) * r, c.y + (pa.getY(v) - c.y) * r, c.z + (pa.getZ(v) - c.z) * r); }
+  g.computeVertexNormals();
+  return (MG[key] = g);
+}
+function tube(par, mat, key, pts, r0, r1, n, rs) { return P(par, tubeG(key, pts, r0, r1, n, rs), mat, 1, 1, 1); }
+/* n spikes standing out of the axis a→b at fraction t */
+function ringSpikes(par, mat, a, b, t, n, r0, len, rad, ph) {
+  var A = new THREE.Vector3(a[0], a[1], a[2]), d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize(), c = A.clone().addScaledVector(new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), t);
+  var e1 = new THREE.Vector3(0, 1, 0).cross(d); if (e1.lengthSq() < 1e-4) e1.set(1, 0, 0); e1.normalize(); var e2 = d.clone().cross(e1);
+  for (var k = 0; k < n; k++) { var an = k / n * TAU + (ph || 0), o = e1.clone().multiplyScalar(Math.cos(an)).addScaledVector(e2, Math.sin(an));
+    spk(par, mat, [c.x + o.x * r0, c.y + o.y * r0, c.z + o.z * r0], [c.x + o.x * (r0 + len), c.y + o.y * (r0 + len), c.z + o.z * (r0 + len)], rad); }
+}
+/* spike standing out of an ellipsoid surface in direction d */
+function elSpike(par, mat, c, r, d, len, rad) {
+  var l = Math.hypot(d[0], d[1], d[2]), x = d[0] / l, y = d[1] / l, z = d[2] / l, t = 0.92 / Math.sqrt(x * x / (r[0] * r[0]) + y * y / (r[1] * r[1]) + z * z / (r[2] * r[2]));
+  return spk(par, mat, [c[0] + x * t, c[1] + y * t, c[2] + z * t], [c[0] + x * (t + len), c[1] + y * (t + len), c[2] + z * (t + len)], rad);
+}
+var gLink = new THREE.TorusGeometry(1, 0.2, 4, 8);
+function chain(par, mat, a, b, n, s) {
+  for (var k = 0; k <= n; k++) { var t = k / n; P(par, gLink, mat, s, s * 1.3, s, a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, 0, k % 2 ? Math.PI / 2 : 0, 0); }
+}
+function flameG() { return latheG("flame2", [[0.001, -1], [0.5, -0.75], [0.85, -0.35], [0.88, 0], [0.66, 0.35], [0.36, 0.7], [0.001, 1]], 10); }
+
+function mergeInto(list, inv) {
+  var pos = [], nor = [], uvs = [], idx = [], off = 0, hasUv = list.every(function (o) { return !!o.geometry.attributes.uv; });
+  var m4 = new THREE.Matrix4(), n3 = new THREE.Matrix3(), v = new THREE.Vector3();
+  list.forEach(function (o) {
+    var g = o.geometry, p = g.attributes.position, nm = g.attributes.normal, uv = g.attributes.uv;
+    m4.multiplyMatrices(inv, o.matrixWorld); n3.getNormalMatrix(m4);
+    var flip = m4.determinant() < 0;
+    for (var i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i).applyMatrix4(m4); pos.push(v.x, v.y, v.z);
+      if (nm) { v.fromBufferAttribute(nm, i).applyMatrix3(n3).normalize(); nor.push(v.x, v.y, v.z); } else nor.push(0, 1, 0);
+      if (hasUv) uvs.push(uv.getX(i), uv.getY(i));
+    }
+    var ix = g.index ? g.index.array : null, cnt = ix ? ix.length : p.count;
+    for (var k = 0; k < cnt; k += 3) { var a = ix ? ix[k] : k, b = ix ? ix[k + 1] : k + 1, c = ix ? ix[k + 2] : k + 2; if (flip) idx.push(off + a, off + c, off + b); else idx.push(off + a, off + b, off + c); }
+    off += p.count;
+  });
+  var bg = new THREE.BufferGeometry();
+  bg.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  bg.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+  if (hasUv) bg.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  bg.setIndex(idx); bg.computeBoundingSphere();
+  return bg;
+}
+function bake(g) {
+  var u = g.userData || {}, roots = [g], keep = [];
+  for (var k in u) { var o = u[k]; if (o && o.isObject3D && o !== g) (o.isMesh ? keep : roots).push(o); }
+  g.updateMatrixWorld(true);
+  roots.forEach(function (R) {
+    var inv = new THREE.Matrix4().copy(R.matrixWorld).invert(), B = {}, ids = [], rm = [];
+    R.traverse(function (o) {
+      if (!o.isMesh || keep.indexOf(o) >= 0) return;
+      var p = o.parent; while (p && roots.indexOf(p) < 0) p = p.parent;
+      if (p !== R) return;
+      var id = o.material.uuid; if (!B[id]) { B[id] = { m: o.material, l: [] }; ids.push(id); }
+      B[id].l.push(o); rm.push(o);
+    });
+    rm.forEach(function (o) { o.parent.remove(o); });
+    ids.forEach(function (id) { R.add(new THREE.Mesh(mergeInto(B[id].l, inv), B[id].m)); });
+  });
+  (function prune(o) { for (var i = o.children.length - 1; i >= 0; i--) { var c = o.children[i]; prune(c); if (!c.isMesh && !c.children.length && roots.indexOf(c) < 0 && keep.indexOf(c) < 0) o.remove(c); } })(g);
+  return g;
+}
+var TPL = {};
+function makeUnit(type) {
+  var T = TPL[type];
+  if (!T) {
+    var g = bake(BUILD[type]()), parts = {}, flags = {};
+    for (var k in g.userData) { var o = g.userData[k]; if (o && o.isObject3D) { var p = [], q = o; while (q && q !== g) { p.unshift(q.parent.children.indexOf(q)); q = q.parent; } parts[k] = p; } else flags[k] = o; }
+    g.userData = {}; T = TPL[type] = { g: g, parts: parts, flags: flags };
+  }
+  var c = T.g.clone(), u = {};
+  for (var k2 in T.parts) { var o2 = c; T.parts[k2].forEach(function (i) { o2 = o2.children[i]; }); u[k2] = o2; }
+  for (var k3 in T.flags) u[k3] = T.flags[k3];
+  c.userData = u; return c;
+}
+function triCount(o) { var n = 0, d = 0; o.traverse(function (m) { if (m.isMesh) { d++; n += (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3; } }); return { tris: n, draws: d }; }
 var BUILD = {
   scuttler: function () {
-    var g = baseG(0.6), u = g.userData, fur = lam(0x6e5568), furL = lam(0x8a6d80), furD = lam(0x4e3a4a), pink = lam(0xe8a6a6), bone = lam(0xf0e4d0), hide = lam(0x5a3a26);
-    var gH = MG.sph || (MG.sph = new THREE.SphereGeometry(1, 22, 16));
-    if (!MG.scBody) { var pts = []; for (var k = 0; k <= 16; k++) { var t = k / 16; pts.push(new THREE.Vector2(Math.sin(t * Math.PI) * (0.78 + 0.32 * t) * (1 - 0.15 * t * t), t * 2 - 1)); } MG.scBody = new THREE.LatheGeometry(pts, 22); }
-    u.body = P(g, MG.scBody, fur, 0.2, 0.15, 0.2, 0, 0.21, -0.01, Math.PI / 2 - 0.25);
-    P(g, gH, furL, 0.15, 0.11, 0.16, 0, 0.16, 0.06);
-    for (var r = 0; r < 4; r++) P(g, gH, furD, 0.05 - r * 0.006, 0.03, 0.05, 0, 0.345 - r * 0.03, 0.06 - r * 0.075);
-    var hd = grp(g, 0, 0.33, 0.17);
-    P(hd, gH, fur, 0.14, 0.125, 0.14, 0, 0, 0);
-    P(hd, gH, furL, 0.085, 0.07, 0.11, 0, -0.035, 0.08);
-    P(hd, gH, pink, 0.035, 0.028, 0.03, 0, -0.01, 0.185);
-    P(hd, gH, furD, 0.06, 0.018, 0.04, -0.055, 0.075, 0.09, 0, 0, 0.3);
-    P(hd, gH, furD, 0.06, 0.018, 0.04, 0.055, 0.075, 0.09, 0, 0, -0.3);
-    P(hd, gH, bas(0xffb347), 0.03, 0.03, 0.025, -0.06, 0.035, 0.115);
-    P(hd, gH, bas(0xffb347), 0.03, 0.03, 0.025, 0.06, 0.035, 0.115);
-    P(hd, gSphLo, bas(0x2a1408), 0.012, 0.018, 0.01, -0.06, 0.035, 0.14);
-    P(hd, gSphLo, bas(0x2a1408), 0.012, 0.018, 0.01, 0.06, 0.035, 0.14);
-    P(hd, gBoxC, bone, 0.022, 0.04, 0.012, -0.012, -0.075, 0.17); P(hd, gBoxC, bone, 0.022, 0.04, 0.012, 0.012, -0.075, 0.17);
-    for (var e = -1; e <= 1; e += 2) {
-      P(hd, gH, fur, 0.075, 0.095, 0.025, e * 0.12, 0.11, -0.02, 0.1, e * 0.35, e * -0.35);
-      P(hd, gH, pink, 0.05, 0.07, 0.012, e * 0.125, 0.11, -0.005, 0.1, e * 0.35, e * -0.35);
-      for (var wk = 0; wk < 2; wk++) P(hd, gCyl, lam(0x2a2028), 0.003, 0.15, 0.003, e * 0.08, -0.02 - wk * 0.02, 0.16, 0, 0.3 * e, e * (-1.35 + wk * 0.25));
-    }
-    for (var lg = 0; lg < 4; lg++) {
-      var sx = lg < 2 ? -1 : 1, fz = lg % 2 ? 0.1 : -0.1, front = lg % 2 === 1;
-      P(g, gH, fur, 0.055, 0.07, 0.06, sx * 0.12, 0.1, fz);
-      P(g, gCyl, furD, 0.028, 0.08, 0.028, sx * 0.13, 0.045, fz);
-      P(g, gH, front ? pink : furD, front ? 0.05 : 0.04, 0.022, front ? 0.06 : 0.05, sx * 0.13, 0.012, fz + 0.02);
-      if (front) for (var cl = -1; cl <= 1; cl++) P(g, gCone, bone, 0.01, 0.05, 0.01, sx * 0.13 + cl * 0.02, 0.012, fz + 0.075, Math.PI / 2);
-    }
-    if (!MG.scTail) { var tp = []; for (var q = 0; q <= 10; q++) tp.push(new THREE.Vector3(0, 0.02 * Math.sin(q * 0.5) + q * 0.008, -q * 0.03)); MG.scTail = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(tp), 12, 0.018, 6); }
-    P(g, MG.scTail, pink, 1, 1, 1, 0, 0.15, -0.2);
-    P(g, gBoxC, hide, 0.25, 0.03, 0.05, 0, 0.17, -0.05, 0, 0, 0);
-    P(g, gH, hide, 0.05, 0.06, 0.035, -0.17, 0.15, 0.0);
-    P(g, gBoxC, lam(0xc9a040), 0.03, 0.03, 0.01, 0, 0.17, 0.015);
-    var w = u.weapon = grp(g, 0.2, 0.2, 0.12);
-    P(w, gCylB, lam(0x8a6a48), 0.016, 0.34, 0.016);
-    P(w, gCyl, hide, 0.02, 0.06, 0.02, 0, 0.05, 0);
-    var ph = grp(w, 0, 0.32, 0); ph.rotation.x = Math.PI / 2;
-    P(ph, gCyl, lam(0x9a9088), 0.03, 0.06, 0.03);
-    P(ph, gCone, lam(0x8d8174), 0.022, 0.13, 0.03, 0, 0.09, 0, 0.18);
-    P(ph, gCone, lam(0x8d8174), 0.02, 0.09, 0.025, 0, -0.07, 0, Math.PI - 0.18);
-    u.carry = P(g, gSph, goldMat, 0.1, 0.09, 0.1, 0, 0.46, -0.1);
+    var g = baseG(0.5), u = g.userData, b = grp(g); b.scale.setScalar(0.5);
+    var sk = lam(0x8a4232), skD = lam(0x642c20), skL = lam(0xa45a42), lth = lam(0x6a4628), lthD = lam(0x4a301c), cloth = lam(0x7a5e3a), bone = lam(0xeadcbc),
+      sack = lam(0xa88a58), wood = lam(0x7a5434), iron = lam(0x8c8a88), pinkE = lam(0xc87a6a), eye = bas(0xffc23a), dark = bas(0x1a0a06), brass = lam(0xb08a40);
+    sym(function (s) {
+      el(b, sk, 0.07, 0.1, 0.08, s * 0.1, 0.38, 0.0);
+      seg(b, sk, [s * 0.1, 0.4, 0], [s * 0.13, 0.24, 0.07], 0.06, 0.042);
+      seg(b, skD, [s * 0.13, 0.24, 0.07], [s * 0.125, 0.1, -0.03], 0.04, 0.028);
+      seg(b, skD, [s * 0.125, 0.1, -0.03], [s * 0.125, 0.03, 0.03], 0.028, 0.024);
+      el(b, sk, 0.045, 0.026, 0.07, s * 0.125, 0.025, 0.06);
+      for (var c = -1; c <= 1; c++) spk(b, bone, [s * 0.125 + c * 0.022, 0.02, 0.11], [s * 0.125 + c * 0.03, 0.005, 0.16], 0.011);
+    });
+    el(b, sk, 0.13, 0.08, 0.1, 0, 0.45, 0);
+    band(b, lth, 0.44, 0.49, 0.132, 0.108);
+    bx(b, brass, 0.04, 0.035, 0.012, 0, 0.465, 0.11);
+    bx(b, cloth, 0.13, 0.17, 0.015, 0, 0.37, 0.1, -0.15);
+    bx(b, cloth, 0.14, 0.13, 0.015, 0, 0.38, -0.1, 0.15);
+    bx(b, lthD, 0.055, 0.06, 0.04, 0.11, 0.42, 0.075, 0, 0.6);
+    el(b, sk, 0.125, 0.11, 0.1, 0, 0.53, 0.02);
+    el(b, skL, 0.09, 0.08, 0.06, 0, 0.53, 0.07);
+    el(b, sk, 0.155, 0.13, 0.12, 0, 0.64, 0.0, 0.3);
+    sym(function (s) { el(b, skL, 0.06, 0.045, 0.03, s * 0.06, 0.67, 0.095, 0.3); });
+    for (var r = 0; r < 5; r++) el(b, skD, 0.105 - r * 0.012, 0.045, 0.065, 0, 0.73 - r * 0.06, -0.075 - r * 0.012, -0.35);
+    bx(b, lth, 0.03, 0.36, 0.014, 0, 0.62, 0.11, 0.3, 0, 0.6);
+    bx(b, lth, 0.03, 0.34, 0.014, 0, 0.62, -0.11, -0.3, 0, -0.6);
+    tube(b, sk, "scTail", [[0, 0.44, -0.08], [0, 0.3, -0.2], [0.01, 0.14, -0.3], [0.04, 0.06, -0.42], [0.08, 0.05, -0.52]], 0.05, 0.01, 12, 6);
+    for (var tp = 0; tp < 3; tp++) el(b, skD, 0.04 - tp * 0.008, 0.02, 0.035, 0.005 * tp, 0.37 - tp * 0.12, -0.18 - tp * 0.08, -0.6);
+    var hd = grp(b, 0, 0.8, 0.1);
+    el(hd, sk, 0.105, 0.095, 0.105, 0, 0, 0);
+    el(hd, skD, 0.1, 0.035, 0.06, 0, 0.035, 0.06);
+    el(hd, skL, 0.07, 0.05, 0.07, 0, -0.035, 0.085);
+    el(hd, sk, 0.075, 0.035, 0.065, 0, -0.075, 0.06);
+    bx(hd, dark, 0.085, 0.01, 0.03, 0, -0.058, 0.115);
+    sym(function (s) {
+      el(hd, eye, 0.022, 0.018, 0.012, s * 0.042, 0.008, 0.098);
+      eo(hd, dark, 0.008, 0.012, 0.006, s * 0.042, 0.008, 0.109);
+      P(hd, gCone, sk, 0.05, 0.19, 0.014, s * 0.155, 0.045, -0.02, 0, s * 0.25, -s * 1.2);
+      P(hd, gCone, pinkE, 0.03, 0.13, 0.008, s * 0.15, 0.045, -0.008, 0, s * 0.25, -s * 1.2);
+      spk(hd, bone, [s * 0.045, 0.08, 0.02], [s * 0.075, 0.155, -0.025], 0.018);
+      spk(hd, bone, [s * 0.042, -0.07, 0.1], [s * 0.058, 0.0, 0.135], 0.013);
+      eo(hd, skD, 0.012, 0.008, 0.008, s * 0.016, -0.02, 0.152);
+    });
+    /* left arm with the gold sack */
+    el(b, sk, 0.055, 0.05, 0.055, 0.15, 0.7, 0.0);
+    seg(b, sk, [0.16, 0.7, 0], [0.2, 0.56, 0.03], 0.042, 0.034);
+    seg(b, sk, [0.2, 0.56, 0.03], [0.21, 0.42, 0.07], 0.034, 0.028);
+    seg(b, lth, [0.203, 0.52, 0.042], [0.209, 0.45, 0.062], 0.04);
+    el(b, skD, 0.035, 0.04, 0.035, 0.21, 0.39, 0.075);
+    el(b, sack, 0.075, 0.085, 0.07, 0.23, 0.265, 0.08);
+    seg(b, lthD, [0.23, 0.322, 0.08], [0.23, 0.338, 0.08], 0.05);
+    for (var gc = 0; gc < 5; gc++) P(b, gCyl, goldMat, 0.022, 0.007, 0.022, 0.215 + (gc % 2) * 0.03, 0.343 + gc * 0.008, 0.07 + (gc % 3) * 0.012, 0.4, 0, 0.3 * gc);
+    /* right arm and pickaxe swing together from the shoulder */
+    el(b, sk, 0.055, 0.05, 0.055, -0.15, 0.7, 0);
+    var w = u.weapon = grp(b, -0.16, 0.7, 0);
+    seg(w, sk, [0, 0, 0], [-0.04, -0.14, 0.04], 0.042, 0.034);
+    seg(w, sk, [-0.04, -0.14, 0.04], [-0.05, -0.25, 0.12], 0.034, 0.028);
+    seg(w, lth, [-0.044, -0.18, 0.07], [-0.049, -0.23, 0.105], 0.04);
+    el(w, skD, 0.038, 0.04, 0.036, -0.05, -0.28, 0.14);
+    seg(w, wood, [-0.05, -0.4, 0.12], [-0.05, 0.02, 0.18], 0.017);
+    seg(w, lthD, [-0.05, -0.36, 0.125], [-0.05, -0.31, 0.132], 0.021);
+    seg(w, iron, [-0.05, -0.01, 0.175], [-0.05, 0.05, 0.185], 0.028);
+    spk(w, iron, [-0.05, 0.02, 0.18], [-0.05, -0.05, 0.36], 0.026);
+    spk(w, iron, [-0.05, 0.02, 0.18], [-0.05, -0.03, 0.04], 0.022);
+    u.carry = P(g, gSph, goldMat, 0.1, 0.09, 0.1, 0, 0.36, -0.1);
     return g;
   },
   gnarl: function () {
-    var g = baseG(0.8), u = g.userData, skin = lam(0x56664a), skinL = lam(0x7c8562), skinD = lam(0x445238), bone = lam(0xf1e6c8), leath = lam(0x6b4a2b), leathD = lam(0x4a3a2a), iron = lam(0x6e6a64);
-    var gH = MG.sph || (MG.sph = new THREE.SphereGeometry(1, 22, 16));
-    for (var s2 = -1; s2 <= 1; s2 += 2) {
-      P(g, gH, skin, 0.09, 0.11, 0.1, s2 * 0.13, 0.17, 0);
-      P(g, gCyl, skinD, 0.065, 0.12, 0.065, s2 * 0.13, 0.07, 0.01);
-      P(g, gH, skinD, 0.08, 0.04, 0.11, s2 * 0.13, 0.02, 0.04);
-      for (var tt = -1; tt <= 1; tt++) P(g, gH, bone, 0.018, 0.015, 0.018, s2 * 0.13 + tt * 0.035, 0.02, 0.14);
+    var g = baseG(0.85), u = g.userData, b = grp(g); b.scale.setScalar(0.36);
+    var sk = lam(0x5e6e46), skD = lam(0x47563a), skL = lam(0x7c885c), moss = lam(0x6a7c3a), horn = lam(0xbcae94), lth = lam(0x5a3c24), lthD = lam(0x3e2a1a),
+      iron = lam(0x6e6a64), cloth = lam(0x6e5638), stone = lam(0x6e665c), wood = lam(0x5a3e26), eye = bas(0xff8a2a), dark = bas(0x140c08);
+    sym(function (s) {
+      seg(b, sk, [s * 0.24, 1.08, 0], [s * 0.3, 0.62, 0.08], 0.18, 0.14);
+      el(b, sk, 0.15, 0.13, 0.15, s * 0.3, 0.6, 0.08);
+      seg(b, skD, [s * 0.3, 0.6, 0.08], [s * 0.3, 0.16, 0.02], 0.14, 0.1);
+      el(b, skD, 0.14, 0.08, 0.2, s * 0.31, 0.08, 0.1);
+      for (var c = -1; c <= 1; c++) spk(b, horn, [s * 0.31 + c * 0.07, 0.05, 0.26], [s * 0.31 + c * 0.08, 0.02, 0.35], 0.03);
+      seg(b, lthD, [s * 0.3, 0.2, 0.02], [s * 0.3, 0.3, 0.035], 0.12);
+    });
+    el(b, sk, 0.34, 0.22, 0.26, 0, 1.1, 0);
+    band(b, lth, 1.1, 1.25, 0.36, 0.29);
+    P(b, gOct, iron, 0.15, 0.14, 0.04, 0, 1.15, 0.3);
+    bx(b, iron, 0.3, 0.055, 0.03, 0, 1.21, 0.29);
+    for (var st = -2; st <= 2; st++) if (st) eo(b, lam(0x9a968e), 0.018, 0.018, 0.012, st * 0.13, 1.18, 0.3 - Math.abs(st) * 0.02);
+    bx(b, cloth, 0.3, 0.42, 0.03, 0, 0.88, 0.25, -0.12);
+    P(b, gCone, cloth, 0.08, 0.12, 0.012, -0.08, 0.63, 0.28, Math.PI - 0.12); P(b, gCone, cloth, 0.07, 0.1, 0.012, 0.09, 0.64, 0.28, Math.PI - 0.12);
+    bx(b, cloth, 0.34, 0.4, 0.03, 0, 0.9, -0.24, 0.12);
+    el(b, sk, 0.26, 0.22, 0.18, 0, 1.36, 0.14);
+    el(b, skL, 0.2, 0.18, 0.1, 0, 1.36, 0.24);
+    el(b, sk, 0.46, 0.38, 0.34, 0, 1.68, 0.02, 0.35);
+    sym(function (s) { el(b, skL, 0.17, 0.13, 0.09, s * 0.17, 1.72, 0.27, 0.3); });
+    el(b, skD, 0.4, 0.3, 0.3, 0, 1.92, -0.14, 0.4);
+
+    [-0.6, 0, 0.6].forEach(function (a) { [0.35, 0.8, 1.25].forEach(function (e) { elSpike(b, horn, [0, 1.92, -0.14], [0.4, 0.3, 0.3], [Math.sin(a) * 0.8, Math.cos(e), -Math.sin(e)], 0.17 - e * 0.04, 0.045); }); });
+    var hd = grp(b, 0, 1.98, 0.32);
+    el(hd, sk, 0.17, 0.16, 0.17, 0, 0, 0);
+    el(hd, skD, 0.18, 0.06, 0.1, 0, 0.06, 0.11);
+    el(hd, skL, 0.13, 0.1, 0.1, 0, -0.06, 0.15);
+    el(hd, sk, 0.15, 0.07, 0.13, 0, -0.13, 0.08);
+    bx(hd, dark, 0.16, 0.015, 0.03, 0, -0.1, 0.225);
+    for (var bd = -1.5; bd <= 1.5; bd++) P(hd, gCone, skD, 0.04, 0.13, 0.04, bd * 0.05, -0.23, 0.1, Math.PI);
+    sym(function (s) {
+      el(hd, eye, 0.03, 0.022, 0.015, s * 0.065, 0.025, 0.17);
+      eo(hd, dark, 0.016, 0.012, 0.01, s * 0.03, -0.04, 0.245);
+      spk(hd, horn, [s * 0.06, -0.12, 0.18], [s * 0.075, -0.03, 0.22], 0.022);
+      P(hd, gCone, sk, 0.05, 0.14, 0.02, s * 0.19, 0.02, -0.02, 0, s * 0.3, -s * 1.3);
+      tube(hd, horn, "gnHorn" + s, [[0.1, 0.12, 0.0], [0.22, 0.2, -0.08], [0.34, 0.14, -0.12], [0.39, 0.0, -0.06], [0.35, -0.11, 0.05], [0.27, -0.09, 0.11], [0.24, -0.01, 0.09]].map(function (p) { return [s * p[0], p[1], p[2]]; }), 0.068, 0.02, 16, 7);
+      el(b, sk, 0.2, 0.19, 0.2, s * 0.46, 1.84, 0.02);
+      elSpike(b, horn, [s * 0.46, 1.84, 0.02], [0.2, 0.19, 0.2], [s * 0.3, 1, -0.1], 0.14, 0.045);
+      elSpike(b, horn, [s * 0.46, 1.84, 0.02], [0.2, 0.19, 0.2], [s * 1, 0.7, -0.2], 0.12, 0.04);
+      elSpike(b, horn, [s * 0.46, 1.84, 0.02], [0.2, 0.19, 0.2], [s * 0.5, 0.8, -0.8], 0.12, 0.04);
+    });
+    function armDown(par, x0, y0, z0, s) {
+      seg(par, sk, [x0, y0, z0], [x0 + s * 0.08, y0 - 0.44, z0 + 0.06], 0.15, 0.12);
+      el(par, sk, 0.12, 0.12, 0.12, x0 + s * 0.08, y0 - 0.46, z0 + 0.07);
+      seg(par, sk, [x0 + s * 0.08, y0 - 0.46, z0 + 0.07], [x0 + s * 0.08, y0 - 0.86, z0 + 0.2], 0.13, 0.1);
+      var a = [x0 + s * 0.08, y0 - 0.56, z0 + 0.1], c = [x0 + s * 0.08, y0 - 0.78, z0 + 0.17];
+      seg(par, lth, a, c, 0.145, 0.125);
+      ringSpikes(par, iron, a, c, 0.3, 6, 0.13, 0.06, 0.022, 0); ringSpikes(par, iron, a, c, 0.75, 6, 0.12, 0.05, 0.02, 0.5);
+      el(par, skD, 0.12, 0.13, 0.12, x0 + s * 0.08, y0 - 0.94, z0 + 0.23);
+      for (var f = -1; f <= 1; f++) spk(par, horn, [x0 + s * 0.08 + f * 0.05, y0 - 1.02, z0 + 0.28], [x0 + s * 0.08 + f * 0.06, y0 - 1.08, z0 + 0.32], 0.018);
     }
-    u.body = P(g, gH, skin, 0.3, 0.25, 0.26, 0, 0.37, -0.01);
-    P(g, gH, skinL, 0.2, 0.16, 0.12, 0, 0.3, 0.14);
-    P(g, gH, skinL, 0.1, 0.07, 0.06, -0.08, 0.46, 0.17); P(g, gH, skinL, 0.1, 0.07, 0.06, 0.08, 0.46, 0.17);
-    P(g, gH, skin, 0.2, 0.13, 0.15, 0, 0.53, -0.12);
-    for (var sp = 0; sp < 4; sp++) P(g, gCone, bone, 0.03, 0.1 - sp * 0.012, 0.03, 0, 0.68 - sp * 0.06, -0.08 - sp * 0.07, -0.5 - sp * 0.25);
-    var hd = grp(g, 0, 0.52, 0.22);
-    P(hd, gH, skin, 0.15, 0.13, 0.14, 0, 0, 0);
-    P(hd, gH, skinD, 0.15, 0.04, 0.07, 0, 0.07, 0.07);
-    P(hd, gH, skinL, 0.13, 0.07, 0.11, 0, -0.07, 0.07);
-    P(hd, gCone, bone, 0.025, 0.1, 0.025, -0.075, -0.04, 0.15, -0.35, 0, 0.15);
-    P(hd, gCone, bone, 0.025, 0.1, 0.025, 0.075, -0.04, 0.15, -0.35, 0, -0.15);
-    P(hd, gBoxC, lam(0x2a1a14), 0.11, 0.012, 0.02, 0, -0.06, 0.16);
-    P(hd, gH, bas(0xff4a2a), 0.025, 0.02, 0.02, -0.055, 0.035, 0.125);
-    P(hd, gH, bas(0xff4a2a), 0.025, 0.02, 0.02, 0.055, 0.035, 0.125);
-    P(hd, gH, skinL, 0.03, 0.03, 0.025, 0, 0.0, 0.15);
-    P(hd, gCone, skin, 0.03, 0.08, 0.02, -0.15, 0.03, 0, 0, 0, 1.2); P(hd, gCone, skin, 0.03, 0.08, 0.02, 0.15, 0.03, 0, 0, 0, -1.2);
-    P(hd, gTorus, iron, 0.018, 0.018, 0.04, -0.17, 0.0, 0, 0, Math.PI / 2);
-    P(hd, gCone, lam(0x2a2a20), 0.04, 0.12, 0.04, 0, 0.14, -0.02, -0.3);
-    for (var ss = -1; ss <= 1; ss += 2) {
-      P(g, gH, leathD, 0.13, 0.08, 0.12, ss * 0.27, 0.52, -0.02);
-      P(g, gCone, bone, 0.035, 0.13, 0.035, ss * 0.3, 0.6, -0.03, 0, 0, -ss * 0.5);
-      P(g, gCone, bone, 0.025, 0.09, 0.025, ss * 0.33, 0.55, 0.06, 0.3, 0, -ss * 0.9);
-    }
-    P(g, gH, skin, 0.08, 0.13, 0.08, -0.32, 0.38, 0.05, 0.25, 0, 0.2);
-    P(g, gCyl, skin, 0.065, 0.18, 0.065, -0.35, 0.23, 0.12, 0.6);
-    P(g, gH, skinD, 0.075, 0.07, 0.08, -0.35, 0.15, 0.2);
-    P(g, gCyl, leath, 0.07, 0.05, 0.07, -0.35, 0.22, 0.13, 0.6);
-    var w = u.weapon = grp(g, 0.3, 0.46, 0.05);
-    P(w, gH, skin, 0.08, 0.12, 0.08, 0, -0.06, 0);
-    P(w, gCyl, skin, 0.065, 0.2, 0.065, 0, -0.18, 0.03);
-    P(w, gCyl, leath, 0.07, 0.05, 0.07, 0, -0.22, 0.03);
-    P(w, gH, skinD, 0.08, 0.075, 0.085, 0, -0.29, 0.03);
-    P(w, gCyl, lam(0x6b4a2b), 0.035, 0.4, 0.045, 0, -0.2, 0.2, Math.PI / 2.4);
-    P(w, gCyl, leathD, 0.045, 0.08, 0.05, 0, -0.26, 0.1, Math.PI / 2.4);
-    P(w, gH, lam(0x5a3d22), 0.1, 0.1, 0.13, 0, -0.07, 0.38, Math.PI / 2.4);
-    P(w, gTorus, iron, 0.09, 0.09, 0.12, 0, -0.06, 0.36, Math.PI / 2.4 + Math.PI / 2);
-    for (var nl = 0; nl < 7; nl++) { var an = nl / 7 * TAU; P(w, gCone, iron, 0.02, 0.1, 0.02, Math.cos(an) * 0.11, -0.07 + Math.sin(an) * 0.08, 0.4 + Math.sin(an) * 0.03, Math.PI / 2 - Math.sin(an) * 0.9, 0, -Math.cos(an) * 1.4); }
-    P(g, gCyl, leath, 0.27, 0.07, 0.24, 0, 0.24, 0.01);
-    P(g, gH, bone, 0.045, 0.045, 0.035, 0, 0.24, 0.24);
-    P(g, gSphLo, lam(0x1a1210), 0.012, 0.012, 0.01, -0.016, 0.25, 0.27); P(g, gSphLo, lam(0x1a1210), 0.012, 0.012, 0.01, 0.016, 0.25, 0.27);
-    P(g, gBoxC, leath, 0.18, 0.16, 0.03, 0, 0.13, 0.2, 0.1);
-    P(g, gBoxC, leathD, 0.16, 0.14, 0.03, 0, 0.13, -0.22, -0.1);
-    P(g, gTorus, leathD, 0.07, 0.07, 0.12, -0.3, 0.2, 0.0, Math.PI / 2 + 0.3);
+    armDown(b, 0.5, 1.78, 0.02, 1);
+    var w = u.weapon = grp(b, -0.5, 1.78, 0.02);
+    armDown(w, 0, 0, 0, -1);
+    seg(w, wood, [-0.08, -0.88, 0.0], [-0.1, -1.12, 0.62], 0.05, 0.055);
+    seg(w, lthD, [-0.08, -0.9, 0.12], [-0.09, -0.98, 0.32], 0.06);
+    seg(w, stone, [-0.1, -1.06, 0.48], [-0.12, -1.26, 0.95], 0.1, 0.15);
+    el(w, stone, 0.15, 0.15, 0.15, -0.12, -1.26, 0.95);
+    var ca = [-0.1, -1.06, 0.48], cb = [-0.12, -1.26, 0.95];
+    seg(w, iron, [-0.103, -1.09, 0.555], [-0.105, -1.11, 0.6], 0.12); seg(w, iron, [-0.113, -1.18, 0.77], [-0.115, -1.2, 0.81], 0.14);
+    ringSpikes(w, iron, ca, cb, 0.48, 5, 0.12, 0.09, 0.03, 0); ringSpikes(w, iron, ca, cb, 0.85, 5, 0.14, 0.1, 0.032, 0.6);
+    spk(w, iron, [-0.12, -1.29, 1.05], [-0.125, -1.33, 1.16], 0.035);
     return g;
   },
   cinderwisp: function () {
-    var g = baseG(0.5), u = g.userData, gH = MG.sph || (MG.sph = new THREE.SphereGeometry(1, 22, 16));
-    if (!MG.flame) { var fp = []; for (var k = 0; k <= 14; k++) { var t = k / 14; fp.push(new THREE.Vector2(Math.pow(Math.sin(t * Math.PI), 0.8) * (1 - t * 0.7), t * 2 - 1)); } MG.flame = new THREE.LatheGeometry(fp, 18); }
-    var fO = lam(0xff7a1a, 0xe04800), fY = bas(0xffd36b), fR = bas(0xff5a1a, true), fA = bas(0xffa040, true), fW = bas(0xfff0b0);
-    u.body = grp(g, 0, 0, 0);
-    P(u.body, MG.flame, fO, 0.17, 0.22, 0.17, 0, 0.56, 0, Math.PI);
-    P(u.body, MG.flame, fY, 0.09, 0.15, 0.09, 0, 0.6, 0.03, Math.PI);
-    for (var tl = 0; tl < 5; tl++) P(u.body, MG.flame, tl % 2 ? fA : fR, 0.09 - tl * 0.014, 0.08, 0.09 - tl * 0.014, Math.sin(tl * 1.3) * 0.04, 0.36 - tl * 0.055, -0.03 - tl * 0.02, Math.PI + 0.3);
-    var hd = grp(u.body, 0, 0.84, 0);
-    P(hd, gH, fY, 0.14, 0.13, 0.13);
-    P(hd, gH, fW, 0.09, 0.08, 0.05, 0, -0.01, 0.09);
-    P(hd, gH, bas(0x3a1200), 0.032, 0.04, 0.02, -0.05, 0.02, 0.12, 0, 0, 0.3);
-    P(hd, gH, bas(0x3a1200), 0.032, 0.04, 0.02, 0.05, 0.02, 0.12, 0, 0, -0.3);
-    P(hd, gH, bas(0xffffff), 0.009, 0.009, 0.005, -0.045, 0.035, 0.138); P(hd, gH, bas(0xffffff), 0.009, 0.009, 0.005, 0.055, 0.035, 0.138);
-    P(hd, gBoxC, bas(0x3a1200), 0.04, 0.01, 0.01, 0, -0.05, 0.125);
-    for (var fl = 0; fl < 7; fl++) { var fa = (fl - 3) * 0.32; P(hd, MG.flame, fl % 2 ? fA : fR, 0.05, 0.1 + (3 - Math.abs(fl - 3)) * 0.025, 0.05, Math.sin(fa) * 0.11, 0.12 + Math.cos(fa) * 0.03, -0.03 - Math.abs(fa) * 0.03, -0.3, 0, -fa); }
-    P(hd, MG.flame, fR, 0.035, 0.08, 0.035, -0.11, 0.08, 0, 0, 0, 0.7); P(hd, MG.flame, fR, 0.035, 0.08, 0.035, 0.11, 0.08, 0, 0, 0, -0.7);
-    for (var hn = -1; hn <= 1; hn += 2) {
-      P(u.body, gH, fY, 0.045, 0.045, 0.045, hn * 0.22, 0.6, 0.06);
-      for (var cf = 0; cf < 3; cf++) P(u.body, gCone, fA, 0.012, 0.05, 0.012, hn * 0.22 + (cf - 1) * 0.02, 0.64, 0.08, 0.3, 0, (cf - 1) * 0.3);
+    var g = baseG(0.45), u = g.userData, b = grp(g); b.scale.setScalar(0.46);
+    var fO = bas(0xff7a1a, true), fY = bas(0xffc850, true), fR = bas(0xff4a10, true), core = bas(0xffe6a0), plate = lam(0x34302e, 0x1a0800), plateL = lam(0x4c4642, 0x240c00), eye = bas(0xffd040), fl = flameG();
+    for (var i = 0; i < 6; i++) { var t = i / 5; P(b, fl, i % 2 ? fO : fR, 0.2 - t * 0.15, 0.2, 0.2 - t * 0.15, Math.sin(i * 1.4) * 0.05, 0.82 - t * 0.66, -Math.cos(i * 1.1) * 0.03 - t * 0.04, Math.PI + Math.sin(i) * 0.25); }
+    P(b, fl, fO, 0.25, 0.45, 0.19, 0, 1.1, 0, Math.PI);
+    P(b, fl, fY, 0.15, 0.36, 0.11, 0, 1.12, 0.03, Math.PI);
+    el(b, core, 0.07, 0.13, 0.05, 0, 1.14, 0.05);
+    eo(b, plate, 0.17, 0.12, 0.08, 0, 1.24, 0.12, 0.2);
+    P(b, gOct, plateL, 0.06, 0.09, 0.03, 0, 1.24, 0.2);
+    P(b, gOct, plate, 0.08, 0.1, 0.04, 0, 1.03, 0.13);
+    P(b, gOct, plate, 0.06, 0.08, 0.03, 0, 0.86, 0.1, 0.2);
+    eo(b, plate, 0.15, 0.1, 0.08, 0, 1.24, -0.1, -0.2);
+    sym(function (s) {
+      eo(b, plate, 0.11, 0.08, 0.11, s * 0.23, 1.35, 0, 0, 0, s * 0.4);
+      P(b, gOct, plateL, 0.08, 0.04, 0.09, s * 0.24, 1.4, 0, 0, 0, s * 0.4);
+      spk(b, plateL, [s * 0.27, 1.39, 0], [s * 0.36, 1.52, -0.03], 0.04);
+      P(b, gOct, plate, 0.05, 0.08, 0.03, s * 0.12, 1.07, 0.11, 0, s * 0.4, 0);
+    });
+    function arm(par, s) {
+      seg(par, fO, [0, 0, 0], [s * 0.14, -0.2, 0.05], 0.06, 0.05);
+      seg(par, fO, [s * 0.14, -0.2, 0.05], [s * 0.2, 0.0, 0.12], 0.05, 0.04);
+      P(par, gOct, plate, 0.05, 0.09, 0.05, s * 0.17, -0.1, 0.085, 0.3, 0, -s * 0.5);
+      el(par, fY, 0.045, 0.04, 0.045, s * 0.2, 0.02, 0.12);
+      P(par, fl, fY, 0.06, 0.1, 0.06, s * 0.2, 0.12, 0.12);
+      P(par, fl, fR, 0.09, 0.15, 0.09, s * 0.2, 0.14, 0.12);
+      for (var c = -1; c <= 1; c++) spk(par, fY, [s * 0.2 + c * 0.025, 0.04, 0.14], [s * 0.21 + c * 0.04, 0.1, 0.17], 0.012);
     }
-    u.orbit = grp(u.body, 0, 0.62, 0);
-    for (var i = 0; i < 3; i++) { var a = i / 3 * TAU; P(u.orbit, MG.flame, fA, 0.04, 0.07, 0.04, Math.cos(a) * 0.3, 0, Math.sin(a) * 0.3); P(u.orbit, gH, fW, 0.015, 0.015, 0.015, Math.cos(a) * 0.3, -0.01, Math.sin(a) * 0.3); }
-    for (var sk = 0; sk < 5; sk++) { var sa = sk / 5 * TAU + 0.5; P(u.orbit, gSphLo, fY, 0.018, 0.018, 0.018, Math.cos(sa) * 0.42, 0.15 + Math.sin(sk * 2.1) * 0.12, Math.sin(sa) * 0.42); }
-    u.weapon = grp(u.body, 0, 0.82, 0);
+    arm(grp(b, 0.26, 1.3, 0), 1);
+    var w = u.weapon = grp(b, -0.26, 1.3, 0); arm(w, -1);
+    var hd = grp(b, 0, 1.52, 0.04);
+    for (var h = 0; h < 7; h++) { var hx = (h - 3) * 0.035; P(hd, fl, h % 2 ? fO : fR, 0.06, 0.14 + (3 - Math.abs(h - 3)) * 0.035, 0.06, hx, 0.14 + (3 - Math.abs(h - 3)) * 0.03, -0.05, -0.25, 0, -hx * 2.5); }
+    P(hd, fl, fY, 0.05, 0.16, 0.05, 0, 0.24, -0.02, -0.15);
+    eo(hd, plate, 0.1, 0.12, 0.1, 0, 0, 0);
+    P(hd, gOct, plateL, 0.085, 0.115, 0.06, 0, -0.025, 0.065);
+    bx(hd, plate, 0.17, 0.03, 0.05, 0, 0.04, 0.085);
+    spk(hd, plate, [0, 0.08, 0.03], [0, 0.19, 0.0], 0.025);
+    sym(function (s) {
+      bx(hd, eye, 0.045, 0.014, 0.01, s * 0.035, 0.012, 0.125, 0, 0, s * 0.35);
+      tube(hd, plate, "wispHorn" + s, [[s * 0.07, 0.07, 0], [s * 0.13, 0.15, -0.01], [s * 0.15, 0.26, -0.04], [s * 0.13, 0.33, -0.07]], 0.035, 0.004, 8, 5);
+    });
+    u.orbit = grp(b, 0, 1.15, 0);
+    for (var o = 0; o < 3; o++) { var a = o / 3 * TAU; P(u.orbit, fl, fO, 0.05, 0.09, 0.05, Math.cos(a) * 0.55, 0.1, Math.sin(a) * 0.55); eo(u.orbit, core, 0.02, 0.02, 0.02, Math.cos(a) * 0.55, 0.08, Math.sin(a) * 0.55); }
     return g;
   },
   mothwitch: function () {
-    var g = baseG(0.6), u = g.userData, gH = MG.sph || (MG.sph = new THREE.SphereGeometry(1, 22, 16));
-    var robe = lam(0x3b2a4f), robeD = lam(0x2a1e36), robeL = lam(0x4b3760), fuzz = lam(0xd8cfe0), gold = lam(0xc9a24a), wood = lam(0x5a4632);
-    if (!MG.robe) { var rp = []; for (var k = 0; k <= 12; k++) { var t = k / 12; rp.push(new THREE.Vector2(0.55 + 0.45 * Math.pow(1 - t, 1.6) + (k === 0 ? 0.05 : 0), t)); } rp.push(new THREE.Vector2(0.01, 1)); MG.robe = new THREE.LatheGeometry(rp, 20); }
-    u.body = P(g, MG.robe, robe, 0.21, 0.56, 0.2, 0, 0.01, 0);
-    P(g, gTorus, robeD, 0.21, 0.21, 0.3, 0, 0.03, 0, Math.PI / 2);
-    for (var tt = 0; tt < 8; tt++) { var ta = tt / 8 * TAU; P(g, gCone, robeD, 0.04, 0.07, 0.03, Math.cos(ta) * 0.2, 0.02, Math.sin(ta) * 0.2, Math.PI, ta, 0); }
-    P(g, gTorus, gold, 0.135, 0.135, 0.14, 0, 0.42, 0, Math.PI / 2);
-    P(g, gH, gold, 0.03, 0.03, 0.02, 0, 0.41, 0.14);
-    P(g, gH, robeL, 0.13, 0.12, 0.11, 0, 0.6, 0);
-    for (var fz = 0; fz < 12; fz++) { var za = fz / 12 * TAU; P(g, gH, fuzz, 0.045, 0.04, 0.045, Math.cos(za) * 0.12, 0.69, Math.sin(za) * 0.11); }
-    var hd = grp(g, 0, 0.8, 0.01);
-    P(hd, gH, fuzz, 0.105, 0.11, 0.1);
-    P(hd, gH, lam(0xb8a8c8), 0.06, 0.04, 0.05, 0, -0.05, 0.07);
-    for (var e = -1; e <= 1; e += 2) {
-      P(hd, gH, bas(0x1a1020), 0.05, 0.058, 0.035, e * 0.052, 0.015, 0.07, 0, e * 0.35, 0);
-      P(hd, gH, bas(0x8a6aff), 0.012, 0.012, 0.006, e * 0.045, 0.035, 0.105);
-      var an = grp(hd, e * 0.04, 0.09, 0.02); an.rotation.z = -e * 0.45; an.rotation.x = -0.3;
-      P(an, gCylB, robeD, 0.006, 0.18, 0.006);
-      for (var fb = 0; fb < 5; fb++) { P(an, gCone, fuzz, 0.006, 0.05, 0.006, -0.02, 0.04 + fb * 0.03, 0, 0, 0, 1.2); P(an, gCone, fuzz, 0.006, 0.05, 0.006, 0.02, 0.04 + fb * 0.03, 0, 0, 0, -1.2); }
-    }
-    var hat = grp(hd, 0, 0.07, -0.02); hat.rotation.x = -0.2;
-    P(hat, gCyl, robeD, 0.16, 0.012, 0.16);
-    P(hat, gCylB, gold, 0.085, 0.025, 0.085, 0, 0.005, 0);
-    P(hat, gCone, robe, 0.08, 0.14, 0.08, 0, 0.09, 0);
-    P(hat, gCone, robe, 0.04, 0.1, 0.04, 0, 0.17, -0.04, -0.8);
-    P(hat, gH, bas(0xb98cff), 0.018, 0.018, 0.018, 0, 0.19, -0.09);
-    u.wl = grp(g, -0.05, 0.62, -0.08); P(u.wl, gQuad, mothWingMat, 0.42, 0.5, 1, -0.2, 0.04, 0); P(u.wl, gQuad, mothWingMat, 0.26, 0.3, 1, -0.13, -0.22, 0.01, 0, 0, -0.5);
-    u.wr = grp(g, 0.05, 0.62, -0.08); P(u.wr, gQuad, mothWingMat, 0.42, 0.5, 1, 0.2, 0.04, 0, 0, Math.PI); P(u.wr, gQuad, mothWingMat, 0.26, 0.3, 1, 0.13, -0.22, 0.01, 0, Math.PI, -0.5);
-    P(g, gCone, robeL, 0.06, 0.2, 0.06, -0.15, 0.48, 0.06, 0.4, 0, -0.5);
-    P(g, gH, fuzz, 0.03, 0.03, 0.03, -0.21, 0.38, 0.1);
-    var w = u.weapon = grp(g, 0.17, 0.42, 0.08);
-    P(g, gCone, robeL, 0.06, 0.2, 0.06, 0.14, 0.5, 0.05, 0.3, 0, 0.5);
-    P(w, gH, fuzz, 0.03, 0.03, 0.03, 0, 0, 0);
-    P(w, gCylB, wood, 0.014, 0.52, 0.014, 0, -0.15, 0);
-    P(w, gTorus, wood, 0.05, 0.05, 0.08, 0, 0.42, 0, 0, Math.PI / 2);
-    P(w, gTorus, gold, 0.018, 0.018, 0.03, 0, 0.36, 0, Math.PI / 2);
-    P(w, gOct, bas(0xb98cff), 0.035, 0.06, 0.035, 0, 0.42, 0);
-    P(w, gH, bas(0xe0c8ff), 0.015, 0.015, 0.015, 0, 0.42, 0);
-    P(g, gCylB, lam(0x6a5a7a), 0.006, 0.12, 0.006, 0.06, 0.3, 0.17);
-    P(g, gOct, bas(0x9effd0), 0.025, 0.04, 0.025, 0.06, 0.3, 0.17);
+    var g = baseG(0.55), u = g.userData, b = grp(g); b.scale.setScalar(0.44);
+    var robe = lam(0x3e2c50), robeD = lam(0x2a1e38), robeL = lam(0x56426c), skin = lam(0xb4a4c4), hair = lam(0xc8c4cc), mask = lam(0xd4ac52, 0x2a1a00), feath = lam(0xa48c6c),
+      lth = lam(0x6a4628), lthD = lam(0x4a301c), boot = lam(0x4a3224), wood = lam(0x7a5a38), scroll = lam(0xd8c8a0), glow = bas(0xffe4a8), halo = bas(0xffd080, true), eye = bas(0xc08aff), vial = bas(0xa070ff);
+    sym(function (s) { seg(b, boot, [s * 0.08, 0.32, 0.02], [s * 0.085, 0.05, 0.04], 0.05, 0.045); el(b, boot, 0.05, 0.035, 0.085, s * 0.085, 0.03, 0.08); });
+    P(b, latheG("mwRobe", [[0.3, 0.12], [0.27, 0.35], [0.22, 0.65], [0.17, 0.95], [0.18, 1.15], [0.19, 1.3], [0.13, 1.42], [0.06, 1.48]], 16, 0.12), robe, 1, 1, 0.85);
+    bx(b, robeL, 0.12, 0.78, 0.02, 0, 0.56, 0.2, -0.13);
+    band(b, lth, 0.92, 0.99, 0.185, 0.16);
+    bx(b, lam(0xb08a40), 0.035, 0.04, 0.012, 0, 0.955, 0.16);
+    bx(b, lthD, 0.08, 0.09, 0.05, -0.15, 0.87, 0.1, 0, -0.5);
+    seg(b, scroll, [0.09, 0.9, 0.14], [0.21, 0.91, 0.07], 0.028); seg(b, scroll, [0.1, 0.85, 0.15], [0.21, 0.86, 0.09], 0.026);
+    el(b, vial, 0.025, 0.035, 0.025, -0.06, 0.88, 0.16);
+    P(b, latheG("mwShawl", [[0.25, 1.0], [0.23, 1.15], [0.2, 1.3], [0.12, 1.43]], 16, 0.1), robeD, 1, 1, 0.85);
+    el(b, mask, 0.025, 0.025, 0.012, 0, 1.36, 0.13);
+    var hd = grp(b, 0, 1.58, 0.02);
+    el(hd, robeD, 0.13, 0.15, 0.13, 0, 0.02, -0.03);
+    spk(hd, robeD, [0, 0.08, -0.1], [0, 0.04, -0.25], 0.06);
+    el(hd, skin, 0.075, 0.09, 0.07, 0, -0.02, 0.05);
+    el(hd, mask, 0.09, 0.035, 0.03, 0, 0.015, 0.1);
+    P(hd, gOct, mask, 0.02, 0.04, 0.02, 0, -0.005, 0.125);
+    sym(function (s) {
+      seg(hd, hair, [s * 0.065, 0.02, 0.06], [s * 0.08, -0.17, 0.04], 0.025, 0.012);
+      P(hd, gCone, mask, 0.035, 0.1, 0.012, s * 0.1, 0.045, 0.08, 0, 0, -s * 1.0);
+      el(hd, eye, 0.018, 0.012, 0.01, s * 0.035, 0.015, 0.128);
+      var an = grp(hd, s * 0.04, 0.05, 0.09); an.rotation.set(-0.15, 0, -s * 0.35);
+      seg(an, feath, [0, 0, 0], [0, 0.32, 0], 0.008);
+      el(an, feath, 0.045, 0.15, 0.01, 0, 0.18, 0);
+    });
+    u.wl = grp(b, -0.05, 1.33, -0.13); P(u.wl, gQuad, mothWingMat, 0.6, 0.85, 1, -0.28, -0.33, 0);
+    u.wr = grp(b, 0.05, 1.33, -0.13); P(u.wr, gQuad, mothWingMat, 0.6, 0.85, 1, 0.28, -0.33, 0, 0, Math.PI);
+    seg(b, robe, [0.19, 1.33, 0], [0.24, 1.06, 0.04], 0.055, 0.065);
+    seg(b, robe, [0.24, 1.06, 0.04], [0.25, 0.86, 0.1], 0.065, 0.085);
+    el(b, skin, 0.035, 0.045, 0.035, 0.25, 0.81, 0.11);
+    var w = u.weapon = grp(b, -0.19, 1.33, 0);
+    seg(w, robe, [0, 0, 0], [-0.05, -0.26, 0.05], 0.055, 0.065);
+    seg(w, robe, [-0.05, -0.26, 0.05], [-0.06, -0.3, 0.2], 0.06, 0.08);
+    el(w, skin, 0.035, 0.045, 0.035, -0.06, -0.31, 0.24);
+    seg(w, wood, [-0.06, -1.3, 0.22], [-0.06, 0.5, 0.25], 0.022, 0.018);
+    [-0.95, -0.55, -0.05, 0.3].forEach(function (y, i) { eo(w, wood, 0.03, 0.045, 0.03, -0.06 + (i % 2 ? 0.006 : -0.006), y, 0.23 + (y + 1.3) * 0.016); });
+    for (var k = 0; k < 3; k++) { var a = k / 3 * TAU + 0.4, ca = Math.cos(a), sa = Math.sin(a);
+      tube(w, wood, "mwClaw" + k, [[-0.06 + ca * 0.015, 0.48, 0.25 + sa * 0.015], [-0.06 + ca * 0.08, 0.6, 0.25 + sa * 0.08], [-0.06 + ca * 0.07, 0.76, 0.25 + sa * 0.07], [-0.06 + ca * 0.015, 0.86, 0.25 + sa * 0.015]], 0.02, 0.006, 8, 5); }
+    el(w, glow, 0.05, 0.08, 0.05, -0.06, 0.67, 0.25);
+    el(w, halo, 0.085, 0.12, 0.085, -0.06, 0.67, 0.25);
     return g;
   },
   gravewight: function () {
-    var g = baseG(0.6), u = g.userData, gH = MG.sph || (MG.sph = new THREE.SphereGeometry(1, 22, 16));
-    var cloak = lam(0x2a3430), cloakD = lam(0x1a221f), bone = lam(0xd8d4c0), glow = bas(0x7fffa0), iron = lam(0x5a5e5a);
-    if (!MG.wCloak) { var cp = []; for (var k = 0; k <= 12; k++) { var t = k / 12; cp.push(new THREE.Vector2(0.15 + 0.85 * Math.pow(t, 0.8) * (1 - 0.15 * Math.sin(t * 9)), 1 - t)); } MG.wCloak = new THREE.LatheGeometry(cp, 18); }
-    u.body = grp(g, 0, 0, 0);
-    P(u.body, MG.wCloak, cloak, 0.22, 0.55, 0.2, 0, 0.18, 0);
-    for (var tt = 0; tt < 9; tt++) { var ta = tt / 9 * TAU; P(u.body, gCone, cloakD, 0.05, 0.16, 0.03, Math.cos(ta) * 0.19, 0.14, Math.sin(ta) * 0.18, Math.PI, ta, 0); }
-    P(u.body, gH, cloak, 0.17, 0.12, 0.15, 0, 0.66, -0.01);
-    var hd = grp(u.body, 0, 0.8, 0.03);
-    P(hd, gConeB, cloakD, 0.14, 0.26, 0.15, 0, -0.06, -0.02, -0.2);
-    P(hd, gH, cloak, 0.13, 0.13, 0.13, 0, 0, 0);
-    P(hd, gH, bas(0x0a0f0c), 0.09, 0.1, 0.06, 0, -0.01, 0.08);
-    P(hd, gH, glow, 0.022, 0.018, 0.015, -0.035, 0.01, 0.13); P(hd, gH, glow, 0.022, 0.018, 0.015, 0.035, 0.01, 0.13);
-    P(hd, gH, bone, 0.04, 0.02, 0.03, 0, -0.06, 0.12);
-    P(u.body, gTorus, iron, 0.09, 0.09, 0.1, 0, 0.62, 0.02, Math.PI / 2 + 0.3);
-    for (var ch = 0; ch < 4; ch++) P(u.body, gTorus, iron, 0.025, 0.025, 0.04, -0.12 + ch * 0.02, 0.5 - ch * 0.06, 0.12, 0, ch, 0);
-    P(u.body, gH, bone, 0.04, 0.04, 0.04, -0.21, 0.45, 0.1); for (var fi = 0; fi < 3; fi++) P(u.body, gCone, bone, 0.01, 0.08, 0.01, -0.22 + fi * 0.015, 0.4, 0.13, 2.6, 0, 0);
-    var w = u.weapon = grp(u.body, 0.2, 0.48, 0.1);
-    P(w, gH, bone, 0.04, 0.04, 0.04);
-    P(w, gCylB, lam(0x3a2e22), 0.014, 0.5, 0.014, 0, -0.15, 0.02);
-    P(w, gBoxC, iron, 0.02, 0.04, 0.24, 0, 0.35, 0.1, -0.3);
-    P(w, gCone, iron, 0.02, 0.12, 0.03, 0, 0.3, 0.24, 2.1);
-    u.orbit = grp(u.body, 0, 0.4, 0);
-    for (var wi = 0; wi < 3; wi++) { var wa = wi / 3 * TAU; P(u.orbit, gSphLo, bas(0x9fffc0, true), 0.025, 0.025, 0.025, Math.cos(wa) * 0.32, Math.sin(wi * 2) * 0.1, Math.sin(wa) * 0.32); }
+    var g = baseG(0.55), u = g.userData, b = grp(g); b.scale.setScalar(0.4);
+    var clk = lam(0x2c3034), clkD = lam(0x1c1f22), bone = lam(0xc8dcd4, 0x0e2a28), boneH = lam(0xd8cdb0), iron = lam(0x484c50),
+      glow = bas(0x7ff6e6), wisp = bas(0x40d8c8, true), wisp2 = bas(0x8afff0, true), dark = bas(0x05080a), blade = bas(0x6fe8dc), bladeH = bas(0x9ffff4, true);
+    for (var i = 0; i < 7; i++) { var a = i / 7 * TAU; P(b, flameG(), i % 2 ? wisp : wisp2, 0.08, 0.36, 0.08, Math.cos(a) * 0.14, 0.44, Math.sin(a) * 0.12, Math.PI + Math.cos(a) * 0.25, 0, Math.sin(a) * 0.25); }
+    P(b, flameG(), wisp, 0.17, 0.46, 0.15, 0, 0.5, 0, Math.PI);
+    P(b, latheG("gwRobe", [[0.28, 0.66], [0.25, 0.85], [0.2, 1.05], [0.19, 1.25], [0.22, 1.45], [0.25, 1.6], [0.12, 1.72], [0.06, 1.76]], 16, 0.28), clk, 1, 1, 0.85);
+    P(b, latheG("gwMantle", [[0.32, 1.2], [0.29, 1.4], [0.24, 1.6], [0.12, 1.74]], 16, 0.16), clkD, 1, 1, 0.9);
+    for (var c = 0; c < 12; c++) { var cc = c / 12 * TAU; P(b, gLink, iron, 0.03, 0.038, 0.03, Math.cos(cc) * 0.205, 1.08 + Math.sin(cc * 2) * 0.02, Math.sin(cc) * 0.175, 0, -cc + (c % 2) * 1.57, 0); }
+    chain(b, iron, [0.16, 1.05, 0.12], [0.21, 0.55, 0.19], 9, 0.022);
+    chain(b, iron, [-0.18, 1.05, 0.1], [-0.26, 0.62, 0.13], 8, 0.022);
+    var hd = grp(b, 0, 1.86, 0.03);
+    el(hd, clkD, 0.16, 0.18, 0.17, 0, 0.01, -0.02);
+    spk(hd, clkD, [0, 0.1, -0.08], [0, 0.2, -0.2], 0.07);
+    P(hd, gTorus, clk, 0.11, 0.135, 0.3, 0, -0.01, 0.12);
+    el(hd, dark, 0.11, 0.13, 0.05, 0, -0.01, 0.11);
+    el(hd, bone, 0.085, 0.1, 0.08, 0, 0.0, 0.1);
+    eo(hd, dark, 0.014, 0.02, 0.008, 0, -0.03, 0.178);
+    bx(hd, bone, 0.085, 0.035, 0.04, 0, -0.08, 0.14);
+    for (var tt = -2; tt <= 2; tt++) bx(hd, dark, 0.003, 0.03, 0.01, tt * 0.016, -0.075, 0.16);
+    sym(function (s) { el(hd, dark, 0.03, 0.026, 0.012, s * 0.035, 0.015, 0.17); el(hd, glow, 0.02, 0.016, 0.01, s * 0.035, 0.015, 0.178); });
+    sym(function (s) { seg(b, clk, [s * 0.24, 1.55, 0], [s * 0.3, 1.32, 0.06], 0.07, 0.09); });
+    var w = u.weapon = grp(b, 0, 1.28, 0.12);
+    seg(w, clk, [-0.3, 0.04, -0.06], [-0.2, -0.07, 0.1], 0.085, 0.11);
+    P(w, gCone, clkD, 0.07, 0.16, 0.02, -0.22, -0.16, 0.08, Math.PI);
+    el(w, bone, 0.035, 0.03, 0.04, -0.18, -0.1, 0.16);
+    seg(w, clk, [0.3, 0.04, -0.06], [0.17, 0.1, 0.12], 0.085, 0.11);
+    P(w, gCone, clkD, 0.07, 0.16, 0.02, 0.2, 0.0, 0.12, Math.PI);
+    el(w, bone, 0.035, 0.03, 0.04, 0.14, 0.12, 0.17);
+    seg(w, boneH, [-0.5, -0.32, 0.15], [0.6, 0.44, 0.18], 0.024);
+    el(w, boneH, 0.04, 0.04, 0.04, -0.5, -0.32, 0.15); el(w, boneH, 0.035, 0.035, 0.035, -0.05, -0.01, 0.162); el(w, boneH, 0.035, 0.035, 0.035, 0.35, 0.27, 0.173);
+    var bl = grp(w, 0.58, 0.43, 0.18); bl.scale.z = 0.3;
+    tube(bl, blade, "gwBlade", [[0, 0, 0], [0.14, 0.13, 0], [0.3, 0.12, 0], [0.42, -0.04, 0], [0.42, -0.24, 0]], 0.065, 0.006, 14, 6);
+    tube(bl, bladeH, "gwBladeH", [[0, 0, 0], [0.14, 0.13, 0], [0.3, 0.12, 0], [0.42, -0.04, 0], [0.42, -0.24, 0]], 0.09, 0.012, 14, 6);
+    el(w, boneH, 0.05, 0.05, 0.05, 0.6, 0.44, 0.18);
+    chain(w, iron, [0.12, 0.13, 0.19], [0.15, -0.35, 0.21], 8, 0.02);
+    u.orbit = grp(b, 0, 1.0, 0);
+    for (var wi = 0; wi < 3; wi++) { var wa = wi / 3 * TAU; eo(u.orbit, wisp2, 0.05, 0.05, 0.05, Math.cos(wa) * 0.6, Math.sin(wi * 2) * 0.2, Math.sin(wa) * 0.6); }
     return g;
   },
   cindermonk: function () {
-    var g = baseG(0.55), u = g.userData, gH = MG.sph || (MG.sph = new THREE.SphereGeometry(1, 22, 16));
-    var robe = lam(0x9a5a22), robeD = lam(0x6a3a16), sash = lam(0xd8b050), skin = lam(0xb88a6a), bead = lam(0x4a2a1a), brass = lam(0xc9a040);
-    if (!MG.mRobe) { var rp = []; for (var k = 0; k <= 10; k++) { var t = k / 10; rp.push(new THREE.Vector2(0.6 + 0.4 * Math.pow(1 - t, 1.3), t)); } rp.push(new THREE.Vector2(0.01, 1)); MG.mRobe = new THREE.LatheGeometry(rp, 20); }
-    u.body = P(g, MG.mRobe, robe, 0.2, 0.52, 0.19, 0, 0.01, 0);
-    P(g, gTorus, robeD, 0.2, 0.2, 0.25, 0, 0.03, 0, Math.PI / 2);
-    P(g, gTorus, sash, 0.135, 0.135, 0.2, 0, 0.36, 0, Math.PI / 2);
-    P(g, gBoxC, sash, 0.05, 0.18, 0.02, 0.06, 0.26, 0.14, 0.1);
-    P(g, gH, robe, 0.14, 0.11, 0.12, 0, 0.55, 0);
-    P(g, gBoxC, robeD, 0.05, 0.3, 0.02, -0.06, 0.52, 0.11, 0, 0, 0.5);
-    var hd = grp(g, 0, 0.72, 0.02);
-    P(hd, gH, skin, 0.1, 0.11, 0.1);
-    P(hd, gH, robeD, 0.14, 0.13, 0.14, 0, 0.02, -0.03);
-    P(hd, gH, skin, 0.03, 0.025, 0.03, 0, -0.01, 0.1);
-    P(hd, gBoxC, lam(0x2a1a10), 0.03, 0.008, 0.01, -0.035, 0.03, 0.095); P(hd, gBoxC, lam(0x2a1a10), 0.03, 0.008, 0.01, 0.035, 0.03, 0.095);
-    P(hd, gH, bas(0xffc050), 0.015, 0.015, 0.01, 0, 0.08, 0.095);
-    for (var b = 0; b < 10; b++) { var ba = b / 10 * TAU; P(g, gSphLo, bead, 0.018, 0.018, 0.018, Math.cos(ba) * 0.1, 0.56 - Math.abs(Math.sin(ba / 2)) * 0.12, 0.08 + Math.sin(ba) * 0.04); }
-    P(g, gH, robe, 0.05, 0.05, 0.05, -0.15, 0.45, 0.08); P(g, gH, skin, 0.035, 0.035, 0.035, -0.16, 0.38, 0.12);
-    var w = u.weapon = grp(g, 0.16, 0.44, 0.08);
-    P(w, gH, skin, 0.035, 0.035, 0.035);
-    for (var c = 0; c < 4; c++) P(w, gTorus, brass, 0.012, 0.012, 0.02, 0, -0.04 - c * 0.04, 0.02, 0, c, 0);
-    P(w, gH, brass, 0.06, 0.07, 0.06, 0, -0.22, 0.03);
-    P(w, gCyl, brass, 0.03, 0.03, 0.03, 0, -0.15, 0.03);
-    P(w, gH, bas(0xffa040, true), 0.035, 0.035, 0.035, 0, -0.22, 0.07);
-    u.orbit = grp(g, 0, 0.6, 0);
-    P(u.orbit, gSphLo, bas(0xffd890, true), 0.02, 0.02, 0.02, 0.3, 0.1, 0); P(u.orbit, gSphLo, bas(0xffd890, true), 0.015, 0.015, 0.015, -0.3, 0.2, 0);
+    var g = baseG(0.5), u = g.userData, b = grp(g); b.scale.setScalar(0.42);
+    var robe = lam(0x6a625a), robeD = lam(0x4c453f), tab = lam(0x8a3226), tabD = lam(0x642220), rope = lam(0xb49a6c), skin = lam(0xc8987a), skinD = lam(0xa87a5e),
+      bead = lam(0x6a4a30), brass = lam(0xb88e44, 0x201200), iron = lam(0x3a3634), sole = lam(0x5a3a24), mark = bas(0xc0402a), flame = bas(0xffa030, true), flameY = bas(0xffd870, true), ember = bas(0xffc060), fl = flameG(), dark = bas(0x1a0c08);
+    sym(function (s) { el(b, skin, 0.045, 0.03, 0.09, s * 0.1, 0.035, 0.12); bx(b, sole, 0.1, 0.015, 0.2, s * 0.1, 0.008, 0.12); bx(b, sole, 0.1, 0.012, 0.02, s * 0.1, 0.05, 0.13); });
+    P(b, latheG("mkRobe", [[0.34, 0.06], [0.31, 0.35], [0.26, 0.7], [0.22, 1.0], [0.23, 1.2], [0.25, 1.38], [0.2, 1.5], [0.09, 1.58]], 16, 0.08), robe, 1, 1, 0.8);
+    bx(b, tab, 0.2, 0.95, 0.02, 0, 0.62, 0.235, -0.1);
+    sym(function (s) { P(b, gCone, tab, 0.05, 0.1, 0.01, s * 0.05, 0.12, 0.285, Math.PI - 0.1); });
+    bx(b, tabD, 0.2, 0.7, 0.02, 0, 0.75, -0.215, 0.1);
+    band(b, rope, 0.97, 1.03, 0.235, 0.195);
+    el(b, rope, 0.035, 0.03, 0.03, 0.06, 0.98, 0.2);
+    seg(b, rope, [0.06, 0.97, 0.2], [0.1, 0.62, 0.25], 0.015); seg(b, rope, [0.05, 0.97, 0.2], [0.03, 0.66, 0.25], 0.015);
+    eo(b, rope, 0.025, 0.04, 0.025, 0.1, 0.6, 0.25); eo(b, rope, 0.025, 0.04, 0.025, 0.03, 0.64, 0.25);
+    el(b, robeD, 0.2, 0.09, 0.17, 0, 1.5, -0.02);
+    el(b, robeD, 0.15, 0.16, 0.09, 0, 1.58, -0.13);
+    sym(function (s) { el(b, robe, 0.1, 0.08, 0.1, s * 0.22, 1.42, 0); });
+    seg(b, skin, [0, 1.5, 0.02], [0, 1.64, 0.03], 0.05);
+    for (var k = 0; k < 15; k++) { var t = k / 14; eo(b, bead, 0.022, 0.022, 0.022, 0.15 * Math.cos(Math.PI * t), 1.49 - 0.17 * Math.sin(Math.PI * t), 0.15 + 0.06 * Math.sin(Math.PI * t)); }
+    P(b, gCyl, brass, 0.045, 0.012, 0.045, 0, 1.27, 0.215, Math.PI / 2 - 0.2); P(b, gCyl, tab, 0.022, 0.014, 0.022, 0, 1.27, 0.218, Math.PI / 2 - 0.2);
+    for (var k2 = 0; k2 < 9; k2++) eo(b, bead, 0.02, 0.02, 0.02, 0.17 + k2 * 0.005, 0.96 - k2 * 0.04, 0.13 + k2 * 0.004);
+    var hd = grp(b, 0, 1.72, 0.03);
+    el(hd, skin, 0.095, 0.115, 0.105);
+    el(hd, skin, 0.075, 0.05, 0.07, 0, -0.075, 0.03);
+    P(hd, gOct, skinD, 0.018, 0.035, 0.03, 0, -0.02, 0.1);
+    bx(hd, mark, 0.012, 0.04, 0.005, 0, 0.06, 0.1);
+    sym(function (s) { bx(hd, lam(0x5a3a2a), 0.035, 0.008, 0.01, s * 0.035, 0.02, 0.095, 0, 0, s * 0.15); eo(hd, dark, 0.01, 0.007, 0.006, s * 0.035, 0.005, 0.1); el(hd, skinD, 0.018, 0.035, 0.015, s * 0.095, -0.01, 0); });
+    bx(hd, skinD, 0.04, 0.006, 0.006, 0, -0.07, 0.098);
+    /* raised right hand with the hanging censer */
+    seg(b, robe, [-0.23, 1.42, 0], [-0.34, 1.16, 0.08], 0.065, 0.08);
+    el(b, robe, 0.08, 0.08, 0.08, -0.34, 1.16, 0.08);
+    seg(b, robe, [-0.34, 1.16, 0.08], [-0.33, 1.37, 0.13], 0.085, 0.12);
+    seg(b, skin, [-0.33, 1.32, 0.12], [-0.32, 1.46, 0.15], 0.03, 0.028);
+    el(b, skin, 0.045, 0.065, 0.02, -0.32, 1.5, 0.16);
+    for (var fi = 0; fi < 4; fi++) seg(b, skin, [-0.35 + fi * 0.02, 1.54, 0.16], [-0.355 + fi * 0.022, 1.6 - Math.abs(fi - 1.5) * 0.01, 0.16], 0.009);
+    seg(b, skin, [-0.28, 1.49, 0.16], [-0.26, 1.53, 0.17], 0.01);
+    seg(b, iron, [-0.33, 1.42, 0.15], [-0.42, 0.72, 0.2], 0.006); seg(b, iron, [-0.33, 1.42, 0.15], [-0.4, 0.72, 0.17], 0.006);
+    P(b, latheG("mkCen", [[0.001, -0.06], [0.05, -0.05], [0.07, 0.0], [0.06, 0.04], [0.04, 0.05]], 10), brass, 1, 1, 1, -0.41, 0.64, 0.19);
+    P(b, gCone, brass, 0.05, 0.06, 0.05, -0.41, 0.72, 0.19);
+    P(b, fl, flameY, 0.03, 0.05, 0.03, -0.41, 0.7, 0.19);
+    /* left arm and brazier staff */
+    var w = u.weapon = grp(b, 0.23, 1.42, 0);
+    seg(w, robe, [0, 0, 0], [0.07, -0.25, 0.06], 0.065, 0.08);
+    seg(w, robe, [0.07, -0.25, 0.06], [0.1, -0.32, 0.22], 0.08, 0.11);
+    el(w, skin, 0.04, 0.045, 0.04, 0.11, -0.33, 0.27);
+    seg(w, iron, [0.12, -1.4, 0.27], [0.12, 0.5, 0.27], 0.022);
+    [-1.0, -0.5, 0.0, 0.42].forEach(function (y) { seg(w, brass, [0.12, y, 0.27], [0.12, y + 0.04, 0.27], 0.028); });
+    seg(w, iron, [0.12, 0.48, 0.27], [0.12, 0.52, 0.27], 0.07); seg(w, iron, [0.12, 0.72, 0.27], [0.12, 0.75, 0.27], 0.09);
+    for (var bb = 0; bb < 6; bb++) { var ba = bb / 6 * TAU, cs = Math.cos(ba), sn = Math.sin(ba);
+      seg(w, iron, [0.12 + cs * 0.065, 0.5, 0.27 + sn * 0.065], [0.12 + cs * 0.085, 0.74, 0.27 + sn * 0.085], 0.009);
+      spk(w, iron, [0.12 + cs * 0.085, 0.74, 0.27 + sn * 0.085], [0.12 + cs * 0.11, 0.84, 0.27 + sn * 0.11], 0.012); }
+    P(w, fl, flame, 0.075, 0.14, 0.075, 0.12, 0.69, 0.27);
+    P(w, fl, flameY, 0.045, 0.1, 0.045, 0.12, 0.66, 0.27);
+    P(w, fl, flame, 0.035, 0.08, 0.035, 0.1, 0.83, 0.26, 0, 0, 0.3);
+    eo(w, ember, 0.04, 0.035, 0.04, 0.12, 0.58, 0.27);
+    u.orbit = grp(b, 0, 1.3, 0);
+    eo(u.orbit, bas(0xffd890, true), 0.04, 0.04, 0.04, 0.6, 0.2, 0); eo(u.orbit, bas(0xffd890, true), 0.03, 0.03, 0.03, -0.6, 0.4, 0);
     return g;
   },
   bonewarden: function () {
-    var g = baseG(0.75), u = g.userData, bone = lam(0xe6dfcc), iron = lam(0x3a3f46);
-    P(g, gCyl, bone, 0.04, 0.2, 0.04, -0.09, 0.1, 0); P(g, gCyl, bone, 0.04, 0.2, 0.04, 0.09, 0.1, 0);
-    P(g, gBoxC, iron, 0.26, 0.08, 0.16, 0, 0.22, 0);
-    u.body = P(g, gSph, bone, 0.19, 0.2, 0.14, 0, 0.42, 0);
-    P(g, gBoxC, iron, 0.34, 0.1, 0.2, 0, 0.55, 0);
-    P(g, gSph, lam(0xefe9d8), 0.13, 0.14, 0.14, 0, 0.72, 0.03);
-    P(g, gBoxC, bone, 0.12, 0.04, 0.08, 0, 0.62, 0.08);
-    P(g, gSphLo, bas(0x5fe0ff), 0.03, 0.03, 0.03, -0.05, 0.74, 0.15);
-    P(g, gSphLo, bas(0x5fe0ff), 0.03, 0.03, 0.03, 0.05, 0.74, 0.15);
-    P(g, gCyl, iron, 0.14, 0.05, 0.14, 0, 0.83, 0.02);
-    P(g, gCone, bone, 0.03, 0.14, 0.03, -0.13, 0.88, 0, 0, 0, 0.7);
-    P(g, gCone, bone, 0.03, 0.14, 0.03, 0.13, 0.88, 0, 0, 0, -0.7);
-    P(g, gBoxC, lam(0x4a3a2e), 0.05, 0.34, 0.26, -0.27, 0.44, 0.06);
-    P(g, gSphLo, iron, 0.05, 0.05, 0.05, -0.3, 0.44, 0.06);
-    var w = u.weapon = grp(g, 0.26, 0.48, 0.04);
-    P(w, gCylB, bone, 0.04, 0.4, 0.04);
-    P(w, gSphLo, bone, 0.08, 0.08, 0.08, 0, 0.4, 0);
+    var g = baseG(0.6), u = g.userData, b = grp(g); b.scale.setScalar(0.4);
+    var bone = lam(0xe2d8bc), boneD = lam(0xb8ac90), iron = lam(0x6a5a4c), ironD = lam(0x4a3e34), wood = lam(0x6a4a2c), mail = lam(0x5a5650), lth = lam(0x5a3e28), eye = bas(0x5fe8ff), dark = bas(0x0a0806);
+    sym(function (s) {
+      seg(b, bone, [s * 0.1, 0.95, 0], [s * 0.12, 0.55, 0.03], 0.035, 0.03);
+      seg(b, bone, [s * 0.12, 0.5, 0.03], [s * 0.12, 0.12, 0.0], 0.03, 0.025);
+      seg(b, ironD, [s * 0.12, 0.42, 0.03], [s * 0.12, 0.1, 0.01], 0.06, 0.055);
+      el(b, iron, 0.065, 0.06, 0.06, s * 0.12, 0.53, 0.05);
+      el(b, ironD, 0.06, 0.04, 0.11, s * 0.12, 0.04, 0.05);
+    });
+    P(b, latheG("bwSkirt", [[0.22, 0.62], [0.19, 0.85], [0.16, 1.0]], 12, 0.08), mail, 1, 1, 0.8);
+    band(b, lth, 0.97, 1.04, 0.17, 0.14);
+    bx(b, iron, 0.06, 0.05, 0.015, 0, 1.0, 0.14);
+    seg(b, boneD, [0, 1.0, -0.04], [0, 1.4, -0.06], 0.03);
+    for (var r = 0; r < 4; r++) { var y = 1.15 + r * 0.07, rw = 0.13 + Math.sin((r + 1) / 5 * Math.PI) * 0.03; P(b, gTorus, bone, rw, rw * 0.75, 0.3, 0, y, -0.01, Math.PI / 2); }
+    bx(b, bone, 0.03, 0.22, 0.02, 0, 1.25, 0.11);
+    sym(function (s) {
+      el(b, iron, 0.12, 0.08, 0.12, s * 0.2, 1.47, 0, 0, 0, s * 0.3);
+      elSpike(b, ironD, [s * 0.2, 1.47, 0], [0.12, 0.08, 0.12], [s * 0.5, 1, 0], 0.09, 0.025);
+      elSpike(b, ironD, [s * 0.2, 1.47, 0], [0.12, 0.08, 0.12], [s * 1, 0.5, 0.2], 0.07, 0.022);
+    });
+    var hd = grp(b, 0, 1.65, 0.02);
+    el(hd, bone, 0.09, 0.1, 0.1);
+    bx(hd, bone, 0.08, 0.04, 0.06, 0, -0.09, 0.04);
+    sym(function (s) { el(hd, dark, 0.025, 0.022, 0.01, s * 0.035, 0.0, 0.09); el(hd, eye, 0.014, 0.012, 0.008, s * 0.035, 0.0, 0.097); });
+    el(hd, iron, 0.105, 0.075, 0.11, 0, 0.05, -0.01);
+    sym(function (s) { tube(hd, bone, "bwHorn" + s, [[s * 0.09, 0.08, 0], [s * 0.15, 0.15, 0], [s * 0.15, 0.24, -0.02], [s * 0.11, 0.3, -0.03]], 0.03, 0.005, 8, 5); });
+    spk(hd, ironD, [0, 0.11, 0], [0, 0.2, -0.02], 0.025);
+    seg(b, bone, [0.22, 1.45, 0], [0.27, 1.12, 0.06], 0.028);
+    seg(b, bone, [0.27, 1.12, 0.06], [0.28, 1.0, 0.2], 0.025);
+    var sh = grp(b, 0.32, 1.05, 0.22); sh.rotation.y = 0.3;
+    bx(sh, wood, 0.32, 0.46, 0.03, 0, 0, 0);
+    seg(sh, bone, [-0.16, -0.23, 0.03], [-0.16, 0.25, 0.03], 0.022); seg(sh, bone, [0.16, -0.23, 0.03], [0.16, 0.25, 0.03], 0.022);
+    seg(sh, bone, [-0.17, 0.23, 0.03], [0.17, 0.23, 0.03], 0.02); seg(sh, bone, [-0.17, -0.23, 0.03], [0.17, -0.23, 0.03], 0.02);
+    seg(sh, bone, [0, -0.2, 0.035], [0, 0.2, 0.035], 0.02);
+    sym(function (s) { el(sh, bone, 0.035, 0.035, 0.035, s * 0.16, 0.24, 0.03); el(sh, bone, 0.035, 0.035, 0.035, s * 0.16, -0.24, 0.03); });
+    P(sh, gOct, iron, 0.05, 0.06, 0.03, 0, 0.02, 0.05);
+    var w = u.weapon = grp(b, -0.22, 1.45, 0);
+    seg(w, bone, [0, 0, 0], [-0.05, -0.33, 0.06], 0.028); seg(w, bone, [-0.05, -0.33, 0.06], [-0.06, -0.42, 0.22], 0.025);
+    el(w, bone, 0.035, 0.035, 0.035, -0.06, -0.43, 0.24);
+    seg(w, bone, [-0.06, -0.62, 0.2], [-0.06, -0.12, 0.3], 0.025);
+    el(w, ironD, 0.07, 0.07, 0.07, -0.06, -0.1, 0.31);
+    ringSpikes(w, iron, [-0.06, -0.62, 0.2], [-0.06, -0.1, 0.31], 1, 7, 0.06, 0.06, 0.018, 0);
+    spk(w, iron, [-0.06, -0.06, 0.31], [-0.06, 0.04, 0.32], 0.018);
     return g;
   },
   ashdrake: function () {
-    var g = baseG(1.0), u = g.userData, gH = MG.sph || (MG.sph = new THREE.SphereGeometry(1, 22, 16));
-    var hide = lam(0x3a1c18), hideL = lam(0x52281e), hideD = lam(0x2a120e), glow = lam(0xff6a1a, 0x8a2a00), horn = lam(0xcfc4b0), spike = lam(0x6a2a1e);
-    u.body = P(g, gH, hide, 0.25, 0.21, 0.4, 0, 0.42, 0);
-    P(g, gH, hideL, 0.2, 0.16, 0.2, 0, 0.47, 0.18);
-    for (var bp = 0; bp < 5; bp++) P(g, gH, glow, 0.15 - bp * 0.012, 0.05, 0.075, 0, 0.27 + bp * 0.012, 0.25 - bp * 0.12);
-    for (var lg = 0; lg < 4; lg++) {
-      var sx = lg < 2 ? -1 : 1, fr = lg % 2 === 1, z0 = fr ? 0.22 : -0.22;
-      P(g, gH, hide, 0.1, 0.13, 0.12, sx * 0.19, 0.31, z0);
-      P(g, gCyl, hideD, 0.05, 0.16, 0.05, sx * 0.21, 0.13, z0 + (fr ? 0.02 : -0.03), fr ? -0.15 : 0.2);
-      P(g, gH, hideD, 0.07, 0.035, 0.09, sx * 0.21, 0.03, z0 + 0.03);
-      for (var c = -1; c <= 1; c++) P(g, gCone, horn, 0.015, 0.06, 0.015, sx * 0.21 + c * 0.03, 0.025, z0 + 0.12, Math.PI / 2);
-    }
-    if (!MG.dkNeck) { MG.dkNeck = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0.5, 0.25), new THREE.Vector3(0, 0.62, 0.38), new THREE.Vector3(0, 0.72, 0.47)]), 10, 0.075, 10);
-      var tp = []; for (var q = 0; q <= 8; q++) tp.push(new THREE.Vector3(Math.sin(q * 0.6) * 0.06, 0.42 - q * 0.02 + Math.sin(q * 0.4) * 0.03, -0.32 - q * 0.08)); MG.dkTail = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(tp), 16, 0.07, 8);
-      var pa = MG.dkTail.attributes.position, uv = MG.dkTail.attributes.uv; for (var vi = 0; vi < pa.count; vi++) { var f = 1 - uv.getX(vi) * 0.8, cpt = MG.dkTail.parameters.path.getPointAt(uv.getX(vi)); pa.setXYZ(vi, cpt.x + (pa.getX(vi) - cpt.x) * f, cpt.y + (pa.getY(vi) - cpt.y) * f, cpt.z + (pa.getZ(vi) - cpt.z) * f); } MG.dkTail.computeVertexNormals(); }
-    P(g, MG.dkNeck, hide, 1, 1, 1);
-    P(g, MG.dkTail, hide, 1, 1, 1);
-    P(g, gCone, spike, 0.07, 0.12, 0.02, 0.05, 0.3, -1.0, -Math.PI / 2 - 0.2);
-    for (var sp2 = 0; sp2 < 9; sp2++) { var zz = 0.4 - sp2 * 0.13; P(g, gCone, spike, 0.03, 0.11 - sp2 * 0.008, 0.03, 0, (sp2 < 2 ? 0.66 + sp2 * 0.06 : 0.62 - (sp2 - 2) * 0.04), zz + (sp2 < 2 ? 0.05 : 0), -0.4); }
-    var w = u.weapon = grp(g, 0, 0.74, 0.5);
-    P(w, gH, hide, 0.1, 0.085, 0.12, 0, 0, -0.02);
-    P(w, gH, hideL, 0.07, 0.05, 0.11, 0, -0.01, 0.1);
-    P(w, gH, hideD, 0.065, 0.03, 0.1, 0, -0.06, 0.08);
-    for (var tth = -1; tth <= 1; tth += 2) for (var tk = 0; tk < 3; tk++) P(w, gCone, horn, 0.01, 0.03, 0.01, tth * 0.045, -0.04, 0.05 + tk * 0.04, Math.PI);
-    P(w, gConeB, bas(0xff8a2a, true), 0.035, 0.08, 0.035, 0, -0.04, 0.18, Math.PI / 2);
-    for (var e2 = -1; e2 <= 1; e2 += 2) {
-      P(w, gH, bas(0xffd34a), 0.025, 0.02, 0.02, e2 * 0.06, 0.03, 0.07);
-      P(w, gH, hideD, 0.035, 0.012, 0.03, e2 * 0.055, 0.055, 0.07, 0, 0, e2 * 0.3);
-      P(w, gCone, horn, 0.025, 0.14, 0.025, e2 * 0.06, 0.08, -0.08, -0.9, 0, -e2 * 0.25);
-      P(w, gCone, horn, 0.014, 0.07, 0.014, e2 * 0.09, 0.02, -0.05, -1.2, 0, -e2 * 0.8);
-      P(w, gSphLo, bas(0x2a0a00), 0.008, 0.008, 0.008, e2 * 0.02, 0.0, 0.205);
-    }
-    u.wl = grp(g, -0.14, 0.6, 0); P(u.wl, gPlane, drakeWingMat, 0.5, 1, 0.36, -0.25, 0, 0);
-    P(u.wl, gCyl, hideD, 0.018, 0.5, 0.018, -0.25, 0.01, 0.17, 0, 0, Math.PI / 2); P(u.wl, gCone, horn, 0.015, 0.05, 0.015, -0.5, 0.01, 0.17, 0, 0, Math.PI / 2);
-    u.wr = grp(g, 0.14, 0.6, 0); P(u.wr, gPlane, drakeWingMat, 0.5, 1, 0.36, 0.25, 0, 0, 0, Math.PI);
-    P(u.wr, gCyl, hideD, 0.018, 0.5, 0.018, 0.25, 0.01, 0.17, 0, 0, Math.PI / 2); P(u.wr, gCone, horn, 0.015, 0.05, 0.015, 0.5, 0.01, 0.17, 0, 0, -Math.PI / 2);
-    u.drakeWings = true;
+    var g = baseG(0.9), u = g.userData, b = grp(g); b.scale.setScalar(0.42);
+    var sc = lam(0x3c3836), scD = lam(0x2a2726), scL = lam(0x54504c), belly = lam(0xe86a24, 0x8a2806), throat = lam(0xff8a30, 0xb04210), horn = lam(0xa89c88), hornD = lam(0x6e6458),
+      spikeM = lam(0x2e2a28), eye = bas(0xffb030), mouth = bas(0xff7a20), dark = bas(0x140808);
+    el(b, sc, 0.32, 0.3, 0.52, 0, 0.68, -0.02);
+    el(b, sc, 0.3, 0.33, 0.3, 0, 0.78, 0.32);
+    [[0.5, 0.56], [0.38, 0.48], [0.24, 0.42], [0.1, 0.39], [-0.05, 0.38], [-0.2, 0.39], [-0.34, 0.43]].forEach(function (p, k) { el(b, belly, 0.2 - k * 0.014, 0.05, 0.075, 0, p[1], p[0], -0.3 + k * 0.1); });
+    sym(function (s) {
+      el(b, sc, 0.13, 0.17, 0.14, s * 0.26, 0.72, 0.36);
+      seg(b, sc, [s * 0.27, 0.68, 0.38], [s * 0.3, 0.42, 0.44], 0.1, 0.08);
+      spk(b, hornD, [s * 0.3, 0.42, 0.42], [s * 0.32, 0.4, 0.3], 0.03);
+      seg(b, scD, [s * 0.3, 0.42, 0.44], [s * 0.29, 0.1, 0.48], 0.075, 0.06);
+      el(b, scD, 0.08, 0.04, 0.1, s * 0.29, 0.04, 0.54);
+      for (var c = -1; c <= 1; c++) spk(b, horn, [s * 0.29 + c * 0.04, 0.035, 0.62], [s * 0.29 + c * 0.05, 0.0, 0.7], 0.016);
+      el(b, sc, 0.15, 0.22, 0.22, s * 0.28, 0.6, -0.3);
+      seg(b, sc, [s * 0.29, 0.5, -0.34], [s * 0.31, 0.28, -0.44], 0.1, 0.07);
+      seg(b, scD, [s * 0.31, 0.28, -0.44], [s * 0.31, 0.08, -0.32], 0.065, 0.055);
+      el(b, scD, 0.08, 0.04, 0.1, s * 0.31, 0.04, -0.25);
+      for (var c2 = -1; c2 <= 1; c2++) spk(b, horn, [s * 0.31 + c2 * 0.04, 0.035, -0.17], [s * 0.31 + c2 * 0.05, 0.0, -0.1], 0.016);
+    });
+    tube(b, sc, "dkNeck2", [[0, 0.82, 0.4], [0, 0.98, 0.56], [0, 1.12, 0.66], [0, 1.2, 0.72]], 0.17, 0.11, 10, 8);
+    [[0.84, 0.54], [0.96, 0.64], [1.06, 0.72]].forEach(function (p) { el(b, throat, 0.08, 0.035, 0.06, 0, p[0], p[1] + 0.04, -0.8); });
+    tube(b, sc, "dkTail2", [[0, 0.68, -0.45], [0.04, 0.55, -0.75], [0.12, 0.35, -1.0], [0.22, 0.2, -1.2], [0.3, 0.14, -1.4]], 0.17, 0.02, 16, 8);
+    [[0, 1.06, 0.36], [0, 1.02, 0.18], [0, 1.0, 0.0], [0, 0.98, -0.18], [0, 0.92, -0.36], [0.02, 0.8, -0.6], [0.06, 0.64, -0.82], [0.13, 0.46, -1.04], [0.21, 0.32, -1.22]].forEach(function (p, k) {
+      spk(b, spikeM, p, [p[0], p[1] + 0.14 - k * 0.008, p[2] - 0.06], 0.045 - k * 0.003); });
+    [[0, 1.3, 0.6], [0, 1.18, 0.5]].forEach(function (p) { spk(b, spikeM, p, [p[0], p[1] + 0.1, p[2] - 0.08], 0.03); });
+    sym(function (s) { spk(b, spikeM, [0.3 + s * 0.04, 0.16, -1.38], [0.33 + s * 0.12, 0.2, -1.5], 0.03); });
+    spk(b, spikeM, [0.3, 0.14, -1.4], [0.36, 0.13, -1.56], 0.035);
+    var w = u.weapon = grp(b, 0, 1.24, 0.76); u.drakeWings = true;
+    el(w, sc, 0.13, 0.11, 0.15, 0, 0, 0);
+    el(w, sc, 0.09, 0.065, 0.15, 0, -0.025, 0.16);
+    el(w, scD, 0.085, 0.04, 0.14, 0, -0.09, 0.13);
+    el(w, mouth, 0.07, 0.018, 0.12, 0, -0.06, 0.15);
+    eo(w, dark, 0.012, 0.01, 0.01, 0.03, 0.0, 0.3); eo(w, dark, 0.012, 0.01, 0.01, -0.03, 0.0, 0.3);
+    spk(w, hornD, [0, 0.03, 0.24], [0, 0.09, 0.22], 0.018);
+    sym(function (s) {
+      for (var k = 0; k < 4; k++) spk(w, horn, [s * 0.06, -0.05, 0.09 + k * 0.05], [s * 0.062, -0.088, 0.09 + k * 0.05], 0.01);
+      el(w, scD, 0.05, 0.025, 0.07, s * 0.06, 0.05, 0.07, 0, 0, s * 0.3);
+      el(w, eye, 0.025, 0.017, 0.02, s * 0.075, 0.02, 0.09);
+      tube(w, horn, "dkHorn" + s, [[s * 0.06, 0.07, -0.04], [s * 0.1, 0.16, -0.12], [s * 0.13, 0.25, -0.24], [s * 0.12, 0.33, -0.34]], 0.045, 0.006, 8, 6);
+      spk(w, hornD, [s * 0.1, 0.02, -0.06], [s * 0.2, 0.06, -0.17], 0.025);
+      spk(w, hornD, [s * 0.1, -0.06, 0.0], [s * 0.19, -0.08, -0.07], 0.02);
+    });
+    sym(function (s) {
+      var wg = grp(b, s * 0.2, 0.98, 0.2); if (s < 0) u.wl = wg; else u.wr = wg;
+      var inn = grp(wg, 0, 0, 0); inn.rotation.set(0, s * 0.45, s * 0.85);
+      P(inn, gQuad, drakeWingMat, 0.9, 0.8, 1, s * 0.45, -0.36, 0, 0, s > 0 ? Math.PI : 0);
+      seg(inn, scD, [0, 0, 0.01], [s * 0.9, 0.0, 0.01], 0.035, 0.015);
+      spk(inn, horn, [s * 0.88, 0, 0.01], [s * 0.98, 0.05, 0.01], 0.02);
+      spk(inn, horn, [s * 0.3, 0.02, 0.01], [s * 0.33, 0.1, 0.01], 0.022);
+    });
     return g;
   },
   lantern: function () {
@@ -2535,7 +2809,7 @@ function spawnUnit(type, x, z, level, guard) {
     ko: false, prison: -1, cell: -1, carriedBy: 0, claimBy: 0, carryHero: 0, grab: 0, koT: 0, convert: 0, noCapture: false, converted: false
   };
   e.maxhp = Math.round(u.hp * lvlMul(e.level) * (u.side === "cr" ? cfg.crHpMul : 1)); e.hp = e.maxhp;
-  e.mesh = buildFromModel(type) || BUILD[type](); e.mesh.scale.setScalar(u.scale || 1); e.mesh.position.set(x, 0, z); scene.add(e.mesh);
+  e.mesh = buildFromModel(type) || makeUnit(type); e.mesh.scale.setScalar(u.scale || 1); e.mesh.position.set(x, 0, z); scene.add(e.mesh);
   e.bar = makeBar(u.side);
   ents.push(e); entById[e.id] = e;
   if (u.side === "cr") peakCr = Math.max(peakCr, countSide("cr"));
@@ -4717,16 +4991,16 @@ function updateEntityMeshes(dt, t) {
       ud.mixer.update(paused || overlayOpen() ? 0 : dt * Math.min(speed, 2));
     }
     if (ud.weapon) {
-      if (e.atkAnim > 0) { var a = 1 - e.atkAnim / 0.35; ud.weapon.rotation.x = U.drakeWings ? -Math.sin(a * Math.PI) * 0.5 : Math.sin(a * Math.PI) * 1.3; }
+      if (e.atkAnim > 0) { var a = 1 - e.atkAnim / 0.35; ud.weapon.rotation.x = (U.drakeWings || ud.drakeWings) ? -Math.sin(a * Math.PI) * 0.5 : Math.sin(a * Math.PI) * 1.3; }
       else if (e.st === "dig" || e.st === "hdig" || e.st === "train") ud.weapon.rotation.x = 0.4 + Math.sin(e.anim * 2.2) * 0.9;
       else if (e.st === "claim") ud.weapon.rotation.x = 0.2 + Math.abs(Math.sin(e.anim * 2.5)) * 0.5;
-      else ud.weapon.rotation.x = U.drakeWings ? 0 : 0.15 + (moving ? Math.sin(e.anim) * 0.2 : 0);
+      else ud.weapon.rotation.x = (U.drakeWings || ud.drakeWings) ? 0 : 0.15 + (moving ? Math.sin(e.anim) * 0.2 : 0);
     }
     if (ud.carry) { ud.carry.visible = e.carry > 0; if (e.carry > 0) { var cs2 = 0.6 + Math.min(1, e.carry / POCKET) * 0.7; ud.carry.scale.set(0.1 * cs2, 0.09 * cs2, 0.1 * cs2); } }
     if (ud.orbit) ud.orbit.rotation.y = t * 3 + e.id;
     if (ud.wl) {
-      var flap = U.drakeWings ? Math.sin(t * (moving ? 9 : 3) + e.id) * 0.5 : Math.sin(t * (moving ? 14 : 4) + e.id) * 0.5;
-      if (U.drakeWings) { ud.wl.rotation.z = 0.2 + flap; ud.wr.rotation.z = -0.2 - flap; }
+      var flap = (U.drakeWings || ud.drakeWings) ? Math.sin(t * (moving ? 9 : 3) + e.id) * 0.5 : Math.sin(t * (moving ? 14 : 4) + e.id) * 0.5;
+      if ((U.drakeWings || ud.drakeWings)) { ud.wl.rotation.z = 0.2 + flap; ud.wr.rotation.z = -0.2 - flap; }
       else { ud.wl.rotation.y = -0.4 - flap; ud.wr.rotation.y = 0.4 + flap; }
     }
     var showBar = !e.ko && (e.hp < e.maxhp - 0.5 || e === hoverEnt || foreign(e) || e === possessed);
@@ -5302,7 +5576,7 @@ function boot(data) {
   last = performance.now();
   requestAnimationFrame(frame);
 }
-window.__ed = { loose: function () { var t = 0, c = 0; for (var n = 0; n < N; n++) if (looseGold[n] > 0) { t += looseGold[n]; c++; } return Math.round(t) + " on " + c + " tiles"; }, totalGold: function () { return Math.round(totalGold()); }, rdbg: function () { var a = []; for (var n = 0; n < N; n++) if (rmark[n]) a.push((n % W) + "," + ((n / W) | 0) + ":" + tiles[n] + (fort[n] ? "f" : "")); return { pp: rv && rv.portalPath, marks: a.slice(0, 30), tile441: tiles[3 * W + 44], tile442: tiles[2 * W + 44], own442: owner[2 * W + 44] }; }, rport: function () { return rportalTile >= 0 ? { owner: owner[rportalTile], x: tcx(rportalTile), z: tcz(rportalTile) } : null; }, win: function () { altar.hp = 0; if (rheart) rheart.hp = 0; }, keepPath: function () { var hx = rheart.tile % W, hy = (rheart.tile / W) | 0, gate = (hy - 8) * W + hx; if (cfg.opp !== "rival") gate = hy * W + hx + 8; var g = bfsFrom(gate, function (c) { return adj4(c, rheart.tile); }, 400); var len = 0; while (g >= 0 && bprev[g] >= 0) { len++; g = bprev[g]; } return { gateFloor: tiles[gate] === T_FLOOR, door: trap[gate] === 3, steps: len }; }, abil: function () { return abilUses; }, rv: function () { return rv && { gold: Math.round(rv.gold), terr: rv.terr, atk: Math.round(rv.atkT), hp: Math.round(rheart.hp), x: rheart.x, z: rheart.z, forts: (function () { var a = 0; for (var n = 0; n < N; n++) if (rfort[n]) a++; return a; })(), doors: (function () { var a = 0; for (var n = 0; n < N; n++) if (trap[n] === 3 && owner[n] === 3) a++; return a; })(), lair: (function () { var a = 0, b = 0; for (var n = 0; n < N; n++) if (owner[n] === 3 && room[n] === R_LAIR) { a++; if (complete(n)) b++; } return a + '/' + b; })() }; }, BUILD: BUILD, THREE: THREE, nests: function () { return Object.keys(nests).length; }, buildNest: buildNest,
+window.__ed = { makeUnit: makeUnit, triCount: triCount, loose: function () { var t = 0, c = 0; for (var n = 0; n < N; n++) if (looseGold[n] > 0) { t += looseGold[n]; c++; } return Math.round(t) + " on " + c + " tiles"; }, totalGold: function () { return Math.round(totalGold()); }, rdbg: function () { var a = []; for (var n = 0; n < N; n++) if (rmark[n]) a.push((n % W) + "," + ((n / W) | 0) + ":" + tiles[n] + (fort[n] ? "f" : "")); return { pp: rv && rv.portalPath, marks: a.slice(0, 30), tile441: tiles[3 * W + 44], tile442: tiles[2 * W + 44], own442: owner[2 * W + 44] }; }, rport: function () { return rportalTile >= 0 ? { owner: owner[rportalTile], x: tcx(rportalTile), z: tcz(rportalTile) } : null; }, win: function () { altar.hp = 0; if (rheart) rheart.hp = 0; }, keepPath: function () { var hx = rheart.tile % W, hy = (rheart.tile / W) | 0, gate = (hy - 8) * W + hx; if (cfg.opp !== "rival") gate = hy * W + hx + 8; var g = bfsFrom(gate, function (c) { return adj4(c, rheart.tile); }, 400); var len = 0; while (g >= 0 && bprev[g] >= 0) { len++; g = bprev[g]; } return { gateFloor: tiles[gate] === T_FLOOR, door: trap[gate] === 3, steps: len }; }, abil: function () { return abilUses; }, rv: function () { return rv && { gold: Math.round(rv.gold), terr: rv.terr, atk: Math.round(rv.atkT), hp: Math.round(rheart.hp), x: rheart.x, z: rheart.z, forts: (function () { var a = 0; for (var n = 0; n < N; n++) if (rfort[n]) a++; return a; })(), doors: (function () { var a = 0; for (var n = 0; n < N; n++) if (trap[n] === 3 && owner[n] === 3) a++; return a; })(), lair: (function () { var a = 0, b = 0; for (var n = 0; n < N; n++) if (owner[n] === 3 && room[n] === R_LAIR) { a++; if (complete(n)) b++; } return a + '/' + b; })() }; }, BUILD: BUILD, THREE: THREE, nests: function () { return Object.keys(nests).length; }, buildNest: buildNest,
   run: function (sec) { var steps = Math.round(sec / 0.05); for (var i = 0; i < steps && !gameOver; i++) simStep(0.05); },
   markRect: function (x0, y0, x1, y1) { for (var y = y0; y <= y1; y++) for (var x = x0; x <= x1; x++) if (impDiggable(tiles[idx(x, y)])) mark[idx(x, y)] = 1; wallDirty = true; },
   buildRect: function (r, x0, y0, x1, y1) { var c = 0; for (var y = y0; y <= y1; y++) for (var x = x0; x <= x1; x++) { var n = idx(x, y); if (tiles[n] === T_FLOOR && owner[n] === 1 && !room[n] && !struct[n] && spendGold(ROOMS[r].cost)) { room[n] = r; c++; } } mapDirty = true; recount(); return c; },
