@@ -1179,6 +1179,68 @@ var roomFloorTex = mkTex(128, function (c, s) {
   for (var i = 0; i < 6; i++) { c.beginPath(); c.moveTo(r() * s, 0); c.lineTo(r() * s, s); c.stroke(); }
 });
 var imRoomFloor = inst(gPlane, new THREE.MeshLambertMaterial({ map: roomFloorTex }), N, true);
+/* Per-room floor surfaces (one canvas per room type, tiles seamlessly per tile). */
+function roomTexFor(r) {
+  return mkTex(256, function (c, S) {
+    var R = mulberry(100 + r), i, x, y;
+    function noise(n, a1, a2, sz) { for (var k = 0; k < n; k++) { c.fillStyle = R() < 0.5 ? "rgba(0,0,0," + a1 + ")" : "rgba(255,240,220," + a2 + ")"; var q = 1 + R() * sz; c.fillRect(R() * S, R() * S, q, q); } }
+    function stroke(col, w, pts) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(pts[0], pts[1]); for (var k = 2; k < pts.length; k += 2) c.lineTo(pts[k], pts[k + 1]); c.stroke(); }
+    if (r === R_TREAS) {
+      c.fillStyle = "#3a3128"; c.fillRect(0, 0, S, S);
+      [[4, 4, 122, 122], [130, 4, 122, 122], [4, 130, 122, 122], [130, 130, 122, 122]].forEach(function (b) { var v = 70 + R() * 18; c.fillStyle = "rgb(" + (v + 12 | 0) + "," + (v + 4 | 0) + "," + (v - 8 | 0) + ")"; c.fillRect(b[0], b[1], b[2], b[3]); });
+      blot(c, S, R, 30, "rgba(255,240,210,.06)", "rgba(0,0,0,.1)", 0.03, 0.1); noise(2500, 0.12, 0.06, 2);
+      c.strokeStyle = "#c9a040"; c.lineWidth = 6; c.strokeRect(3, 3, S - 6, S - 6); c.strokeStyle = "rgba(255,220,120,.6)"; c.lineWidth = 2; c.strokeRect(6, 6, S - 12, S - 12);
+      for (i = 0; i < 4; i++) { var cx = [12, S - 12, 12, S - 12][i], cy = [12, 12, S - 12, S - 12][i]; c.fillStyle = "#e8c060"; c.beginPath(); c.arc(cx, cy, 7, 0, 7); c.fill(); }
+      c.fillStyle = "#d8b050"; c.beginPath(); c.arc(S / 2, S / 2, 10, 0, 7); c.fill();
+      for (i = 0; i < 14; i++) { c.fillStyle = "rgba(240,200,90," + (0.5 + R() * 0.4) + ")"; c.beginPath(); c.ellipse(R() * S, R() * S, 4, 3, R() * 3, 0, 7); c.fill(); }
+    } else if (r === R_LAIR || r === R_HATCH) {
+      c.fillStyle = r === R_LAIR ? "#5a4532" : "#5e4a2c"; c.fillRect(0, 0, S, S);
+      blot(c, S, R, 40, "rgba(255,230,190,.06)", "rgba(30,18,8,.14)", 0.03, 0.14); noise(4000, 0.14, 0.07, 3);
+      for (i = 0; i < (r === R_HATCH ? 110 : 70); i++) { x = R() * S; y = R() * S; var a = R() * 7, l = 14 + R() * 26; stroke("rgba(" + (200 + R() * 40 | 0) + "," + (160 + R() * 40 | 0) + ",70,0.75)", 1.5 + R(), [x, y, x + Math.cos(a) * l, y + Math.sin(a) * l]); }
+      if (r === R_HATCH) for (i = 0; i < 18; i++) { c.fillStyle = "rgba(245,240,230,.8)"; c.beginPath(); c.ellipse(R() * S, R() * S, 4, 1.6, R() * 3, 0, 7); c.fill(); }
+      c.strokeStyle = "rgba(20,12,6,.35)"; c.lineWidth = 3; c.strokeRect(0, 0, S, S);
+    } else if (r === R_LIB) {
+      c.fillStyle = "#3b2416"; c.fillRect(0, 0, S, S);
+      for (y = 0; y < S; y += 32) for (x = 0; x < S; x += 64) { var off = (y / 32) % 2 ? 32 : 0, v2 = 95 + R() * 30; c.fillStyle = "rgb(" + (v2 * 0.82 | 0) + "," + (v2 * 0.6 | 0) + "," + (v2 * 0.42 | 0) + ")"; c.fillRect(x + off - 64 + 2, y + 2, 60, 28); c.fillRect(x + off + 2, y + 2, 60, 28);
+        for (var gl = 0; gl < 4; gl++) stroke("rgba(40,20,10,.25)", 1, [x + off + 4, y + 6 + gl * 6, x + off + 58, y + 7 + gl * 6 + R() * 2]); }
+      noise(1500, 0.1, 0.05, 2);
+    } else if (r === R_TRAIN) {
+      c.fillStyle = "#a88a5c"; c.fillRect(0, 0, S, S);
+      blot(c, S, R, 50, "rgba(255,240,200,.1)", "rgba(80,50,20,.12)", 0.02, 0.1); noise(6000, 0.1, 0.1, 2);
+      for (i = 0; i < 8; i++) { x = R() * S; y = R() * S; var a2 = R() * 7; stroke("rgba(90,60,30,.25)", 3, [x, y, x + Math.cos(a2) * 40, y + Math.sin(a2) * 40]); }
+      c.strokeStyle = "rgba(240,232,210,.45)"; c.lineWidth = 3; c.strokeRect(10, 10, S - 20, S - 20);
+    } else if (r === R_SHRINE) {
+      c.fillStyle = "#1c1416"; c.fillRect(0, 0, S, S);
+      blot(c, S, R, 20, "rgba(120,60,40,.12)", "rgba(0,0,0,.2)", 0.05, 0.15); noise(2000, 0.2, 0.05, 2);
+      c.strokeStyle = "rgba(255,110,40,.75)"; c.lineWidth = 3; c.beginPath(); c.arc(S / 2, S / 2, S * 0.36, 0, 7); c.stroke();
+      c.lineWidth = 2; c.beginPath(); for (i = 0; i < 5; i++) { var aa = i / 5 * 7 * 2 - Math.PI / 2; c.lineTo(S / 2 + Math.cos(aa * 0.9) * S * 0.33, S / 2 + Math.sin(aa * 0.9) * S * 0.33); } c.stroke();
+      for (i = 0; i < 6; i++) { var ra = i / 6 * 6.283; c.fillStyle = "rgba(255,150,60,.8)"; c.fillRect(S / 2 + Math.cos(ra) * S * 0.42 - 4, S / 2 + Math.sin(ra) * S * 0.42 - 4, 8, 8); }
+    } else if (r === R_PRISON) {
+      c.fillStyle = "#141210"; c.fillRect(0, 0, S, S); noise(1500, 0.2, 0.04, 3);
+      c.fillStyle = "#4a4640"; for (i = 0; i <= 8; i++) { c.fillRect(i * 32 - 4, 0, 8, S); c.fillRect(0, i * 32 - 4, S, 8); }
+      c.fillStyle = "rgba(255,255,255,.08)"; for (i = 0; i <= 8; i++) { c.fillRect(i * 32 - 4, 0, 2, S); c.fillRect(0, i * 32 - 4, S, 2); }
+      c.fillStyle = "rgba(120,70,40,.35)"; for (i = 0; i < 30; i++) c.fillRect(R() * S, R() * S, 4, 4);
+    } else if (r === R_WORK) {
+      c.fillStyle = "#4a3220"; c.fillRect(0, 0, S, S);
+      for (i = 0; i < 6; i++) { var v3 = 110 + R() * 30; c.fillStyle = "rgb(" + (v3 * 0.85 | 0) + "," + (v3 * 0.68 | 0) + "," + (v3 * 0.5 | 0) + ")"; c.fillRect(2, i * 43 + 2, S - 4, 39); for (var g2 = 0; g2 < 4; g2++) stroke("rgba(40,20,10,.22)", 1, [4, i * 43 + 8 + g2 * 8, S - 4, i * 43 + 9 + g2 * 8]); c.fillStyle = "#2a2018"; c.fillRect(10, i * 43 + 18, 4, 4); c.fillRect(S - 14, i * 43 + 18, 4, 4); }
+      for (i = 0; i < 500; i++) { c.fillStyle = "rgba(230,200,140,.5)"; c.fillRect(R() * S, R() * S, 2, 1); }
+      c.fillStyle = "rgba(10,8,6,.35)"; c.beginPath(); c.ellipse(S * 0.7, S * 0.3, 30, 18, 0.4, 0, 7); c.fill();
+    } else if (r === R_GRAVE) {
+      c.fillStyle = "#2e3226"; c.fillRect(0, 0, S, S);
+      blot(c, S, R, 40, "rgba(80,110,60,.25)", "rgba(20,16,10,.3)", 0.03, 0.12); noise(5000, 0.15, 0.06, 2);
+      for (i = 0; i < 160; i++) { x = R() * S; y = R() * S; stroke("rgba(" + (70 + R() * 40 | 0) + "," + (100 + R() * 50 | 0) + ",50,.7)", 1, [x, y, x + (R() - 0.5) * 4, y - 5 - R() * 6]); }
+    } else if (r === R_TEMPLE) {
+      c.fillStyle = "#cfc6b4"; c.fillRect(0, 0, S, S);
+      [[0, 0], [128, 0], [0, 128], [128, 128]].forEach(function (b, k) { c.fillStyle = k % 3 === 0 ? "#ddd4c2" : "#bdb29c"; c.fillRect(b[0] + 2, b[1] + 2, 124, 124); });
+      for (i = 0; i < 10; i++) { x = R() * S; y = R() * S; stroke("rgba(120,110,95,.35)", 1, [x, y, x + (R() - 0.5) * 60, y + (R() - 0.5) * 60, x + (R() - 0.5) * 90, y + (R() - 0.5) * 90]); }
+      c.strokeStyle = "#b8923a"; c.lineWidth = 4; c.strokeRect(2, 2, S - 4, S - 4);
+      c.fillStyle = "#b8923a"; c.beginPath(); c.moveTo(S / 2, S / 2 - 14); c.lineTo(S / 2 + 14, S / 2); c.lineTo(S / 2, S / 2 + 14); c.lineTo(S / 2 - 14, S / 2); c.fill();
+    } else { c.fillStyle = "#777"; c.fillRect(0, 0, S, S); }
+  });
+}
+var roomFloorMeshes = {};
+[1, 2, 3, 4, 5, 6, 7, 8, 11, 12].forEach(function (r) { roomFloorMeshes[r] = inst(gPlane, new THREE.MeshLambertMaterial({ map: roomTexFor(r) }), N, true); });
+
 var imTrim = inst(gBox, lam(0xffffff), N * 4, true);
 var imCenter = inst(gCylB, lam(0x2a2220), 64, false), imEmblem = inst(gOct, lam(0xffffff, 0x222222), 64, true);
 var imFloor = inst(gPlane, floorMat, N, true), imEmber = inst(gPlane, emberMat, N, false), imLava = inst(gPlane, lavaMat, N, false);
@@ -1203,7 +1265,9 @@ imEmber.renderOrder = 2; imMark.renderOrder = 3;
    ========================================================= */
 var PR = {}, MODELS = { chars: {}, loaded: 0, total: 0 };
 var PROP_FILES = { coinL: "coin_stack_large", coinM: "coin_stack_medium", coinS: "coin_stack_small", bed: "bed_floor", table: "table_medium_decorated_A",
-  candle: "candle_lit", crates: "crates_stacked", barrel: "barrel_small", rack: "sword_shield", barrier: "barrier_column", torch: "torch_mounted", keg: "keg" };
+  candle: "candle_lit", crates: "crates_stacked", barrel: "barrel_small", rack: "sword_shield", barrier: "barrier_column", torch: "torch_mounted", keg: "keg",
+  chestG: "chest_gold", trunk: "trunk_large_A", barrelL: "barrel_large", boxes: "box_stacked", candle3: "candle_triple", chair: "chair", tableS: "table_small", tableL: "table_long",
+  stool: "stool", keys: "keyring_hanging", pillarD: "pillar_decorated", bannerY: "banner_thin_yellow", rubble: "rubble_large", shelfC: "shelf_small_candles", bottle: "bottle_A_green" };
 var WEAPON_PARTS = ["1H_Sword_Offhand", "Badge_Shield", "Rectangle_Shield", "Round_Shield", "Spike_Shield", "1H_Sword", "2H_Sword", "Spellbook", "Spellbook_open", "1H_Wand", "2H_Staff",
   "Knife_Offhand", "1H_Crossbow", "2H_Crossbow", "Knife", "Throwable", "1H_Axe_Offhand", "Barbarian_Round_Shield", "1H_Axe", "2H_Axe", "Mug"];
 var CHAR_FILES = {
@@ -1397,7 +1461,7 @@ function rebuildWalls() {
 }
 function rebuildFloors() {
   computeSight();
-  var cf = 0, ce = 0, cl = 0, crf = 0, ctr = 0, cw = 0, cdk = 0, crl = 0;
+  var cf = 0, ce = 0, cl = 0, crf = 0, ctr = 0, cw = 0, cdk = 0, crl = 0, rfCount = {};
   for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
     var n = y * W + x, t = tiles[n], cx = x + 0.5, cz = y + 0.5;
     if (!seen(n) && struct[n] !== S_PORTAL && struct[n] !== S_RPORTAL) continue;
@@ -1420,7 +1484,9 @@ function rebuildFloors() {
     if (t !== T_FLOOR) continue;
     var o = owner[n], r = room[n];
     if (r && complete(n)) {
-      var rc = ROOMS[r].col; if (o === 3) rc = [rc[0] * 0.55 + 0.1, rc[1] * 0.6 + 0.25, rc[2] * 0.6 + 0.24]; put(imRoomFloor, crf, cx, 0.001, cz, 1, 1, 1); tint(imRoomFloor, crf, rc[0], rc[1], rc[2]); crf++;
+      var rc = ROOMS[r].col, rfm = roomFloorMeshes[r];
+      if (rfm) { var ri = rfCount[r] || 0; put(rfm, ri, cx, 0.002, cz, 1, 1, 1, Math.floor(hash(x, y, 19) * 4) * Math.PI / 2); if (o === 3) tint(rfm, ri, 0.6, 0.95, 0.92); else tint(rfm, ri, 1, 1, 1); rfCount[r] = ri + 1; }
+      else { put(imRoomFloor, crf, cx, 0.001, cz, 1, 1, 1); tint(imRoomFloor, crf, rc[0], rc[1], rc[2]); crf++; }
       for (var d = 0; d < 4; d++) {
         var nx = x + DIRS[d][0], ny = y + DIRS[d][1], m = ny * W + nx;
         if (inb(nx, ny) && roomComp[m] === roomComp[n]) continue;
@@ -1428,7 +1494,7 @@ function rebuildFloors() {
         put(imTrim, ctr, ex, 0, ez, alongX ? 1 : 0.08, 0.07, alongX ? 0.08 : 1);
         tint(imTrim, ctr, rc[0] * 0.55, rc[1] * 0.55, rc[2] * 0.55); ctr++;
       }
-      if (o === 1) put(imEmber, ce++, cx, 0.008, cz, 1, 1, 1, Math.floor(hash(x, y, 7) * 4) * Math.PI / 2);
+      if (o === 1 && (!r || !complete(n))) put(imEmber, ce++, cx, 0.008, cz, 1, 1, 1, Math.floor(hash(x, y, 7) * 4) * Math.PI / 2);
       continue;
     }
     put(imFloor, cf, cx, 0, cz, 1, 1, 1, Math.floor(hash(x, y, 5) * 4) * Math.PI / 2);
@@ -1440,7 +1506,7 @@ function rebuildFloors() {
     cf++;
     if (o === 1) put(imEmber, ce++, cx, 0.008, cz, 1, 1, 1, Math.floor(hash(x, y, 7) * 4) * Math.PI / 2);
   }
-  fin(imFloor, cf); fin(imEmber, ce); fin(imLava, cl); fin(imWater, cw); fin(imDeck, cdk); fin(imRail, crl); fin(imRoomFloor, crf); fin(imTrim, ctr);
+  fin(imFloor, cf); fin(imEmber, ce); fin(imLava, cl); fin(imWater, cw); fin(imDeck, cdk); fin(imRail, crl); fin(imRoomFloor, crf); fin(imTrim, ctr); for (var rfk in roomFloorMeshes) fin(roomFloorMeshes[rfk], rfCount[rfk] || 0);
   fogMul = 1; var cc2 = 0;
   clearCenterpieces();
   for (var i = 0; i < compTiles.length && cc2 < 64; i++) {
@@ -1550,13 +1616,45 @@ function animateCenterpieces(t) {
   });
   centerLights.forEach(function (l, i) { if (l.userData.base) l.intensity = l.userData.base * (0.85 + 0.15 * Math.sin(t * 3 + i)); });
 }
-var henList = [], flameList = [];
+var henList = [], flameList = [], troughs = [], dummies = [];
+function buildRoomExtras() {
+  var gH = MG.sph || (MG.sph = new THREE.SphereGeometry(1, 22, 16)), wood = lam(0x6a4a2c), woodD = lam(0x4a3420), straw = lam(0xd8b860), burlap = lam(0xa88a5a), grain = lam(0xc8a860), red = lam(0xa02a22), rope = lam(0x8a7050), white = lam(0xe8e0d0);
+  troughs.forEach(function (t) {
+    var g = new THREE.Group(); g.position.set(t[0], 0, t[1]); if (!t[2]) g.rotation.y = Math.PI / 2;
+    P(g, gBoxC, woodD, 0.62, 0.05, 0.18, 0, 0.1, 0); P(g, gBoxC, wood, 0.62, 0.12, 0.03, 0, 0.16, 0.08); P(g, gBoxC, wood, 0.62, 0.12, 0.03, 0, 0.16, -0.08);
+    P(g, gBoxC, wood, 0.03, 0.12, 0.18, 0.3, 0.16, 0); P(g, gBoxC, wood, 0.03, 0.12, 0.18, -0.3, 0.16, 0); P(g, gBoxC, grain, 0.58, 0.04, 0.13, 0, 0.18, 0);
+    P(g, gBoxC, woodD, 0.04, 0.12, 0.04, 0.26, 0.04, 0); P(g, gBoxC, woodD, 0.04, 0.12, 0.04, -0.26, 0.04, 0);
+    roomPropG.add(g);
+  });
+  dummies.forEach(function (d) {
+    var g = new THREE.Group(); g.position.set(d[0], 0, d[1]); g.rotation.y = d[2];
+    P(g, gCylB, woodD, 0.09, 0.04, 0.09);
+    P(g, gCylB, wood, 0.025, 0.72, 0.025);
+    P(g, gCyl, burlap, 0.1, 0.3, 0.08, 0, 0.5, 0);
+    P(g, gCyl, rope, 0.105, 0.03, 0.085, 0, 0.42, 0); P(g, gCyl, rope, 0.105, 0.03, 0.085, 0, 0.58, 0);
+    P(g, gCyl, wood, 0.02, 0.42, 0.02, 0, 0.6, 0, 0, 0, Math.PI / 2);
+    P(g, gH, burlap, 0.08, 0.09, 0.08, 0, 0.76, 0);
+    P(g, gCyl, white, 0.06, 0.012, 0.06, 0, 0.52, 0.082, Math.PI / 2); P(g, gCyl, red, 0.035, 0.014, 0.035, 0, 0.52, 0.084, Math.PI / 2);
+    for (var k = 0; k < 5; k++) P(g, gCone, straw, 0.012, 0.06, 0.012, (k - 2) * 0.03, 0.34, 0.05, Math.PI, 0, (k - 2) * 0.2);
+    roomPropG.add(g);
+  });
+}
+function edgeDirs(n) { var x = n % W, y = (n / W) | 0, out = []; for (var d = 0; d < 4; d++) { var nx = x + DIRS[d][0], ny = y + DIRS[d][1]; if (!inb(nx, ny) || roomComp[ny * W + nx] !== roomComp[n]) out.push(d); } return out; }
+function faceIn(d) { return Math.atan2(-DIRS[d][0], -DIRS[d][1]); }
 var roomPropG = new THREE.Group(); scene.add(roomPropG);
 function rebuildRoomProps() {
   while (roomPropG.children.length) roomPropG.remove(roomPropG.children[0]);
   var gH = MG.sph || (MG.sph = new THREE.SphereGeometry(1, 22, 16)), stone = lam(0x7a7a72), stoneD = lam(0x55554e), dirt = lam(0x4a3a2a), moss = lam(0x4a6a3a), gold = lam(0xd8b050), cloth = lam(0x8a2a22), wax = lam(0xf0e6cc), flame = bas(0xffc050, true);
   for (var ci = 0; ci < compTiles.length; ci++) {
-    var lst = compTiles[ci], t0 = lst[0], r = room[t0]; if ((r !== R_GRAVE && r !== R_TEMPLE) || !complete(t0) || tiles[t0] !== T_FLOOR) continue;
+    var lst = compTiles[ci], t0 = lst[0], r = room[t0]; if (!complete(t0) || tiles[t0] !== T_FLOOR) continue;
+    if ((r === R_TRAIN || r === R_HATCH) && lst.length >= 9 && roomTier(t0) < 2) {
+      var ax = 0, az = 0; lst.forEach(function (t) { ax += tcx(t); az += tcz(t); }); ax /= lst.length; az /= lst.length;
+      var mt = lst.reduce(function (b, t) { return Math.hypot(tcx(t) - ax, tcz(t) - az) < Math.hypot(tcx(b) - ax, tcz(b) - az) ? t : b; }, t0), g2 = new THREE.Group(); g2.position.set(tcx(mt), 0, tcz(mt));
+      if (r === R_TRAIN) { var rp = lam(0x8a7050), pw = lam(0x5a3d22); for (var pk = 0; pk < 4; pk++) { var px = pk % 2 ? 0.42 : -0.42, pz = pk < 2 ? 0.42 : -0.42; P(g2, gCylB, pw, 0.03, 0.34, 0.03, px, 0, pz); } [[0, 0.42, 1], [0, -0.42, 1], [0.42, 0, 0], [-0.42, 0, 0]].forEach(function (e2) { for (var hh = 0; hh < 2; hh++) P(g2, gCyl, rp, 0.012, 0.84, 0.012, e2[0], 0.18 + hh * 0.12, e2[1], 0, e2[2] ? 0 : Math.PI / 2, Math.PI / 2); }); P(g2, gCylB, lam(0xb09868), 0.4, 0.01, 0.4); }
+      else { var cw = lam(0x7a5434), cr2 = lam(0x8a3a22); P(g2, gBoxC, cw, 0.5, 0.36, 0.4, 0, 0.18, 0); P(g2, gConeB, cr2, 0.42, 0.26, 0.36, 0, 0.36, 0, 0, Math.PI / 4); P(g2, gBoxC, lam(0x1a1210), 0.12, 0.12, 0.02, 0, 0.12, 0.205); P(g2, gBoxC, cw, 0.06, 0.02, 0.24, 0, 0.04, 0.3, -0.5); }
+      roomPropG.add(g2);
+    }
+    if (r !== R_GRAVE && r !== R_TEMPLE) continue;
     var sx = 0, sz = 0; lst.forEach(function (t) { sx += tcx(t); sz += tcz(t); }); sx /= lst.length; sz /= lst.length;
     var mid = lst.reduce(function (b, t) { return Math.hypot(tcx(t) - sx, tcz(t) - sz) < Math.hypot(tcx(b) - sx, tcz(b) - sz) ? t : b; }, t0);
     lst.forEach(function (t) {
@@ -1586,7 +1684,7 @@ function rebuildDecor() {
   rebuildRoomProps();
   var cc = 0, cs = 0, cn = 0, cle = 0, cbo = 0, cca = 0, cpo = 0, cba = 0, cdh = 0, cbr = 0, cbars = 0, can = 0, csh = 0, cbk = 0, pc = {};
   function pp(k, x, y, z, sc, ry) { if (!PR[k]) return false; var i = pc[k] || 0; put(PR[k], i, x, y, z, sc, sc, sc, ry || 0); pc[k] = i + 1; return true; }
-  henList.length = 0; flameList.length = 0;
+  henList.length = 0; flameList.length = 0; troughs = []; dummies = [];
   for (var lg = 0; lg < N; lg++) if (looseGold[lg] > 0.5 && tiles[lg] === T_FLOOR && seen(lg)) {
     var lf = Math.min(1, looseGold[lg] / 400), lx = tcx(lg), lz = tcz(lg), lr = hash(lg % W, (lg / W) | 0, 13) * TAU;
     if (!pp(lf > 0.6 ? "coinM" : "coinS", lx, 0, lz, 0.26, lr)) put(imCoin, cc++, lx, 0, lz, 0.2 + 0.15 * lf, 0.05 + 0.3 * lf, 0.2 + 0.15 * lf);
@@ -1596,10 +1694,18 @@ function rebuildDecor() {
     var cx = x + 0.5, cz = y + 0.5, rot = hash(x, y, 9) * TAU;
     switch (room[n]) {
       case R_TREAS:
+        var ed = edgeDirs(n);
+        if (ed.length >= 2 && hash(x, y, 71) < 0.7) { var d0 = ed[0]; pp("chestG", cx + DIRS[d0][0] * 0.22, 0, cz + DIRS[d0][1] * 0.22, 0.28, faceIn(d0)); break; }
+        if (ed.length === 1 && (x + y) % 3 === 0) { var d1 = ed[0]; pp("trunk", cx + DIRS[d1][0] * 0.28, 0, cz + DIRS[d1][1] * 0.28, 0.22, faceIn(d1)); }
         if (tgold[n] > 0.5) { var f = tgold[n] / tileStore(n); if (!pp(f > 0.66 ? "coinL" : f > 0.33 ? "coinM" : "coinS", cx, 0, cz, 0.3, rot)) put(imCoin, cc++, cx, 0, cz, 0.22 + 0.16 * f, 0.05 + 0.4 * f, 0.22 + 0.16 * f, rot); }
         break;
       case R_LAIR: break;
-      case R_HATCH: put(imNest, cn++, cx + 0.18, 0.04, cz - 0.15, 0.14, 0.14, 0.14); henList.push(n); if ((x * 3 + y) % 5 === 0) pp("keg", cx - 0.25, 0, cz + 0.25, 0.14, rot); break;
+      case R_HATCH:
+        var he = edgeDirs(n);
+        if (he.length >= 2) { var hd0 = he[0]; pp(hash(x, y, 72) < 0.5 ? "barrelL" : "boxes", cx + DIRS[hd0][0] * 0.22, 0, cz + DIRS[hd0][1] * 0.22, 0.22, faceIn(hd0)); henList.push(n); break; }
+        put(imNest, cn++, cx + 0.18, 0.04, cz - 0.15, 0.14, 0.14, 0.14); henList.push(n);
+        if (he.length === 1 && (x + y) % 2 === 0) troughs.push([cx + DIRS[he[0]][0] * 0.32, cz + DIRS[he[0]][1] * 0.32, DIRS[he[0]][1] !== 0]);
+        break;
       case R_LIB:
         var shelves = 0;
         for (var sd = 0; sd < 4 && shelves < 2; sd++) {
@@ -1622,7 +1728,8 @@ function rebuildDecor() {
           put(imBook, cbo, cx, 0.42, cz, 0.3, 0.04, 0.22, rot); tint(imBook, cbo, 0.36, 0.16, 0.32); cbo++;
           break;
         }
-        if ((x + y * 2) % 3 === 0 && pp("candle", cx + 0.15, 0, cz - 0.1, 0.22)) break;
+        if ((x + y * 2) % 5 === 0 && pp("tableS", cx, 0, cz, 0.2, rot)) { pp("candle3", cx + 0.05, 0.36, cz, 0.14, rot); pp("chair", cx + 0.28, 0, cz, 0.18, -Math.PI / 2); break; }
+        if ((x + y * 2) % 3 === 0 && pp("candle3", cx + 0.15, 0, cz - 0.1, 0.18)) break;
         if (false) {
           put(imLectern, cle++, cx, 0, cz, 0.3, 0.42, 0.22, rot);
           put(imBook, cbo, cx, 0.42, cz, 0.26, 0.05, 0.2, rot);
@@ -1634,13 +1741,10 @@ function rebuildDecor() {
         }
         break;
       case R_TRAIN:
-        if ((x + y) % 2 === 0 && pp("rack", cx, 0, cz, 0.3, Math.floor(hash(x, y, 9) * 4) * Math.PI / 2)) {}
-        else if ((x + y) % 2 !== 0 && (x * 7 + y) % 3 === 0 && pp("barrel", cx, 0, cz, 0.26)) {}
-        else if ((x + y) % 2 === 0) {
-          put(imPost, cpo++, cx, 0, cz, 0.045, 0.62, 0.045);
-          put(imBar, cba++, cx, 0.46, cz, 0.42, 0.05, 0.05, rot);
-          put(imDummyHead, cdh++, cx, 0.68, cz, 0.11, 0.12, 0.11);
-        }
+        var te = edgeDirs(n);
+        if (te.length && (x + y) % 2 === 0) { var td = te[0]; pp("rack", cx + DIRS[td][0] * 0.3, 0, cz + DIRS[td][1] * 0.3, 0.3, faceIn(td)); break; }
+        if (te.length >= 2) { pp("barrelL", cx + DIRS[te[0]][0] * 0.2, 0, cz + DIRS[te[0]][1] * 0.2, 0.2, rot); break; }
+        if (!te.length && (x + y) % 2 === 0) dummies.push([cx, cz, rot]);
         break;
       case R_SHRINE: put(imBrazier, cbr++, cx, 0, cz, 0.2, 0.3, 0.2); flameList.push([cx, 0.3, cz, 0.17]); break;
       case R_PRISON:
@@ -1651,15 +1755,19 @@ function rebuildDecor() {
             pp("barrier", cx + DIRS[dd][0] * 0.45, 0, cz + DIRS[dd][1] * 0.45, 0.25, DIRS[dd][0] !== 0 ? Math.PI / 2 : 0);
           }
         } else [[-0.42, -0.42], [0.42, -0.42], [-0.42, 0.42], [0.42, 0.42]].forEach(function (q) { put(imBars, cbars++, cx + q[0], 0, cz + q[1], 0.03, 0.9, 0.03); });
+        if (hash(x, y, 74) < 0.12) pp("rubble", cx + 0.15, 0, cz - 0.1, 0.12, rot);
         break;
       case R_WORK:
-        if ((x + y) % 2 === 0 && pp("table", cx, 0, cz, 0.24, Math.floor(hash(x, y, 9) * 4) * Math.PI / 2)) {}
-        else if ((x + y) % 2 !== 0 && pp("crates", cx, 0, cz, 0.18, rot)) {}
+        var we = edgeDirs(n);
+        if (we.length >= 2) { pp(hash(x, y, 73) < 0.5 ? "boxes" : "barrelL", cx + DIRS[we[0]][0] * 0.2, 0, cz + DIRS[we[0]][1] * 0.2, 0.22, rot); break; }
+        if (!we.length && (x + y) % 2 === 0 && pp("tableL", cx, 0, cz, 0.22, (x % 2) * Math.PI / 2)) { pp("stool", cx + 0.3, 0, cz + 0.3, 0.2, rot); break; }
+        if ((x + y) % 2 !== 0 && pp("crates", cx, 0, cz, 0.18, rot)) {}
         else if ((x + y) % 2 === 0) { put(imAnvil, can++, cx, 0, cz, 0.32, 0.26, 0.18, rot); }
         else { put(imBrazier, cbr++, cx, 0, cz, 0.16, 0.22, 0.16); flameList.push([cx, 0.22, cz, 0.12]); }
         break;
     }
   }
+  buildRoomExtras();
   var cv2 = 0, cm2 = 0, cd2 = 0;
   for (var i = 0; i < trapTiles.length; i++) {
     var tn = trapTiles[i], tx = tcx(tn), tz = tcz(tn), tt = trap[tn];
@@ -5063,6 +5171,7 @@ window.__ed = { loose: function () { var t = 0, c = 0; for (var n = 0; n < N; n+
   spawn: function (t, x, z) { return spawnUnit(t, x, z, 1).id; },
   rich: function () { HEART_STORE = 1e7; heartGold = 1e7; },
   unlockAll: function () { RESEARCH.forEach(function (r) { unlocked[r.id] = true; }); researchIdx = RESEARCH.length; },
+  paint: function (x0, y0, x1, y1, r) { for (var y = y0; y <= y1; y++) for (var x = x0; x <= x1; x++) { var n = idx(x, y); if (struct[n] || tiles[n] === T_BED) continue; tiles[n] = T_FLOOR; owner[n] = 1; room[n] = r || 0; explored[n] = 1; } mapDirty = wallDirty = floorDirty = decorDirty = true; recount(); },
   tile: function (x, y) { var n = idx(x, y); return { t: tiles[n], o: owner[n], r: room[n], s: struct[n], m: mark[n] }; },
   giveGold: function (a) { return addGoldAny(a); },
   setRaid: function (t) { raidT = t; },
