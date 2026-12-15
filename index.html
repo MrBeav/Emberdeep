@@ -1919,10 +1919,63 @@ function placeStructs() {
 /* =========================================================
    Unit models (all original designs)
    ========================================================= */
-var MG = {};
+var MG = {}, SCULPT = {}, SCULPT_NAMES = ["scuttler"];
+function sculptGeo(d) {
+  if (d.geo) return d.geo;
+  function dec(b64, T) { var bin = atob(b64), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new T(u.buffer); }
+  var qv = dec(d.v, Uint16Array), qn = dec(d.n, Int8Array), qc = dec(d.c, Uint8Array), qf = dec(d.f, d.i32 ? Uint32Array : Uint16Array);
+  var nv = qv.length / 3, pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3);
+  for (var i = 0; i < nv; i++) for (var k = 0; k < 3; k++) { pos[i * 3 + k] = d.lo[k] + qv[i * 3 + k] / 65535 * d.sc[k]; nor[i * 3 + k] = qn[i * 3 + k] / 127; col[i * 3 + k] = qc[i * 3 + k] / 255; }
+  var g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.BufferAttribute(nor, 3)); g.setAttribute("color", new THREE.BufferAttribute(col, 3)); g.setIndex(new THREE.BufferAttribute(qf, 1));
+  g.computeBoundingSphere(); d.geo = g; return g;
+}
+var sculptMat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x2a1e1e });
+function loadSculpts() {
+  if (location.protocol === "about:" || !window.fetch) return;
+  SCULPT_NAMES.forEach(function (nm) { fetch(MODEL_BASE + "sculpt/" + nm + ".json").then(function (r) { return r.json(); }).then(function (j) { SCULPT[nm] = j; ents.forEach(function (e) { if (e.type === nm && !e.mesh.userData.sculpted) swapMesh(e); }); }).catch(function () {}); });
+}
+function swapMesh(e) {
+  var old = e.mesh, m = BUILD[e.type](); m.position.copy(old.position); m.rotation.copy(old.rotation); scene.remove(old); scene.add(m); e.mesh = m;
+}
 function baseG(sh) { var g = new THREE.Group(); P(g, gPlane, shadowMat, sh, 1, sh, 0, 0.014, 0); g.userData = {}; return g; }
+var BUILD_SCULPT = {
+  scuttler: function (S) {
+    var g = baseG(0.6), u = g.userData; u.sculpted = true;
+    var bone = lam(0xf0e4d0), pink = lam(0xe8a6a6), hide = lam(0x5a3a26), gH = MG.sph || (MG.sph = new THREE.SphereGeometry(1, 22, 16));
+    u.body = grp(g, 0, 0, 0);
+    u.body.add(new THREE.Mesh(sculptGeo(S.body), sculptMat));
+    for (var e = -1; e <= 1; e += 2) {
+      P(u.body, gH, bas(0xffa83a), 0.027, 0.03, 0.022, e * 0.057, 0.372, 0.258);
+      P(u.body, gSphLo, bas(0x2a1408), 0.009, 0.02, 0.008, e * 0.058, 0.372, 0.279);
+      P(u.body, gSphLo, bas(0xffffff), 0.006, 0.006, 0.004, e * 0.05, 0.382, 0.276);
+      for (var wk = 0; wk < 3; wk++) P(u.body, gCyl, lam(0x2a2028), 0.0025, 0.16, 0.0025, e * 0.085, 0.3 - wk * 0.012, 0.3, 0, 0.35 * e, e * (-1.4 + wk * 0.2));
+    }
+    P(u.body, gBoxC, bone, 0.02, 0.034, 0.01, -0.012, 0.247, 0.325); P(u.body, gBoxC, bone, 0.02, 0.034, 0.01, 0.012, 0.247, 0.325);
+    for (var r = 0; r < 5; r++) P(u.body, gCone, lam(0x3a2834), 0.022 - r * 0.002, 0.05, 0.022, 0, 0.385 - r * 0.022, 0.0 - r * 0.055, -0.5 - r * 0.15);
+    u.legs = [];
+    [[-0.115, 0.17, 0.11, "arm"], [0.115, 0.17, 0.11, "arm"], [-0.115, 0.15, -0.13, "leg"], [0.115, 0.15, -0.13, "leg"]].forEach(function (L) {
+      var lg = grp(g, L[0], L[1], L[2]); lg.add(new THREE.Mesh(sculptGeo(S[L[3]]), sculptMat));
+      if (L[3] === "arm") for (var cl = -1; cl <= 1; cl++) P(lg, gCone, bone, 0.008, 0.045, 0.008, cl * 0.018, -0.15, 0.115, Math.PI / 2);
+      u.legs.push(lg);
+    });
+    if (!MG.scTail) { var tp = []; for (var q = 0; q <= 10; q++) tp.push(new THREE.Vector3(0, 0.02 * Math.sin(q * 0.5) + q * 0.008, -q * 0.03)); MG.scTail = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(tp), 12, 0.016, 6); }
+    P(g, MG.scTail, pink, 1, 1, 1, 0, 0.15, -0.22);
+    P(g, gH, hide, 0.05, 0.06, 0.035, -0.165, 0.18, -0.02); P(g, gCyl, hide, 0.012, 0.2, 0.012, -0.1, 0.27, 0.02, 0, 0, 0.9);
+    var w = u.weapon = grp(g, 0.2, 0.22, 0.12);
+    P(w, gCylB, lam(0x8a6a48), 0.015, 0.34, 0.015);
+    P(w, gCyl, hide, 0.019, 0.06, 0.019, 0, 0.05, 0);
+    var ph = grp(w, 0, 0.32, 0); ph.rotation.x = Math.PI / 2;
+    P(ph, gCyl, lam(0x9a9088), 0.03, 0.06, 0.03);
+    P(ph, gCone, lam(0x8d8174), 0.022, 0.13, 0.03, 0, 0.09, 0, 0.18);
+    P(ph, gCone, lam(0x8d8174), 0.02, 0.09, 0.025, 0, -0.07, 0, Math.PI - 0.18);
+    u.carry = P(g, gH, lam(0x8a6a3a), 0.1, 0.09, 0.1, 0, 0.44, -0.12);
+    P(u.carry, gSphLo, goldMat, 0.5, 0.35, 0.5, 0, 0.75, 0);
+    return g;
+  }
+};
 var BUILD = {
   scuttler: function () {
+    if (SCULPT.scuttler) return BUILD_SCULPT.scuttler(SCULPT.scuttler);
     var g = baseG(0.6), u = g.userData, fur = lam(0x6e5568), furL = lam(0x8a6d80), furD = lam(0x4e3a4a), pink = lam(0xe8a6a6), bone = lam(0xf0e4d0), hide = lam(0x5a3a26);
     var gH = MG.sph || (MG.sph = new THREE.SphereGeometry(1, 22, 16));
     if (!MG.scBody) { var pts = []; for (var k = 0; k <= 16; k++) { var t = k / 16; pts.push(new THREE.Vector2(Math.sin(t * Math.PI) * (0.78 + 0.32 * t) * (1 - 0.15 * t * t), t * 2 - 1)); } MG.scBody = new THREE.LatheGeometry(pts, 22); }
@@ -4722,6 +4775,7 @@ function updateEntityMeshes(dt, t) {
       else if (e.st === "claim") ud.weapon.rotation.x = 0.2 + Math.abs(Math.sin(e.anim * 2.5)) * 0.5;
       else ud.weapon.rotation.x = U.drakeWings ? 0 : 0.15 + (moving ? Math.sin(e.anim) * 0.2 : 0);
     }
+    if (ud.legs) { var sw = moving ? Math.sin(e.anim) * 0.65 : (e.st === "dig" || e.st === "claim") ? Math.sin(e.anim * 2.2) * 0.25 : 0; ud.legs[0].rotation.x = sw; ud.legs[1].rotation.x = -sw; ud.legs[2].rotation.x = -sw; ud.legs[3].rotation.x = sw; }
     if (ud.carry) { ud.carry.visible = e.carry > 0; if (e.carry > 0) { var cs2 = 0.6 + Math.min(1, e.carry / POCKET) * 0.7; ud.carry.scale.set(0.1 * cs2, 0.09 * cs2, 0.1 * cs2); } }
     if (ud.orbit) ud.orbit.rotation.y = t * 3 + e.id;
     if (ud.wl) {
@@ -5295,7 +5349,7 @@ function boot(data) {
   if (!resumed) toAttract();
   setTab("rooms"); updateHint();
   resize(); applyOpts();
-  loadModels();
+  loadModels(); loadSculpts();
   if (!resumed) showScreen("main");
   if (window.ResizeObserver) new ResizeObserver(resize).observe(viewEl); else window.addEventListener("resize", resize);
   document.addEventListener("visibilitychange", function () { if (document.hidden) save(); });
