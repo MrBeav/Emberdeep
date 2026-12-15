@@ -341,7 +341,7 @@ body.possessing #dock, body.possessing #handTray, body.possessing .objective { d
   <div id="help" class="overlay" hidden>
     <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
       <h2 id="helpTitle">Emberdeep</h2>
-      <p>Carve out a dungeon, lure creatures through the portal, survive the hero raids and burn down the Sun Altar in the fortress to the north-east.</p>
+      <p>Carve out a dungeon, lure creatures through the portal, survive the hero raids and burn down the Sun Altar in the heroes' fortress.</p>
       <div class="twist"><b>Ember and lanterns.</b> Every tile your Scuttlers claim catches ember. Ember pays for your spells, and on ember your creatures hit 25% harder, move faster and heal. Heroes smoulder while they stand on it. Lanternbearers douse ember as they walk, and doused rooms stop working until your Scuttlers reclaim them.</div>
       <div class="cols">
         <section>
@@ -555,11 +555,25 @@ function buildComps() {
 var explored = new Uint8Array(N), vis = new Uint8Array(N), visT = 0, toldAltar = false;
 function seen(n) { return !cfg.fog || explored[n] === 1; }
 function visNow(e) { return !cfg.fog || vis[ti(e)] === 1; }
+function openT(t) { return t === T_FLOOR || liquid(t); }
+var revQ = new Int32Array(N), revSeen = new Uint8Array(N);
 function revealAround(x, y, r, arr) {
-  for (var yy = y - r; yy <= y + r; yy++) for (var xx = x - r; xx <= x + r; xx++) {
-    if (!inb(xx, yy) || (xx - x) * (xx - x) + (yy - y) * (yy - y) > r * r + 1) continue;
-    arr[yy * W + xx] = 1;
+  if (!inb(x, y)) return;
+  var s0 = y * W + x, qh = 0, qt = 0, rr = r * r + 1, touched = [];
+  if (!openT(tiles[s0])) { arr[s0] = 1; return; }
+  revQ[qt++] = s0; revSeen[s0] = 1; touched.push(s0);
+  while (qh < qt) {
+    var c = revQ[qh++], cx = c % W, cy = (c / W) | 0; arr[c] = 1;
+    for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) {
+      if (!dx && !dy) continue; var nx = cx + dx, ny = cy + dy; if (!inb(nx, ny)) continue;
+      var m = ny * W + nx;
+      if (!openT(tiles[m])) { arr[m] = 1; continue; }
+      if (revSeen[m] || (nx - x) * (nx - x) + (ny - y) * (ny - y) > rr) continue;
+      if (dx && dy && !openT(tiles[cy * W + nx]) && !openT(tiles[ny * W + cx])) continue;
+      revSeen[m] = 1; touched.push(m); revQ[qt++] = m;
+    }
   }
+  for (var i = 0; i < touched.length; i++) revSeen[touched[i]] = 0;
 }
 function updateVision() {
   vis.fill(0);
@@ -770,11 +784,13 @@ function pathFromD(goal) { var p = []; for (var c = goal; c !== -1; c = dprev[c]
 /* =========================================================
    Map generation
    ========================================================= */
+var mapSym = 0;
+function symTile(x, y) { var a = x, b = y; if (mapSym & 4) { var t = a; a = b; b = t; } if (mapSym & 1) a = W - 1 - a; if (mapSym & 2) b = H - 1 - b; return b * W + a; }
 function genMap(s) {
   var r = mulberry(s), x, y, i;
   tiles.fill(T_ROCK); owner.fill(0); room.fill(0); struct.fill(0); mark.fill(0);
   claimP.fill(0); digP.fill(0); tgold.fill(0); douseP.fill(0); reserved.fill(0); workRes.fill(0); bedOwner.fill(0); under.fill(0);
-  var TER = cfg.terrain || "caverns", PX = 8, PY = 20 + DY, OPP = cfg.opp || "heroes", RX = 44, RY = OPP === "rival" ? 12 : 44;
+  var TER = cfg.terrain || "caverns", PX = 8, PY = 20 + DY, OPP = cfg.opp || "heroes", RX = 44, RY = OPP === "rival" ? [12, 28, 41][Math.floor(r() * 3)] : 44;
   rmark.fill(0); rres.fill(0); rbp = null; rfort.fill(0);
   if (TER === "flooded") { PX = 13; PY = 43 + DY - 16; }
   trap.fill(0); trapCd.fill(0); doorHp.fill(0); cellOwner.fill(0); fort.fill(0);
@@ -854,6 +870,13 @@ function genMap(s) {
   }
   for (y = PY - 1; y <= PY + 1; y++) for (x = PX - 1; x <= PX + 1; x++) { tiles[idx(x, y)] = T_FLOOR; owner[idx(x, y)] = 0; }
   struct[idx(PX, PY)] = S_PORTAL;
+  var sym = mapSym = Math.floor(mulberry(s * 7 + 3)() * 8);
+  if (sym) {
+    var map = function (x, y) { var a = x, b = y; if (sym & 4) { var tmp = a; a = b; b = tmp; } if (sym & 1) a = W - 1 - a; if (sym & 2) b = H - 1 - b; return b * W + a; };
+    var dest = new Int32Array(N); for (y = 0; y < H; y++) for (x = 0; x < W; x++) dest[y * W + x] = map(x, y);
+    [tiles, owner, room, struct, fort, rfort, mark, rmark].forEach(function (A) { var c = A.slice(); for (var k = 0; k < N; k++) A[dest[k]] = c[k]; });
+    if (rbp) { var nb = {}; for (var k2 in rbp) nb[dest[+k2]] = rbp[k2]; rbp = nb; }
+  }
 }
 function findStructs() {
   altar = { struct: true, kind: "altar", side: "hero", tile: -1, x: -99, z: -99, hp: 0, maxhp: 1, flash: 0 }; rheart = null; rportalTile = -1; gateTile = -1;
@@ -1070,7 +1093,7 @@ var imCap = inst(gBox, lam(0x4a4440), N * 2, true), imOwn = inst(gBox, new THREE
 function tint(m, i, r, g, b) { tmpC.setRGB(r, g, b); m.setColorAt(i, tmpC); }
 function fin(m, c) { m.count = c; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
 
-var imRubble = inst(gIco, rockMat, N * 3, true), imFort = inst(gBox, fortMat, N * 8, true), imNuggetDim = inst(gOct, lam(0x7a5a18), N * 3, false), imFog = inst(gBox, rockMat, N, true), imRock = inst(gBox, rockMat, N, true), imBrick = inst(gBox, fortMat, N, true), imBed = inst(gBox, bedMat, N, false);
+var imRubble = inst(gIco, rockMat, N * 3, true), imFort = inst(gBox, fortMat, N * 8, true), imNuggetDim = inst(gOct, lam(0x7a5a18), N * 3, false), imFog = inst(gBox, new THREE.MeshBasicMaterial({ color: 0xffffff }), N, true), imRock = inst(gBox, rockMat, N, true), imBrick = inst(gBox, fortMat, N, true), imBed = inst(gBox, bedMat, N, false);
 var roomFloorTex = mkTex(128, function (c, s) {
   var r = mulberry(61);
   c.fillStyle = "#d8cfc2"; c.fillRect(0, 0, s, s);
@@ -1194,7 +1217,28 @@ function playAct(ud, name) {
 }
 
 /* walls */
+var fogHalfMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.62, depthWrite: false });
+var imFogHalf = inst(gBox, fogHalfMat, N, false);
+var sightLv = new Uint8Array(N);
+function computeSight() {
+  sightLv.fill(0); if (!cfg.fog) return;
+  var q = [], n, x, y, d;
+  for (n = 0; n < N; n++) {
+    if (tiles[n] === T_BED || openT(tiles[n]) || !explored[n]) continue;
+    sightLv[n] = 2; q.push(n, fort[n] || tiles[n] === T_HWALL ? 3 : 1);
+  }
+  for (var i = 0; i < q.length; i += 2) {
+    var c = q[i], b = q[i + 1]; x = c % W; y = (c / W) | 0;
+    for (d = 0; d < 4; d++) {
+      var nx = x + DIRS[d][0], ny = y + DIRS[d][1]; if (!inb(nx, ny)) continue; var m = ny * W + nx;
+      if (openT(tiles[m]) || tiles[m] === T_BED) continue;
+      var lv = b >= 2 ? 2 : 1, nb = b - 2;
+      if (lv > sightLv[m]) { sightLv[m] = lv; if (nb > 0) q.push(m, nb); }
+    }
+  }
+}
 function rebuildWalls() {
+  computeSight(); var cfh = 0;
   var cr = 0, cb = 0, cbed = 0, cn = 0, cg = 0, cm = 0, cfo = 0, cnd = 0, cfr = 0, crb = 0, ccap = 0, cown = 0, k;
   function wallCap(x, y, n, h, who, col) {
     put(imCap, ccap, x + 0.5, h, y + 0.5, 1, 0.07, 1); var cv = 0.92; if (mark[n]) tint(imCap, ccap, 1.6, 1.1, 0.6); else tint(imCap, ccap, cv, cv, cv); ccap++;
@@ -1208,12 +1252,14 @@ function rebuildWalls() {
   }
   for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
     var n = y * W + x, t = tiles[n], cx = x + 0.5, cz = y + 0.5;
-    if (t !== T_BED && !seen(n)) { if (mark[n] && impDiggable(t)) put(imMark, cm++, cx, WALL_H + 0.012, cz, 1, 1, 1); put(imFog, cfo, cx, 0, cz, 1, WALL_H, 1); var fv = 0.13 + hash(x, y, 1) * 0.04;
+    var hidden = cfg.fog && t !== T_BED && (openT(t) ? !explored[n] : !sightLv[n]);
+    if (hidden) { if (mark[n] && impDiggable(t)) put(imMark, cm++, cx, WALL_H + 0.012, cz, 1, 1, 1); put(imFog, cfo, cx, 0, cz, 1.002, WALL_H + 0.01, 1.002); var fv = 0;
       if (t === T_GOLD) {
-        tint(imFog, cfo, 0.27, 0.2, 0.09);
+        tint(imFog, cfo, 0.035, 0.025, 0.01);
         for (k = 0; k < 3; k++) { var ds = 0.05 + hash(x, y, 80 + k) * 0.04; put(imNuggetDim, cnd++, cx + (hash(x, y, 60 + k) - 0.5) * 0.7, WALL_H, cz + (hash(x, y, 65 + k) - 0.5) * 0.7, ds, ds, ds, hash(x, y, 95 + k) * 3); }
       } else tint(imFog, cfo, fv, fv * 0.9, fv * 0.85);
       cfo++; continue; }
+    if (cfg.fog && sightLv[n] === 1) { put(imFogHalf, cfh++, cx, 0, cz, 1.004, wallH(n) + 0.09, 1.004); }
     if (t === T_FLOOR || liquid(t)) continue;
     if (t === T_BED) { put(imBed, cbed++, cx, 0, cz, 1, WALL_H + 0.3, 1); continue; }
     var h = wallH(n), mk = mark[n];
@@ -1259,7 +1305,7 @@ function rebuildWalls() {
     }
     if (mk) put(imMark, cm++, cx, h + 0.012, cz, 1, 1, 1);
   }
-  fin(imCap, ccap); fin(imOwn, cown); fin(imFog, cfo); fin(imNuggetDim, cnd); fin(imFort, cfr); fin(imRubble, crb); fin(imRock, cr); fin(imBrick, cb); fin(imBed, cbed); fin(imNugget, cn); fin(imGem, cg); fin(imMark, cm);
+  fin(imCap, ccap); fin(imOwn, cown); fin(imFog, cfo); fin(imFogHalf, cfh); fin(imNuggetDim, cnd); fin(imFort, cfr); fin(imRubble, crb); fin(imRock, cr); fin(imBrick, cb); fin(imBed, cbed); fin(imNugget, cn); fin(imGem, cg); fin(imMark, cm);
 }
 function rebuildFloors() {
   var cf = 0, ce = 0, cl = 0, crf = 0, ctr = 0, cw = 0, cdk = 0, crl = 0;
@@ -3339,9 +3385,10 @@ function launchRaid() {
   toast("Raid " + waveNo + ": " + n + " heroes march out of the gate.", "warn");
 }
 function spawnGarrison() {
-  spawnUnit("paladin", 31.5 + DX, 8.5, Math.max(1, cfg.garrisonLvl - 2), idx(31 + DX, 8));
+  var pt = symTile(31 + DX, 8);
+  spawnUnit("paladin", tcx(pt), tcz(pt), Math.max(1, cfg.garrisonLvl - 2), pt);
   [[28, 4, "fletcher"], [34, 4, "fletcher"], [28, 10, "sunblade"], [34, 10, "sunblade"], [31, 11, "lantern"], [30, 9, "chantress"], [31, 13, "sunblade"]].forEach(function (p) {
-    spawnUnit(p[2], p[0] + DX + 0.5, p[1] + 0.5, Math.max(1, cfg.garrisonLvl), idx(p[0] + DX, p[1]));
+    var t = symTile(p[0] + DX, p[1]); spawnUnit(p[2], tcx(t), tcz(t), Math.max(1, cfg.garrisonLvl), t);
   });
 }
 function attract() {
@@ -3867,7 +3914,7 @@ function updateHint() {
 var goldEl = $("gold"), goldCapEl = $("goldCap"), manaEl = $("mana"), manaMaxEl = $("manaMax"), crEl = $("crCount"), heartFill = $("heartFill"), pHeart = $("pHeart");
 var raidLbl = $("raidLbl"), raidTEl = $("raidT"), pRaid = $("pRaid"), objEl = $("objective");
 function objectiveBase() {
-  if (owner[portalTile] !== 1) return "Dig north to the purple portal. Scuttlers claim floor next to your ember, and claiming the portal opens it.";
+  if (owner[portalTile] !== 1) return "Dig " + dirTo(tcx(portalTile), tcz(portalTile)) + " to the purple portal. Scuttlers claim floor next to your ember, and claiming the portal opens it.";
   if (roomCount[R_LAIR] === 0) return "Build a Lair of at least 4 joined tiles on your ember floor. Each lair tile is a bed for one creature.";
   if (roomCount[R_HATCH] === 0) return "Build a Hatchery of at least 4 joined tiles so your creatures can eat.";
   if (roomCount[R_TREAS] === 0) return "Build a Treasury to store gold, then mark gold seams for your Scuttlers to mine.";
@@ -3876,12 +3923,12 @@ function objectiveBase() {
   if (cfg.terrain === "lava" && unlocked.bridge && !unlocked.stonebridge) return "Lava blocks the way. Keep researching to unlock the Stone Bridge.";
   if (roomCount[R_PRISON] === 0 && unlocked.prison) return "Build a Prison of at least 4 tiles. Heroes beaten on your ember will be dragged there and turn to your side.";
   if (altar.tile >= 0 && waveNo === 0 && !countSide("hero_raid")) return "Get ready for the first raid. Lanternbearers douse your ember, and your creatures fight harder on it.";
-  if (rheart && rheart.hp > 0 && (cfg.opp === "rival" || altar.hp <= 0)) return "Destroy the rival keeper's teal heart to the " + (rheart.z < H / 2 ? "north-east" : "east") + ". Their creatures will raid you too, so build up, then cast Call to Arms near their heart.";
-  if (rheart && rheart.hp > 0) return "Two enemies: burn the Sun Altar to the north-east and destroy the rival keeper's teal heart to the east.";
-  return "Burn the Sun Altar in the fortress to the north-east. Claim a path to it, then cast Call to Arms near the altar.";
+  if (rheart && rheart.hp > 0 && (cfg.opp === "rival" || altar.hp <= 0)) return "Destroy the rival keeper's teal heart to the " + dirTo(rheart.x, rheart.z) + ". Their creatures will raid you too, so build up, then cast Call to Arms near their heart.";
+  if (rheart && rheart.hp > 0) return "Two enemies: burn the Sun Altar to the " + dirTo(altar.x, altar.z) + " and destroy the rival keeper's teal heart to the " + dirTo(rheart.x, rheart.z) + ".";
+  return "Burn the Sun Altar in the fortress to the " + dirTo(altar.x, altar.z) + ". Claim a path to it, then cast Call to Arms near the altar.";
 }
 var TUT = [
-  { t: "Welcome to Emberdeep. Your dungeon heart glows to the south. Pick the Dig tool (pickaxe), then drag across the rock between your ember and the purple portal to the north. Your Scuttlers will dig it out.", done: function () { for (var n = 0; n < N; n++) if (mark[n]) return true; return owner[portalTile] === 1; }, at: function () { return [tcx(portalTile), tcz(portalTile)]; } },
+  { t: "Welcome to Emberdeep. Pick the Dig tool (pickaxe), then drag across the rock between your ember and the purple portal (tap here to look). Your Scuttlers will dig it out.", done: function () { for (var n = 0; n < N; n++) if (mark[n]) return true; return owner[portalTile] === 1; }, at: function () { return [tcx(portalTile), tcz(portalTile)]; } },
   { t: "Scuttlers dig marked rock and claim floor next to your ember. Keep marking a tunnel until they claim the portal. Creatures come through it.", done: function () { return owner[portalTile] === 1; }, at: function () { return [tcx(portalTile), tcz(portalTile)]; } },
   { t: "Open Rooms, choose Lair and paint at least 4 joined tiles on your ember floor. Each lair tile is a sleeping spot, and each creature builds its own nest there.", done: function () { return roomCount[R_LAIR] >= 4; }, at: function () { return [heart.x, heart.z]; } },
   { t: "Creatures need food. Paint a Hatchery of at least 4 joined tiles.", done: function () { return roomCount[R_HATCH] >= 4; }, at: function () { return [heart.x, heart.z]; } },
@@ -3889,13 +3936,14 @@ var TUT = [
   { t: "Wait for a creature to arrive. It walks to your heart, then to its lair spot. Then pick it up with the Hand and drop it anywhere on your ember.", done: function () { return tut.dropped; }, at: function () { return [tcx(portalTile), tcz(portalTile)]; } },
   { t: "Choose the Slap tool and slap one of your creatures or Scuttlers. Slapped units work faster for a while, but don't overdo it.", done: function () { return tut.slapped; } },
   { t: "Open Spells and cast Possess on a creature to control it directly. Move with the joystick or WASD, attack with the button or Space, and leave with the back arrow or Esc.", done: function () { return tut.possessed; } },
-  { t: "Heroes march from their fortress to the north-east. Creatures fight harder on your ember, use special moves, and pull back to their nests when badly hurt. Cast Call to Arms to rally them. The first raid is on its way now.", done: function () { return waveNo >= 1 && !ents.some(function (h) { return h.side === "hero" && h.guard < 0 && !h.dead && !h.ko; }); }, start: function () { raidT = Math.min(raidT, 45); }, at: function () { return [tcx(gateTile), tcz(gateTile)]; } }
+  { t: "Heroes march from their fortress across the map. Creatures fight harder on your ember, use special moves, and pull back to their nests when badly hurt. Cast Call to Arms to rally them. The first raid is on its way now.", done: function () { return waveNo >= 1 && !ents.some(function (h) { return h.side === "hero" && h.guard < 0 && !h.dead && !h.ko; }); }, start: function () { raidT = Math.min(raidT, 45); }, at: function () { return [tcx(gateTile), tcz(gateTile)]; } }
 ];
 function tutStep() {
   if (!tut || tut.step >= TUT.length) return null;
   while (tut.step < TUT.length && TUT[tut.step].done()) { tut.step++; if (tut.step < TUT.length) { snd("click"); if (TUT[tut.step].start) TUT[tut.step].start(); } else { toast("Tutorial complete. Burn the Sun Altar to win, or try the campaign.", "good"); cfg.firstRaid = 330; } }
   return tut.step < TUT.length ? TUT[tut.step] : null;
 }
+function dirTo(x, z) { var dx = x - heart.x, dz = z - heart.z, a = Math.atan2(-dz, dx), i = ((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8; return ["east", "north-east", "north", "north-west", "west", "south-west", "south", "south-east"][i]; }
 function objective() {
   var ts = tutStep(); if (ts) return "Tutorial " + (tut.step + 1) + " of " + TUT.length + ". " + ts.t + (ts.at ? " (Tap here to look.)" : "");
   var pre = mode === "campaign" && run ? "Depth " + run.depth + " of " + RUN_DEPTHS + ", " + cfg.label + ". " : "";
@@ -3928,7 +3976,7 @@ var mm = $("minimap"), mctx = mm.getContext("2d"), MMS = mm.width / W;
 function drawMinimap() {
   for (var n = 0; n < N; n++) {
     var t = tiles[n], c;
-    if (!seen(n)) { mctx.fillStyle = t === T_BED ? "#000" : t === T_GOLD ? "#4a3712" : "#100c0a"; mctx.fillRect((n % W) * MMS, ((n / W) | 0) * MMS, MMS, MMS); continue; }
+    if (!seen(n)) { mctx.fillStyle = t === T_GOLD ? "#3a2a0c" : "#000"; mctx.fillRect((n % W) * MMS, ((n / W) | 0) * MMS, MMS, MMS); continue; }
     if (t === T_BED) c = "#000";
     else if (t === T_ROCK) c = mark[n] ? "#9a6a3a" : fort[n] ? "#6e3a28" : "#3b322c";
     else if (t === T_GOLD) c = mark[n] ? "#c99a4a" : "#8a6d2a";
