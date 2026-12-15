@@ -936,6 +936,34 @@ function bas(c, add) {
 }
 var rockMat = new THREE.MeshLambertMaterial({ map: rockTex });
 var brickMat = new THREE.MeshLambertMaterial({ map: brickTex });
+var fortTex = (function () {
+  var c = document.createElement("canvas"); c.width = 256; c.height = 256; var g = c.getContext("2d");
+  var rnd = (function (sd) { return function () { sd = (sd * 16807) % 2147483647; return sd / 2147483647; }; })(91);
+  g.fillStyle = "#2a2620"; g.fillRect(0, 0, 256, 256);
+  var rows = [44, 40, 40, 40, 44, 48], y = 0;
+  rows.forEach(function (rh, ri) {
+    var x = ri % 2 ? -32 : 0, ws = ri === 5 ? [64, 64, 64, 64] : [48, 80, 56, 72];
+    var k = 0;
+    while (x < 256) {
+      var w = ws[k++ % ws.length];
+      for (var rep = -1; rep <= 1; rep++) {
+        var bx = x + rep * 256;
+        var base = ri === 5 ? 62 : 92 + rnd() * 34, gr = g.createLinearGradient(0, y, 0, y + rh);
+        gr.addColorStop(0, "rgb(" + (base + 22 | 0) + "," + (base + 18 | 0) + "," + (base + 4 | 0) + ")");
+        gr.addColorStop(1, "rgb(" + (base - 10 | 0) + "," + (base - 14 | 0) + "," + (base - 24 | 0) + ")");
+        g.fillStyle = gr; g.fillRect(bx + 3, y + 3, w - 6, rh - 6);
+        g.fillStyle = "rgba(255,240,200,0.12)"; g.fillRect(bx + 3, y + 3, w - 6, 3);
+        g.fillStyle = "rgba(0,0,0,0.25)"; g.fillRect(bx + 3, y + rh - 6, w - 6, 3);
+      }
+      x += w;
+    }
+    y += rh;
+  });
+  for (var i = 0; i < 2600; i++) { var v = rnd(); g.fillStyle = v < 0.5 ? "rgba(0,0,0,0.12)" : "rgba(255,230,180,0.07)"; g.fillRect(rnd() * 256, rnd() * 256, 2, 2); }
+  for (i = 0; i < 18; i++) { g.strokeStyle = "rgba(20,16,10,0.45)"; g.lineWidth = 1; g.beginPath(); var sx = rnd() * 256, sy = rnd() * 220; g.moveTo(sx, sy); g.lineTo(sx + (rnd() - 0.5) * 14, sy + 6 + rnd() * 12); g.lineTo(sx + (rnd() - 0.5) * 18, sy + 14 + rnd() * 14); g.stroke(); }
+  var t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+})();
+var fortMat = new THREE.MeshLambertMaterial({ map: fortTex });
 var bedMat = new THREE.MeshLambertMaterial({ map: bedTex });
 var floorMat = new THREE.MeshLambertMaterial({ map: floorTex });
 var emberMat = new THREE.MeshBasicMaterial({ map: emberTex, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false });
@@ -978,7 +1006,7 @@ var imCap = inst(gBox, lam(0x4a4440), N * 2, true), imOwn = inst(gBox, new THREE
 function tint(m, i, r, g, b) { tmpC.setRGB(r, g, b); m.setColorAt(i, tmpC); }
 function fin(m, c) { m.count = c; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
 
-var imRubble = inst(gIco, rockMat, N * 3, true), imFort = inst(gBox, brickMat, N, true), imNuggetDim = inst(gOct, lam(0x7a5a18), N * 3, false), imFog = inst(gBox, rockMat, N, true), imRock = inst(gBox, rockMat, N, true), imBrick = inst(gBox, brickMat, N, true), imBed = inst(gBox, bedMat, N, false);
+var imRubble = inst(gIco, rockMat, N * 3, true), imFort = inst(gBox, fortMat, N, true), imNuggetDim = inst(gOct, lam(0x7a5a18), N * 3, false), imFog = inst(gBox, rockMat, N, true), imRock = inst(gBox, rockMat, N, true), imBrick = inst(gBox, fortMat, N, true), imBed = inst(gBox, bedMat, N, false);
 var roomFloorTex = mkTex(128, function (c, s) {
   var r = mulberry(61);
   c.fillStyle = "#d8cfc2"; c.fillRect(0, 0, s, s);
@@ -1105,7 +1133,7 @@ function playAct(ud, name) {
 function rebuildWalls() {
   var cr = 0, cb = 0, cbed = 0, cn = 0, cg = 0, cm = 0, cfo = 0, cnd = 0, cfr = 0, crb = 0, ccap = 0, cown = 0, k;
   function wallCap(x, y, n, h, who, col) {
-    put(imCap, ccap, x + 0.5, h, y + 0.5, 1.02, 0.07, 1.02); var cv = 0.8 + hash(x, y, 7) * 0.2; if (mark[n]) tint(imCap, ccap, 1.6, 1.1, 0.6); else tint(imCap, ccap, cv, cv, cv); ccap++;
+    put(imCap, ccap, x + 0.5, h, y + 0.5, 1, 0.07, 1); var cv = 0.92; if (mark[n]) tint(imCap, ccap, 1.6, 1.1, 0.6); else tint(imCap, ccap, cv, cv, cv); ccap++;
     for (var d = 0; d < 4; d++) {
       var nx = x + DIRS[d][0], ny = y + DIRS[d][1]; if (!inb(nx, ny)) continue;
       var m = ny * W + nx; if (tiles[m] !== T_FLOOR || owner[m] !== who) continue;
@@ -1132,14 +1160,14 @@ function rebuildWalls() {
     if (t === T_HWALL) {
       h += 0.1; put(imBrick, cb, cx, 0, cz, 1, h, 1);
       var v = 0.9 + hash(x, y, 3) * 0.1;
-      if (mk) tint(imBrick, cb, 1, 0.75, 0.5); else tint(imBrick, cb, v, v * 0.98, v * 0.93);
+      if (mk) tint(imBrick, cb, 1, 0.75, 0.5); else tint(imBrick, cb, 0.86, 0.9, 1.0);
       wallCap(x, y, n, h, 2, [0.62, 0.8, 1.0]);
       cb++;
     } else {
       if (fort[n]) {
         put(imFort, cfr, cx, 0, cz, 1, h + 0.06, 1);
         var fw = 0.85 + hash(x, y, 1) * 0.15;
-        if (mk) tint(imFort, cfr, 1, 0.7, 0.45); else tint(imFort, cfr, 0.6 * fw, 0.36 * fw, 0.27 * fw);
+        if (mk) tint(imFort, cfr, 1, 0.7, 0.45); else tint(imFort, cfr, 1, 0.94, 0.86);
         wallCap(x, y, n, h + 0.06, 1, [1.0, 0.48, 0.18]);
         cfr++;
         if (mk) put(imMark, cm++, cx, h + 0.072, cz, 1, 1, 1);
