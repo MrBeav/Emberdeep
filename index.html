@@ -38,6 +38,7 @@ button { font-family: var(--font-ui); }
 button:focus-visible, .card:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 #app { position: relative; height: 100%; overflow: hidden; }
 #view { position: absolute; inset: 0; }
+#vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, rgba(0,0,0,0) 52%, rgba(0,0,0,.38) 80%, rgba(0,0,0,.7) 100%); }
 #game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
 #hud {
   position: absolute; inset: 0; box-sizing: border-box; pointer-events: none;
@@ -269,6 +270,7 @@ body.possessing #dock, body.possessing #handTray, body.possessing .objective { d
 <body>
 <div id="app">
   <div id="view"></div>
+  <div id="vignette" aria-hidden="true"></div>
   <div id="floaters"></div>
   <div id="hud">
     <div class="top">
@@ -935,9 +937,22 @@ function findStructs() {
 var scene = new THREE.Scene();
 scene.fog = new THREE.Fog(0x090605, 18, 50);
 var camera = new THREE.PerspectiveCamera(45, 1, 0.3, 200);
-scene.add(new THREE.HemisphereLight(0xd6bca2, 0x221712, 0.85));
-var sun = new THREE.DirectionalLight(0xffdcb4, 0.55); sun.position.set(-10, 22, 9); scene.add(sun);
-var heartLight = new THREE.PointLight(0xff6a2a, 2.0, 11, 1.6); scene.add(heartLight);
+var hemiLight = new THREE.HemisphereLight(0xd6bca2, 0x1a120e, 0.5); scene.add(hemiLight);
+var sun = new THREE.DirectionalLight(0xffdcb4, 0.3); sun.position.set(-10, 22, 9); scene.add(sun);
+var heartLight = new THREE.PointLight(0xff6a2a, 2.4, 12, 1.6); scene.add(heartLight);
+/* Atmosphere: pooled flickering torch lights, glow sprites, drifting dust and rising embers. */
+var torchPool = []; for (var tpi = 0; tpi < 8; tpi++) { var tl0 = new THREE.PointLight(0xff9a4a, 0, 4.4, 2); scene.add(tl0); torchPool.push(tl0); }
+var glowTex = (function () { var c = document.createElement("canvas"); c.width = c.height = 64; var g = c.getContext("2d"), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.25, "rgba(255,220,170,.55)"); gr.addColorStop(1, "rgba(255,160,80,0)"); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+var glowPool = []; for (var gpi = 0; gpi < 36; gpi++) { var sp0 = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffa050, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.6 })); sp0.visible = false; scene.add(sp0); glowPool.push(sp0); }
+var heartGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xff7a30, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.55 })); heartGlow.scale.set(3.2, 3.2, 1); scene.add(heartGlow);
+var DUST_N = 220, dustGeo = new THREE.BufferGeometry(), dustPos = new Float32Array(DUST_N * 3), dustVel = new Float32Array(DUST_N * 3);
+for (var di = 0; di < DUST_N; di++) { dustPos[di * 3] = (Math.random() - 0.5) * 20; dustPos[di * 3 + 1] = 0.2 + Math.random() * 2.2; dustPos[di * 3 + 2] = (Math.random() - 0.5) * 20; dustVel[di * 3] = (Math.random() - 0.5) * 0.08; dustVel[di * 3 + 1] = (Math.random() - 0.5) * 0.03; dustVel[di * 3 + 2] = (Math.random() - 0.5) * 0.08; }
+dustGeo.setAttribute("position", new THREE.BufferAttribute(dustPos, 3));
+var dustPts = new THREE.Points(dustGeo, new THREE.PointsMaterial({ color: 0xffdcb0, size: 0.045, transparent: true, opacity: 0.38, blending: THREE.AdditiveBlending, depthWrite: false })); dustPts.frustumCulled = false; scene.add(dustPts);
+var EMB_N = 90, embGeo = new THREE.BufferGeometry(), embPos = new Float32Array(EMB_N * 3), embLife = new Float32Array(EMB_N);
+embGeo.setAttribute("position", new THREE.BufferAttribute(embPos, 3));
+var embPts = new THREE.Points(embGeo, new THREE.PointsMaterial({ color: 0xff8a3a, size: 0.06, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false })); embPts.frustumCulled = false; scene.add(embPts);
+var camShake = 0, nearFlames = [];
 var portalLight = new THREE.PointLight(0xa070ff, 1.0, 7, 1.6); scene.add(portalLight);
 var altarLight = new THREE.PointLight(0xfff0c0, 1.6, 10, 1.6); scene.add(altarLight);
 var gateLight = new THREE.PointLight(0x9fd0ff, 1.0, 6, 1.6); scene.add(gateLight);
@@ -1616,7 +1631,7 @@ function animateCenterpieces(t) {
   });
   centerLights.forEach(function (l, i) { if (l.userData.base) l.intensity = l.userData.base * (0.85 + 0.15 * Math.sin(t * 3 + i)); });
 }
-var henList = [], flameList = [], troughs = [], dummies = [], denBits = [], shrineBits = [], prisonFence = [], prisonBits = [];
+var henGone = {}, henList = [], flameList = [], troughs = [], dummies = [], denBits = [], shrineBits = [], prisonFence = [], prisonBits = [];
 function buildRoomExtras() {
   var gH = MG.sph || (MG.sph = new THREE.SphereGeometry(1, 22, 16)), wood = lam(0x6a4a2c), woodD = lam(0x4a3420), straw = lam(0xd8b860), burlap = lam(0xa88a5a), grain = lam(0xc8a860), red = lam(0xa02a22), rope = lam(0x8a7050), white = lam(0xe8e0d0);
   troughs.forEach(function (t) {
@@ -1804,7 +1819,7 @@ function rebuildDecor() {
         break;
     }
   }
-  buildRoomExtras();
+  buildRoomExtras(); roomSndDirty = true;
   var cv2 = 0, cm2 = 0, cd2 = 0;
   for (var i = 0; i < trapTiles.length; i++) {
     var tn = trapTiles[i], tx = tcx(tn), tz = tcz(tn), tt = trap[tn];
@@ -2398,7 +2413,7 @@ function noise(dur, vol, type, freq, o) {
   var g = outNode(vol, o.pan, o.dest); src.connect(fl); fl.connect(g); env(g, t, o.a || 0.004, vol, dur);
   src.start(t, Math.random()); src.stop(t + dur + 0.05);
 }
-var SND_GAP = { dig: 0.09, swing: 0.05, impact: 0.05, coin: 0.06, claim: 0.12, shoot: 0.06, fire: 0.08, death: 0.1, hurt: 0.08, door: 0.1, thud: 0.15, fortify: 0.2, build: 0.04 };
+var SND_GAP = { drip: 0.4, cluck: 0.5, page: 0.5, thwack: 0.15, crackle: 0.4, anvil: 0.5, wind: 1.5, chime: 1, chain: 0.6, snore: 0.8, dig: 0.09, swing: 0.05, impact: 0.05, coin: 0.06, claim: 0.12, shoot: 0.06, fire: 0.08, death: 0.1, hurt: 0.08, door: 0.1, thud: 0.15, fortify: 0.2, build: 0.04 };
 function snd(name, x, z) {
   if (!AU.ctx || AU.ctx.state !== "running" || opts.vol <= 0) return;
   var now = AU.ctx.currentTime, gap = SND_GAP[name] || 0.03;
@@ -2439,6 +2454,16 @@ function snd(name, x, z) {
     case "portal": tone(330, 0.7, "sine", 0.1 * v, { to: 660, a: 0.1, pan: pan }); tone(495, 0.7, "sine", 0.06 * v, { to: 990, a: 0.15, delay: 0.1, pan: pan }); break;
     case "death": tone(220, 0.45, "sawtooth", 0.09 * v, { to: 55, lp: 1200, pan: pan }); noise(0.3, 0.14 * v, "lowpass", 800, { to: 200, pan: pan }); break;
     case "level": [523, 659, 784, 1046].forEach(function (f, i) { tone(f, 0.18, "triangle", 0.07 * v, { delay: i * 0.07, pan: pan }); }); break;
+    case "drip": tone(1400 + Math.random() * 900, 0.06, "sine", 0.05 * v, { to: 700, pan: pan }); tone(2400 + Math.random() * 500, 0.04, "sine", 0.02 * v, { delay: 0.05, to: 1500, pan: pan }); break;
+    case "cluck": for (var ck = 0; ck < 2 + Math.floor(Math.random() * 2); ck++) tone(620 + Math.random() * 120, 0.06, "square", 0.04 * v, { delay: ck * 0.09, to: 480, lp: 1800, pan: pan }); break;
+    case "page": noise(0.18, 0.06 * v, "highpass", 3000, { a: 0.03, to: 5000, pan: pan }); break;
+    case "thwack": noise(0.06, 0.22 * v, "bandpass", 900, { q: 1.2, pan: pan }); tone(160, 0.07, "triangle", 0.08 * v, { to: 90, pan: pan }); break;
+    case "crackle": for (var cr2 = 0; cr2 < 5; cr2++) noise(0.02, 0.07 * v, "highpass", 2000 + Math.random() * 3000, { delay: Math.random() * 0.35, pan: pan }); break;
+    case "anvil": tone(1240, 0.4, "triangle", 0.05 * v, { pan: pan }); tone(1860, 0.3, "sine", 0.03 * v, { pan: pan }); noise(0.03, 0.12 * v, "highpass", 3000, o); break;
+    case "wind": noise(1.4, 0.05 * v, "bandpass", 400, { a: 0.5, to: 700, q: 3, pan: pan }); break;
+    case "chime": [988, 1318, 1568].forEach(function (f, i) { tone(f, 0.9, "sine", 0.025 * v, { delay: i * 0.12, pan: pan }); }); break;
+    case "chain": for (var ch2 = 0; ch2 < 3; ch2++) tone(2200 + Math.random() * 800, 0.05, "square", 0.02 * v, { delay: ch2 * 0.06, lp: 4000, pan: pan }); break;
+    case "snore": noise(0.6, 0.05 * v, "lowpass", 300, { a: 0.3, to: 150, pan: pan }); break;
     case "door": noise(0.14, 0.3 * v, "lowpass", 700, o); tone(80, 0.15, "square", 0.08 * v, { to: 55, lp: 500, pan: pan }); break;
     case "vent": noise(0.5, 0.35 * v, "bandpass", 500, { to: 2200, q: 0.8, a: 0.03, pan: pan }); break;
     case "boom": noise(0.9, 0.6 * v, "lowpass", 900, { to: 120, pan: pan }); tone(60, 0.7, "sine", 0.45 * v, { to: 28, pan: pan }); break;
@@ -2700,7 +2725,7 @@ function doAttack(e, f) {
   if (!foreign(e) && owner[ti(e)] === 1) dmg *= 1.25; else if (e.side === "rcr" && owner[ti(e)] === 3) dmg *= 1.15;
   if (e.hasteT > 0) dmg *= 1.1;
   if (e === possessed) dmg *= 1.2;
-  e.atkAnim = 0.35;
+  e.atkAnim = 0.35; if (Math.random() < 0.3) voice(e, "attack");
   if (u.range > 0) spawnProj(e, f, dmg, u.proj, e.type === "ashdrake" ? 2 : e.type === "fletcher" ? 1 : 0);
   else hit(e, f, dmg);
 }
@@ -2711,9 +2736,11 @@ function hit(src, f, dmg) {
   if (f.guardT > 0 && f.guardT > elapsed - 1e9) { dmg *= 0.5; }
   f.hp -= dmg; f.flash = 0.15;
   if (f.struct) snd("thud", f.x, f.z); else snd(src && !src.struct && UT[src.type].range > 0 ? "impact" : "swing", f.x, f.z);
-  if (f.struct) { burst(f.x, 1, f.z, 3, f.kind === "heart" ? 0xff5a2a : 0xffe7a0, 1.5); return; }
+  if (f.struct) { burst(f.x, 1, f.z, 6, f.kind === "heart" ? 0xff5a2a : 0xffe7a0, 2); if (Math.hypot(f.x - cam.tx, f.z - cam.tz) < 12) camShake = Math.min(0.25, camShake + 0.05); return; }
   f.lastHit = elapsed;
-  burst(f.x, 0.5, f.z, 3, f.side === "hero" ? 0xcfe4ff : 0xb3362f, 1.4);
+  burst(f.x, 0.5, f.z, 3, f.side === "hero" ? 0xcfe4ff : 0xb3362f, 1.4); burst(f.x, 0.6, f.z, 4, 0xfff0c0, 2.6);
+  if (dmg >= 18 && Math.hypot(f.x - cam.tx, f.z - cam.tz) < 10) camShake = Math.min(0.22, camShake + dmg * 0.004);
+  if (Math.random() < 0.3) voice(f, "hurt");
   if (src && !src.struct && src.side !== "hero") gainXp(src, dmg * 0.6);
   if (src && !src.struct && !src.dead && f.side !== "imp" && !f.held && !f.leaving) {
     if (f.st !== "fight" || (f.target && f.target.struct)) startFight(f, src);
@@ -2743,7 +2770,7 @@ function useAbility(e, f, d) {
     for (i = 1; i <= 5; i++) burst(e.x + hx * i * 0.55, 0.5, e.z + hz * i * 0.55, 5, i % 2 ? A.col : 0xffc04a, 1.8); }
   else if (e.type === "gravewight") { if (f.struct || d > 1.6) return false; hit(e, f, dmg * 2); e.hp = Math.min(e.maxhp, e.hp + dmg * 1.4); beam(f.x, f.z, A.col, 0.8); burst(e.x, 0.8, e.z, 12, A.col, 1.4, -0.4); }
   else if (e.type === "cindermonk") { var al = ents.filter(function (o) { return !o.dead && !o.held && !isEnemy(e, o) && o.side !== "imp" && o.side !== "rimp" && o.hp < o.maxhp * 0.8 && Math.hypot(o.x - e.x, o.z - e.z) < 2.6; }); if (!al.length) return false; al.forEach(function (o) { o.hp = Math.min(o.maxhp, o.hp + 60); burst(o.x, 0.6, o.z, 6, A.col, 1, -0.6); }); burst(e.x, 0.3, e.z, 20, A.col, 2.4); }
-  e.abCd = A.cd * (0.85 + Math.random() * 0.3); e.atkAnim = 0.45; abilUses[e.type] = (abilUses[e.type] || 0) + 1;
+  e.abCd = A.cd * (0.85 + Math.random() * 0.3); e.atkAnim = 0.45; voice(e, "attack"); if (Math.hypot(e.x - cam.tx, e.z - cam.tz) < 12) camShake = Math.min(0.2, camShake + 0.08); abilUses[e.type] = (abilUses[e.type] || 0) + 1;
   if (!foreign(e) || visNow(e)) floater(e.x, 1.4 * (u.scale || 1), e.z, A.name, foreign(e) ? "#7fe8dc" : "#ffcf8a");
   snd("impact", e.x, e.z);
   return true;
@@ -3041,7 +3068,7 @@ function crThink(e) {
   if (e.reg === false) {
     var hg = bfsFrom(ti(e), function (c) { return passable(c) && Math.hypot(tcx(c) - heart.x, tcz(c) - heart.z) < 2.2; }, 200);
     if (hg >= 0 && Math.hypot(e.x - heart.x, e.z - heart.z) > 2.4) { e.path = pathFrom(hg); e.st = "walk"; e.goal = "register"; return; }
-    e.reg = true; e.claimNest = true;
+    e.reg = true; e.claimNest = true; voice(e, "happy");
     burst(e.x, 0.8, e.z, 10, 0xff8a3a, 1.5); floater(e.x, 1.1, e.z, "Registered", "#ffb070");
   }
   if (e.claimNest && (e.bed < 0 || !nests[e.bed])) { if (goSleep(e)) { e.goal = "claim"; return; } }
@@ -3064,7 +3091,7 @@ function crArrive(e) {
   if (g === "register") { e.goal = null; e.st = "idle"; e.think = 0; return; }
   if (g === "claim" && e.bed === n && room[n] === R_LAIR && live(n)) { setNest(n, e); e.claimNest = false; e.goal = null; e.st = "idle"; e.think = 0.6; return; }
   if (g === "sleep" && e.bed === n && room[n] === R_LAIR && live(n)) { setNest(n, e); e.goal = null; e.st = "sleep"; e.t = 9 / tierBonus(n); e.restMul = tierBonus(n); return; }
-  if (g === "eat" && room[n] === R_HATCH && live(n)) { e.goal = null; e.st = "eat"; e.t = 3 / tierBonus(n); return; }
+  if (g === "eat" && room[n] === R_HATCH && live(n)) { e.goal = null; e.st = "eat"; e.t = 3 / tierBonus(n); henGone[n] = elapsed + 7; burst(e.x, 0.3, e.z, 10, 0xf4f0e6, 1.6, -0.1); snd("cluck", e.x, e.z); voice(e, "happy"); return; }
   if (g === "pray" && room[n] === R_TEMPLE && live(n)) { e.goal = null; e.st = "pray"; e.t = 25; e.work = n; workRes[n] = e.id; return; }
   if ((g === "research" || g === "train") && e.work === n && workValid(e)) { e.st = g; e.goal = null; e.think = 0.8; e.t = 3; return; }
   if (g === "leave") { if (n === portalTile || adj4(n, portalTile)) { vanish(e); return; } }
@@ -3154,6 +3181,8 @@ function updateCreature(e, dt) {
     case "train":
       if (!workValid(e) || e.level >= 4) { releaseWork(e); e.st = "idle"; e.think = 0; break; }
       gainXp(e, 5 * dt * tierBonus(e.work));
+      e.thT = (e.thT || 0) - dt;
+      if (e.thT <= 0) { e.thT = 0.8 + Math.random() * 0.5; var nd = null, ndd = 1.6; dummies.forEach(function (dm) { var d3 = Math.hypot(dm[0] - e.x, dm[1] - e.z); if (d3 < ndd) { ndd = d3; nd = dm; } }); if (nd) { e.heading = Math.atan2(nd[0] - e.x, nd[1] - e.z); burst(nd[0], 0.5, nd[1], 3, 0xd8b860, 1.2); } e.atkAnim = 0.35; snd("thwack", e.x, e.z); }
       e.t -= dt;
       if (e.t <= 0) { e.t = 3; if (!spendGold(1)) { releaseWork(e); e.st = "idle"; e.think = 1; break; } }
       e.think -= dt; if (e.think <= 0) { e.think = 0.8; crInterrupt(e); }
@@ -3792,7 +3821,7 @@ function slap(e) {
   if (tut) tut.slapped = true;
   e.slapT = 12; e.hp = Math.max(1, e.hp - e.maxhp * 0.04); e.flash = 0.25; e.stunT = 0.25;
   if (e.side === "cr") e.happy -= 0.03;
-  snd("slap", e.x, e.z); floater(e.x, 0.9, e.z, "Slap!", "#ffb347"); burst(e.x, 0.5, e.z, 5, 0xffb347, 1.5);
+  snd("slap", e.x, e.z); voice(e, "hurt"); camShake = Math.min(0.12, camShake + 0.06); floater(e.x, 0.9, e.z, "Slap!", "#ffb347"); burst(e.x, 0.5, e.z, 5, 0xffb347, 1.5);
 }
 function buildTile(n, r, first) {
   var R = ROOMS[r];
@@ -3939,8 +3968,9 @@ function updateCamera(dt) {
   cam.yaw += (cam.yawT - cam.yaw) * k;
   cam.dist += (cam.distT - cam.dist) * k;
   clampCam(); camBasis();
-  camera.position.set(camP[0], camP[1], camP[2]);
-  camera.lookAt(cam.tx, 0, cam.tz);
+  var shx = camShake > 0 ? (Math.random() - 0.5) * camShake : 0, shz = camShake > 0 ? (Math.random() - 0.5) * camShake : 0; camShake = Math.max(0, camShake - dt * 1.5);
+  camera.position.set(camP[0] + shx, camP[1] + shz * 0.5, camP[2] + shz);
+  camera.lookAt(cam.tx + shx * 0.3, 0, cam.tz + shz * 0.3);
   scene.fog.near = cam.dist * 0.9; scene.fog.far = cam.dist * 2.4 + 12;
 }
 function focusOn(x, z) { cam.tx = x; cam.tz = z; }
@@ -4557,6 +4587,7 @@ function animateWorld(t, dt) {
   for (i = 0; i < henList.length; i++) {
     n = henList[i];
     var cx = tcx(n) - 0.08 + Math.sin(t * 0.7 + i) * 0.12, cz = tcz(n) + 0.08 + Math.cos(t * 0.5 + i * 2) * 0.1, hy = Math.abs(Math.sin(t * 4 + i)) * 0.03, hr = t * 0.6 + i;
+    if (henGone[henList[i]] > elapsed) { put(imHen, i, cx, -2, cz, 0.001, 0.001, 0.001); put(imHenHead, i, cx, -2, cz, 0.001, 0.001, 0.001); put(imComb, i, cx, -2, cz, 0.001, 0.001, 0.001); continue; }
     put(imHen, i, cx, 0.1 + hy, cz, 0.1, 0.09, 0.13, hr);
     var fx = Math.sin(hr) * 0.11, fz = Math.cos(hr) * 0.11;
     put(imHenHead, i, cx + fx, 0.2 + hy, cz + fz, 0.055, 0.055, 0.055);
@@ -4568,6 +4599,7 @@ function animateWorld(t, dt) {
     put(imFlame, i, f[0], f[1], f[2], s * 0.55, s * 1.7, s * 0.55);
   }
   fin(imFlame, flameList.length);
+  updateAtmos(t, rdtA);
   var hf = Math.max(0, heart.flash);
   heartCrystal.rotation.y = reduceMotion ? 0 : t * 0.7; rheartCrystal.rotation.y = reduceMotion ? 0 : -t * 0.7; rheartRing.rotation.z = t * 0.6;
   heartCrystal.position.y = 1.05 + (reduceMotion ? 0 : Math.sin(t * 1.4) * 0.06);
@@ -4586,6 +4618,69 @@ function animateWorld(t, dt) {
   if (rally) { rallyG.visible = true; rallyG.position.set(rally.x, 0, rally.z); rallyFlag.rotation.y = Math.sin(t * 3) * 0.3; }
   else rallyG.visible = false;
 }
+var rdtA = 0.016, ambT = 1, roomSndTiles = [], roomSndDirty = true;
+function updateAtmos(t, dt) {
+  var tx = cam.tx, tz = cam.tz, i, f;
+  nearFlames.length = 0;
+  for (i = 0; i < flameList.length; i++) { f = flameList[i]; var d = (f[0] - tx) * (f[0] - tx) + (f[2] - tz) * (f[2] - tz); if (d < 420 && (!cfg.fog || seen(ti({ x: f[0], z: f[2] })))) nearFlames.push([d, f, i]); }
+  nearFlames.sort(function (a, b) { return a[0] - b[0]; });
+  var li = 0;
+  for (i = 0; i < nearFlames.length && li < torchPool.length; i++) { f = nearFlames[i][1]; if (f[3] < 0.07) continue; var L = torchPool[li++], fl = 0.85 + 0.15 * Math.sin(t * 11 + i * 2.3) + 0.08 * Math.sin(t * 23 + i); L.position.set(f[0], f[1] + 0.2, f[2]); L.intensity = (f[3] > 0.1 ? 1.5 : 1.05) * fl; L.distance = f[3] > 0.1 ? 5.2 : 4.2; }
+  for (; li < torchPool.length; li++) torchPool[li].intensity = 0;
+  for (i = 0; i < glowPool.length; i++) {
+    var sp = glowPool[i]; if (i >= nearFlames.length) { sp.visible = false; continue; }
+    f = nearFlames[i][1]; var k = 0.85 + 0.15 * Math.sin(t * 9 + nearFlames[i][2]); sp.visible = true; sp.position.set(f[0], f[1] + f[3] * 0.6, f[2]); var gs = f[3] * 7 * k; sp.scale.set(gs, gs, 1); sp.material.opacity = 0.55 * k;
+  }
+  heartGlow.position.set(heart.x, 1.05, heart.z); var hg = 3.0 + Math.sin(t * 1.4) * 0.25; heartGlow.scale.set(hg, hg, 1); heartLight.intensity = 2.2 + Math.sin(t * 1.4) * 0.3 + Math.sin(t * 7.1) * 0.1;
+  var dp = dustGeo.attributes.position.array;
+  for (i = 0; i < DUST_N; i++) {
+    var ix = i * 3; dp[ix] += dustVel[ix] * dt; dp[ix + 1] += dustVel[ix + 1] * dt + Math.sin(t * 0.7 + i) * 0.002; dp[ix + 2] += dustVel[ix + 2] * dt;
+    if (dp[ix] < tx - 10) dp[ix] += 20; else if (dp[ix] > tx + 10) dp[ix] -= 20;
+    if (dp[ix + 2] < tz - 10) dp[ix + 2] += 20; else if (dp[ix + 2] > tz + 10) dp[ix + 2] -= 20;
+    if (dp[ix + 1] < 0.15) dp[ix + 1] = 2.3; else if (dp[ix + 1] > 2.4) dp[ix + 1] = 0.2;
+  }
+  dustGeo.attributes.position.needsUpdate = true;
+  var ep = embGeo.attributes.position.array;
+  for (i = 0; i < EMB_N; i++) {
+    embLife[i] -= dt;
+    if (embLife[i] <= 0) {
+      var src = nearFlames.length && Math.random() < 0.75 ? nearFlames[Math.floor(Math.random() * Math.min(10, nearFlames.length))][1] : null;
+      if (src && src[3] >= 0.1) { ep[i * 3] = src[0] + (Math.random() - 0.5) * 0.2; ep[i * 3 + 1] = src[1] + 0.1; ep[i * 3 + 2] = src[2] + (Math.random() - 0.5) * 0.2; }
+      else { ep[i * 3] = heart.x + (Math.random() - 0.5) * 0.8; ep[i * 3 + 1] = 0.6; ep[i * 3 + 2] = heart.z + (Math.random() - 0.5) * 0.8; }
+      embLife[i] = 1 + Math.random() * 2;
+    } else { ep[i * 3 + 1] += dt * (0.5 + (i % 5) * 0.08); ep[i * 3] += Math.sin(t * 3 + i) * dt * 0.15; ep[i * 3 + 2] += Math.cos(t * 2.6 + i) * dt * 0.15; }
+  }
+  embGeo.attributes.position.needsUpdate = true;
+  sparkleTick(t, dt);
+  ambientTick(dt);
+}
+function sparkleTick(t, dt) {
+  if (Math.random() > dt * 6) return;
+  var n = Math.floor(Math.random() * N); var tries = 0;
+  while (tries++ < 40) { n = Math.floor(Math.random() * N); if (((room[n] === R_TREAS && tgold[n] > 1) || looseGold[n] > 1) && seen(n) && Math.hypot(tcx(n) - cam.tx, tcz(n) - cam.tz) < 12) { burst(tcx(n) + (Math.random() - 0.5) * 0.5, 0.3, tcz(n) + (Math.random() - 0.5) * 0.5, 1, 0xfff0a0, 0.3, -0.2); return; } }
+}
+function ambientTick(dt) {
+  ambT -= dt; if (ambT > 0 || paused || !AU.ctx) return;
+  ambT = 0.7 + Math.random() * 1.3;
+  if (roomSndDirty) { roomSndDirty = false; roomSndTiles = []; for (var n = 0; n < N; n++) if (room[n] && owner[n] === 1 && tiles[n] === T_FLOOR && complete(n)) roomSndTiles.push(n); }
+  var near = roomSndTiles.filter(function (n) { return Math.hypot(tcx(n) - cam.tx, tcz(n) - cam.tz) < 13; });
+  if (Math.random() < 0.22) { var rx = cam.tx + (Math.random() - 0.5) * 16, rz = cam.tz + (Math.random() - 0.5) * 16; snd("drip", rx, rz); return; }
+  if (!near.length) return;
+  var t0 = near[Math.floor(Math.random() * near.length)], r = room[t0], x = tcx(t0), z = tcz(t0);
+  var map = {}; map[R_TREAS] = "coin"; map[R_HATCH] = "cluck"; map[R_LIB] = "page"; map[R_TRAIN] = "thwack"; map[R_SHRINE] = "crackle"; map[R_WORK] = "anvil"; map[R_GRAVE] = "wind"; map[R_TEMPLE] = "chime"; map[R_PRISON] = "chain"; map[R_LAIR] = "snore";
+  if (map[r]) snd(map[r], x, z);
+}
+function voice(e, kind) {
+  if (!AU.ctx || AU.ctx.state !== "running" || opts.vol <= 0 || !e) return;
+  var now = AU.ctx.currentTime; e.vT = e.vT || 0; if (now - e.vT < 1.2) return; e.vT = now;
+  var dd = Math.hypot(e.x - cam.tx, e.z - cam.tz); if (dd > 16) return;
+  var v = clamp(1.1 - dd / 16, 0.1, 1) * 0.8, P0 = { gnarl: [90, "sawtooth"], cinderwisp: [520, "triangle"], mothwitch: [880, "triangle"], bonewarden: [180, "square"], ashdrake: [70, "sawtooth"], gravewight: [140, "sine"], cindermonk: [200, "sine"], scuttler: [700, "square"] }[e.type] || [300, "triangle"];
+  var f = P0[0] * (kind === "hurt" ? 1.25 : kind === "happy" ? 1.15 : 1) * (0.92 + Math.random() * 0.16), d = kind === "attack" ? 0.22 : 0.3;
+  if (e.type === "bonewarden") { for (var k = 0; k < 4; k++) tone(900 + Math.random() * 600, 0.03, "square", 0.03 * v, { delay: k * 0.045 }); return; }
+  if (e.type === "cinderwisp") noise(0.25, 0.12 * v, "bandpass", 3000, { q: 2, to: 6000 });
+  tone(f, d, P0[1], 0.07 * v, { to: f * (kind === "hurt" ? 0.6 : kind === "attack" ? 0.8 : 1.3), lp: 1600 });
+  if (e.type === "gnarl" || e.type === "ashdrake") noise(d, 0.08 * v, "lowpass", 500, { to: 200 });
+}
 function updateEntityMeshes(dt, t) {
   for (var i = 0; i < ents.length; i++) {
     var e = ents[i], m = e.mesh, ud = m.userData, U = UT[e.type];
@@ -4599,8 +4694,18 @@ function updateEntityMeshes(dt, t) {
     var da = e.heading - m.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da));
     m.rotation.y += da * Math.min(1, dt * 12);
     m.rotation.z = e.st === "sleep" || e.ko ? 1.25 : 0;
-    var sc = (U.scale || 1) * (1 + Math.max(0, e.flash) * 1.1);
-    m.scale.set(sc, sc, sc);
+    var sc = (U.scale || 1) * (1 + Math.max(0, e.flash) * 1.1), sy = 1, sxz = 1;
+    m.rotation.x = 0;
+    if (!ud.mixer && !reduceMotion) {
+      if (moving) { m.rotation.x = 0.1; sy = 1 + Math.sin(e.anim * 2) * 0.045; sxz = 1 - Math.sin(e.anim * 2) * 0.025; }
+      else if (e.st === "eat") m.rotation.x = 0.25 + Math.max(0, Math.sin(e.anim * 4)) * 0.35;
+      else if (e.st === "research") m.rotation.x = 0.15 + Math.sin(t * 1.3 + e.id) * 0.05;
+      else if (e.st === "pray") { m.rotation.x = 0.3; sy = 0.85; }
+      else if (e.st !== "sleep") { sy = 1 + Math.sin(t * 2.2 + e.id) * 0.02; }
+      if (e.atkAnim > 0) { var la = Math.sin((1 - e.atkAnim / 0.35) * Math.PI); m.rotation.x += la * 0.25; sy *= 1 - la * 0.06; sxz *= 1 + la * 0.05; }
+    }
+    if (e.st === "sleep" && !paused) { e.zT = (e.zT || 0) - dt; if (e.zT <= 0) { e.zT = 2.4 + Math.random(); if (Math.hypot(e.x - cam.tx, e.z - cam.tz) < 12 && (!foreign(e) || visNow(e))) floater(e.x, 0.8, e.z, "z", "#c8d8ff"); } }
+    m.scale.set(sc * sxz, sc * sy, sc * sxz);
     if (ud.mixer) {
       m.rotation.z = 0;
       playAct(ud, (e.ko || e.st === "sleep") ? "lie" : e.atkAnim > 0 ? "attack" : (e.st === "hdig" || e.st === "hdoor" || e.st === "train") ? "work" : moving ? "walk" : "idle");
@@ -4612,7 +4717,7 @@ function updateEntityMeshes(dt, t) {
       else if (e.st === "claim") ud.weapon.rotation.x = 0.2 + Math.abs(Math.sin(e.anim * 2.5)) * 0.5;
       else ud.weapon.rotation.x = U.drakeWings ? 0 : 0.15 + (moving ? Math.sin(e.anim) * 0.2 : 0);
     }
-    if (ud.carry) ud.carry.visible = e.carry > 0;
+    if (ud.carry) { ud.carry.visible = e.carry > 0; if (e.carry > 0) { var cs2 = 0.6 + Math.min(1, e.carry / POCKET) * 0.7; ud.carry.scale.set(0.1 * cs2, 0.09 * cs2, 0.1 * cs2); } }
     if (ud.orbit) ud.orbit.rotation.y = t * 3 + e.id;
     if (ud.wl) {
       var flap = U.drakeWings ? Math.sin(t * (moving ? 9 : 3) + e.id) * 0.5 : Math.sin(t * (moving ? 14 : 4) + e.id) * 0.5;
@@ -5167,7 +5272,7 @@ function frame(now) {
   if (floorDirty) { rebuildFloors(); floorDirty = false; decorDirty = true; }
   if (decorDirty) { rebuildDecor(); decorDirty = false; }
   var t = now / 1000;
-  animateWorld(t, rdt);
+  rdtA = rdt; animateWorld(t, rdt);
   updateEntityMeshes(rdt, t);
   updateHover();
   renderer.render(scene, camera);
