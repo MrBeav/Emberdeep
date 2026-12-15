@@ -1,0 +1,93 @@
+# Emberdeep: notes for Claude
+
+These notes hand the project over from a long claude.ai chat, so a new session can pick it up without that history. Read them before changing anything.
+
+## The project
+- Emberdeep is an original 3D dungeon-management game in the spirit of Dungeon Keeper 1 and 2. You dig, claim tiles, build rooms, attract creatures and fight raiding heroes.
+- It runs in the browser: `index.html` (one file, about 5,600 lines, no build step) plus models in `assets/models/`.
+- It uses Three.js **r128** UMD from cdnjs. GLTFLoader and SkeletonUtils come from jsdelivr `three@0.128.0`.
+- Play link (GitHub Pages): https://castone1990-hue.github.io/Emberdeep/
+- Repo: https://github.com/castone1990-hue/Emberdeep. The old name, `dungeon-dominion-3d`, redirects.
+- The owner plays on an **Android phone in Chrome**, and only uses the repo and the Pages link. Everything must work with touch as well as mouse and keyboard.
+
+## Rules the owner has set
+- **Everything is original or CC0.** Don't use Dungeon Keeper names, assets or wording. These renames were made for copyright reasons and must stay:
+  - the heart is the **fire** (the end screen says "Your fire has been extinguished")
+  - Call to Arms is **War Horn**
+  - Hatchery is **Feastery**
+  - Lair is **Den**
+- Some code identifiers still use the old names (`heart`, `lair`, `hatchery`, `R_LAIR`, `R_HATCH`, icon keys). That's intended. Don't regex-rename them, because that broke the game before.
+- **Keep it light for the phone.** A sculpted Scuttler mesh (about 28k triangles, 430 KB) crashed the owner's phone and was reverted. Keep each creature to a few thousand triangles and a few draw calls.
+- **Sound:**
+  - The coin sound is removed completely (`case "coin": break;` in `snd`).
+  - Digging and rock-break sounds are kept quiet.
+  - Room ambience and creature voices only play when zoomed right in (`cam.dist <= ZOOM_SND`).
+- **The interface (UI) restyle is deferred** until the features are done.
+- **Unused model files stay** on disk. The owner said to leave them.
+- **`DEV_JUMP`** (testing buttons that jump to any campaign depth) is temporary. Remove it, the `devjump` markup and the `.devjump` CSS when the owner asks.
+- Commit and push finished work to `main`, because the owner tests from the Pages link. Commit messages end with a `Co-Authored-By: Claude` line.
+
+## How the code is laid out (search for these names)
+- **Data tables:**
+  - `ROOMS`: room types.
+  - `SPELLS`
+  - `UT`: unit types, with stats, needs, `hover`, `scale` and `side`.
+  - `MOOD`: likes and dislikes.
+  - `ABIL` and `useAbility`: special moves.
+  - `TUT`: tutorial steps.
+- **Map:**
+  - `genMap` builds a 56×56 map.
+  - Layouts are classic, lake, ridge, tunnels and goldrush (`cfg.layout`).
+  - `mapSym` and `symTile` mirror or rotate a finished map. Never place things at fixed coordinates; use `symTile` or positions relative to the heart.
+- **Fog:**
+  - `revealAround` and `computeSight` produce `fogTex`, which the slab shader samples.
+  - Hidden tiles get the `imFog` black boxes.
+  - `imFogHalf` makes portals show faintly through fog.
+- **Walls:** `addWarp` (onBeforeCompile with a `customProgramCacheKey`, world-space `wallWarp`).
+- **Rooms:** `roomFloorMeshes`, `buildRoomExtras`, `rebuildRoomProps` (KayKit props through `pp()` and the `PR[k]` instanced meshes).
+- **Units:**
+  - Update logic: `updateImp`, `updateCreature`, `updateHero`, `updateRImp` and `updateRCr` (the rival keeper is owner 3, with sides `rimp` and `rcr`).
+  - `rivalTick` runs the rival keeper.
+  - `teamOf` returns P, H or R.
+- **Atmosphere:** `torchPool` (8 PointLights), `glowPool`, `ambientTick`, `voice`, `camShake`.
+- **Debug hooks:** `window.__ed`, including `rich`, `unlockAll`, `setRaid`, `run(n)`, `heart`, `spawn(type, x, z)`, `ents`, `focus`, `buildRect`, `markRect`, `paint`, `makeUnit`, `triCount`, `BUILD`.
+
+## Creature models (most recent work)
+**Where they come from**
+- All 8 creatures are built in code in `BUILD`, using the "creature modelling kit" just above it:
+  - `seg`: a tapered limb between two points.
+  - `spk`: a spike.
+  - `el` and `eo`: ellipsoids.
+  - `latheG`: robes, with a `tatter` option that rags the hem.
+  - `tubeG`: horns and tails.
+  - `ringSpikes`, `elSpike`, `chain`, `flameG`.
+- The creatures are Scuttler, Gnarl, Cinderwisp, Mothwitch, Gravewight, Cindermonk, Bonewarden and Ashdrake. Each one follows the owner's four-view concept sheets.
+
+**How a builder works**
+- Each builder models in metres inside a scaled group `b`, faces +z, and puts animated parts in `userData`:
+  - `weapon`: swings on x.
+  - `wl` and `wr`: wings.
+  - `orbit`: spins.
+  - `carry`: the gold shown when hauling, kept as its own mesh.
+  - `drakeWings`: a flag.
+- `makeUnit(type)` builds each type once and runs `bake()`, which merges every part that shares a material into one mesh (each animated group separately). It then clones that template for every unit, so all units share geometry. Spawning goes through `buildFromModel(type) || makeUnit(type)`.
+
+**Heroes**
+- Heroes use KayKit character GLBs (`CHAR_FILES`) with real animations.
+- The Bonewarden no longer uses `Skeleton_Warrior.glb`. The file is still on disk.
+
+**Mesh size**
+- A creature is currently about 3.5k–7k triangles and 13–24 draw calls.
+
+## Testing
+- Serve the repo with `python3 -m http.server 8765`, then:
+  - `node tools/test/smoke.js`: plays a skirmish with every creature, saves `smoke.png`, and exits 1 if there are page errors.
+  - `node tools/test/sheet.js scuttler,gnarl outdir`: four-view renders of creatures, with triangle and draw counts.
+- Both need Playwright with Chromium. Set `THREE_DIR` to a local three.js r128 checkout if the machine can't reach the CDN.
+- Run the smoke test before every push.
+
+## Open ideas and pending work
+- Remove the `DEV_JUMP` testing UI when asked.
+- Restyle the UI later.
+- The owner may supply free model packs or Blender models. Put them in `assets/models/` and wire them in through `CHAR_FILES` or `PROP_FILES`. Keep them light.
+- If the phone struggles, add a lighting-quality option. The torch pool is the next suspect.
