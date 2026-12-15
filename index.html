@@ -1138,12 +1138,8 @@ function rebuildWalls() {
       var nx = x + DIRS[d][0], ny = y + DIRS[d][1]; if (!inb(nx, ny)) continue;
       var m = ny * W + nx; if (tiles[m] !== T_FLOOR || owner[m] !== who) continue;
       var along = DIRS[d][1] !== 0;
-      put(imOwn, cown, x + 0.5 + DIRS[d][0] * 0.47, h + 0.03, y + 0.5 + DIRS[d][1] * 0.47, along ? 1.0 : 0.07, 0.09, along ? 0.07 : 1.0);
+      put(imOwn, cown, x + 0.5 + DIRS[d][0] * 0.47, h + 0.004, y + 0.5 + DIRS[d][1] * 0.47, along ? 1.0 : 0.07, 0.07, along ? 0.07 : 1.0);
       tint(imOwn, cown, col[0], col[1], col[2]); cown++;
-      for (var b = -1; b <= 1; b += 2) {
-        put(imOwn, cown, x + 0.5 + DIRS[d][0] * 0.4 + (along ? b * 0.36 : 0), h + 0.07, y + 0.5 + DIRS[d][1] * 0.4 + (along ? 0 : b * 0.36), 0.14, 0.12, 0.14);
-        tint(imOwn, cown, col[0] * 0.75, col[1] * 0.75, col[2] * 0.75); cown++;
-      }
     }
   }
   for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
@@ -1158,17 +1154,17 @@ function rebuildWalls() {
     if (t === T_BED) { put(imBed, cbed++, cx, 0, cz, 1, WALL_H + 0.3, 1); continue; }
     var h = wallH(n), mk = mark[n];
     if (t === T_HWALL) {
-      h += 0.1; put(imBrick, cb, cx, 0, cz, 1, h, 1);
+      h -= 0.07; put(imBrick, cb, cx, 0, cz, 1, h, 1);
       var v = 0.9 + hash(x, y, 3) * 0.1;
       if (mk) tint(imBrick, cb, 1, 0.75, 0.5); else tint(imBrick, cb, 0.86, 0.9, 1.0);
       wallCap(x, y, n, h, 2, [0.62, 0.8, 1.0]);
       cb++;
     } else {
       if (fort[n]) {
-        put(imFort, cfr, cx, 0, cz, 1, h + 0.06, 1);
+        put(imFort, cfr, cx, 0, cz, 1, h - 0.07, 1);
         var fw = 0.85 + hash(x, y, 1) * 0.15;
         if (mk) tint(imFort, cfr, 1, 0.7, 0.45); else tint(imFort, cfr, 1, 0.94, 0.86);
-        wallCap(x, y, n, h + 0.06, 1, [1.0, 0.48, 0.18]);
+        wallCap(x, y, n, h - 0.07, 1, [1.0, 0.48, 0.18]);
         cfr++;
         if (mk) put(imMark, cm++, cx, h + 0.072, cz, 1, 1, 1);
         continue;
@@ -2955,7 +2951,7 @@ function pickTile(sx, sy) {
     if (inb(X, Z)) {
       var n = Z * W + X, tt = tiles[n];
       if ((tt !== T_FLOOR && !liquid(tt)) || !seen(n)) {
-        var h = tt === T_BED ? WALL_H + 0.3 : wallH(n) + (tt === T_HWALL ? 0.1 : 0);
+        var h = tt === T_BED ? WALL_H + 0.3 : wallH(n);
         if (py <= h) return n;
       }
     }
@@ -3620,7 +3616,7 @@ function updateHover() {
   hoverEnt = e;
   if (e) { selRing.visible = true; selRing.position.set(e.x + e.ox, 0.03, e.z + e.oz); var rs = 0.3 * (UT[e.type].scale || 1); selRing.scale.set(rs, rs, rs); }
   if (n >= 0 && (isPaintTool(tool) || tool.indexOf("spell:") === 0 || (tool === "hand" && held.length))) {
-    var t = tiles[n], y = (t === T_FLOOR || liquid(t)) ? 0.02 : (t === T_BED ? WALL_H + 0.32 : wallH(n) + (t === T_HWALL ? 0.12 : 0.02)), ok = true;
+    var t = tiles[n], y = (t === T_FLOOR || liquid(t)) ? 0.02 : (t === T_BED ? WALL_H + 0.32 : wallH(n) + 0.02), ok = true;
     if (tool === "dig") ok = impDiggable(t);
     else if (tool === "sell") ok = (room[n] > 0 && owner[n] === 1) || trap[n] > 0;
     else if (tool.indexOf("trap:") === 0) ok = t === T_FLOOR && owner[n] === 1 && !room[n] && !struct[n] && !trap[n] && roomCount[R_WORK] > 0;
