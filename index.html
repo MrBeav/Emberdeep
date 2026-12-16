@@ -1971,12 +1971,86 @@ P(rheartG, gCylB, lam(0x1a2a28), 0.48, 0.2, 0.48);
 rheartCrystal = P(rheartG, gIco, lam(0x2ad6c0, 0x0a8a7a), 0.3, 0.42, 0.3, 0, 1.05, 0);
 rheartRing = P(rheartG, gTorus, bas(0x6af0e0, true), 0.48, 0.48, 0.48, 0, 1.05, 0, Math.PI / 2);
 rheartG.visible = false; scene.add(rheartG);
-var portalG = new THREE.Group(), portalDisc, portalRing;
-P(portalG, gCylB, lam(0x2e2636), 0.42, 0.08, 0.42);
-portalRing = P(portalG, gTorus, lam(0x4a3a5a, 0x2a1440), 0.4, 0.4, 0.5, 0, 0.62, 0);
-portalDisc = P(portalG, gDisc, new THREE.MeshBasicMaterial({ color: 0xa070ff, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }), 0.36, 0.36, 1, 0, 0.62, 0);
-scene.add(portalG);
-var rportalG = portalG.clone(); rportalG.visible = false; scene.add(rportalG);
+/* Portals: a swirling vortex pool, a column of light, spiralling motes and four rune stones.
+   All motion runs in shaders (no per-frame CPU work), about 8 draw calls per portal at any quality.
+   pulsePortal() flares one when something comes through. */
+var FX_VS = "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }";
+var VORTEX_FS = "uniform float uT, uOpen, uPulse; uniform vec3 uA, uB; varying vec2 vUv;\n" +
+  "void main(){ vec2 p = vUv * 2.0 - 1.0; float r = length(p); if (r > 1.0) discard; float a = atan(p.y, p.x);\n" +
+  " float arms = 0.5 + 0.5 * sin(a * 3.0 + r * 9.0 - uT * (1.5 + uOpen * 2.5));\n" +
+  " float fine = 0.5 + 0.5 * sin(a * 7.0 - r * 16.0 + uT * 3.0) * sin(r * 22.0 - uT * 6.0);\n" +
+  " float rim = smoothstep(0.78, 0.95, r) * (1.0 - smoothstep(0.95, 1.0, r));\n" +
+  " vec3 c = mix(uA, uB, arms * 0.7 + fine * 0.3) * (0.3 + arms) * smoothstep(1.0, 0.55, r);\n" +
+  " c *= 1.0 - (1.0 - smoothstep(0.0, 0.28, r)) * 0.9; c += uB * rim * 1.4;\n" +
+  " gl_FragColor = vec4(c * (0.22 + 0.78 * uOpen) * (1.0 + uPulse * 1.5), 1.0); }";
+var COLUMN_FS = "uniform float uT, uOpen, uPulse; uniform vec3 uB; varying vec2 vUv;\n" +
+  "void main(){ float st = 0.5 + 0.5 * sin((vUv.x * 7.0 + vUv.y * 2.0 - uT * 0.35) * 6.2832);\n" +
+  " float st2 = 0.5 + 0.5 * sin((vUv.x * 13.0 - vUv.y * 1.3 + uT * 0.2) * 6.2832);\n" +
+  " float fade = pow(1.0 - vUv.y, 2.2) * smoothstep(0.0, 0.06, vUv.y);\n" +
+  " float a = fade * (0.25 + 0.5 * st * st2) * (uOpen * 0.85 + uPulse * 1.8);\n" +
+  " gl_FragColor = vec4(uB * a, 1.0); }";
+var MOTE_VS = "attribute vec3 aS; uniform float uT, uOpen, uPulse, uPx; varying float vA;\n" +
+  "void main(){ float life = fract(aS.x + uT * (0.18 + 0.2 * aS.y) * (0.4 + 0.6 * uOpen));\n" +
+  " float r = mix(0.62, 0.04, life) * (1.0 + uPulse * 0.5); float ang = aS.z * 6.2832 + life * 7.0 * (0.7 + aS.y);\n" +
+  " vec3 p = vec3(cos(ang) * r, 0.1 + life * life * 1.7 * (0.5 + aS.y), sin(ang) * r);\n" +
+  " vA = sin(life * 3.1416) * (0.15 + 0.85 * uOpen);\n" +
+  " vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_PointSize = (0.03 + aS.y * 0.04) * (1.0 + uPulse) * uPx / -mv.z;\n" +
+  " gl_Position = projectionMatrix * mv; }";
+var MOTE_FS = "uniform vec3 uB; varying float vA; void main(){ float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0.0, d) * vA; gl_FragColor = vec4(mix(uB, vec3(1.0), 0.35) * a, 1.0); }";
+var fxU = { uT: { value: 0 }, uPx: { value: 600 } }, portals = [];
+function fxMat(vs, fs, u, side) { return new THREE.ShaderMaterial({ uniforms: u, vertexShader: vs, fragmentShader: fs, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: side || THREE.FrontSide }); }
+function makePortal(colA, colB, stone, glow) {
+  var g = new THREE.Group();
+  var u = { uT: fxU.uT, uPx: fxU.uPx, uOpen: { value: 0 }, uPulse: { value: 0 }, uA: { value: new THREE.Color(colA) }, uB: { value: new THREE.Color(colB) } };
+  P(g, gCylB, lam(stone), 0.47, 0.07, 0.47);
+  P(g, gTorus, lam(0x3a3044, glow), 0.46, 0.46, 0.6, 0, 0.075, 0, Math.PI / 2);
+  var pool = new THREE.Mesh(new THREE.PlaneGeometry(0.88, 0.88).rotateX(-Math.PI / 2), fxMat(FX_VS, VORTEX_FS, u)); pool.position.y = 0.08; pool.renderOrder = 3; g.add(pool);
+  var colG = new THREE.CylinderGeometry(0.34, 0.26, 2.4, 20, 1, true); colG.translate(0, 1.28, 0);
+  var col = new THREE.Mesh(colG, fxMat(FX_VS, COLUMN_FS, u, THREE.DoubleSide)); col.renderOrder = 4; g.add(col);
+  var MN = 64, mg = new THREE.BufferGeometry(), ms = new Float32Array(MN * 3);
+  for (var i = 0; i < MN * 3; i++) ms[i] = Math.random();
+  mg.setAttribute("position", new THREE.BufferAttribute(new Float32Array(MN * 3), 3)); mg.setAttribute("aS", new THREE.BufferAttribute(ms, 3));
+  var motes = new THREE.Points(mg, fxMat(MOTE_VS, MOTE_FS, u)); motes.frustumCulled = false; motes.renderOrder = 5; g.add(motes);
+  var runes = [];
+  [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (d) {
+    var x = d[0] * 0.36, z = d[1] * 0.36;
+    P(g, gConeB, lam(stone), 0.07, 0.5, 0.07, x, 0.05, z);
+    runes.push(P(g, gOct, bas(colB, true), 0.045, 0.07, 0.045, x, 0.68, z));
+  });
+  scene.add(g);
+  var o = { g: g, u: u, runes: runes, open: 0 }; portals.push(o); return o;
+}
+var portalFx = makePortal(0x5a2aa8, 0xb98cff, 0x2e2636, 0x2a1440), portalG = portalFx.g;
+var rportalFx = makePortal(0x5a2aa8, 0xb98cff, 0x2e2636, 0x2a1440), rportalG = rportalFx.g; rportalG.visible = false;
+function pulsePortal(o) { o.u.uPulse.value = 1; shock(o.g.position.x, o.g.position.z, 0xb98cff, 1.7, 0.8); }
+function nearPortal(x, z) { for (var i = 0; i < portals.length; i++) { var g = portals[i].g; if (g.visible && Math.abs(g.position.x - x) < 0.9 && Math.abs(g.position.z - z) < 0.9) return portals[i]; } return null; }
+function updatePortals(dt) {
+  for (var i = 0; i < portals.length; i++) {
+    var o = portals[i], target = o === portalFx ? (owner[portalTile] === 1 ? 1 : 0) : (rportalTile >= 0 && owner[rportalTile] ? 1 : 0);
+    o.open += (target - o.open) * Math.min(1, dt * 2); o.u.uOpen.value = o.open;
+    o.u.uPulse.value = Math.max(0, o.u.uPulse.value - dt * 1.4);
+    for (var k = 0; k < o.runes.length; k++) { var r = o.runes[k]; r.position.y = 0.68 + (reduceMotion ? 0 : Math.sin(fxU.uT.value * 1.8 + k * 1.6) * 0.04); r.rotation.y = fxU.uT.value * 1.2; var rs = 0.6 + 0.4 * o.open + o.u.uPulse.value * 0.8; r.scale.set(0.045 * rs, 0.07 * rs, 0.045 * rs); }
+  }
+}
+/* Shockwave rings on the floor: arrivals, spells, level-ups. A pool of 8, one draw call each while active. */
+var SHOCK_FS = "uniform float uP; uniform vec3 uC; varying vec2 vUv;\n" +
+  "void main(){ float r = length(vUv * 2.0 - 1.0); float w = 0.12 + 0.1 * (1.0 - uP); float ring = smoothstep(uP - w, uP, r) * (1.0 - smoothstep(uP, uP + 0.03, r));\n" +
+  " float fill = (1.0 - smoothstep(0.0, uP, r)) * 0.18; gl_FragColor = vec4(uC * (ring + fill) * (1.0 - uP) * 1.6, 1.0); }";
+var shockPool = [], shocks = [];
+for (var shi = 0; shi < 8; shi++) { var shm = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), fxMat(FX_VS, SHOCK_FS, { uP: { value: 0 }, uC: { value: new THREE.Color() } })); shm.visible = false; shm.renderOrder = 4; scene.add(shm); shockPool.push(shm); }
+function shock(x, z, color, size, dur) {
+  var m = shockPool.length ? shockPool.pop() : (shocks.length ? shocks.shift().m : null); if (!m) return;
+  m.material.uniforms.uC.value.setHex(color); m.material.uniforms.uP.value = 0;
+  m.position.set(x, 0.07, z); m.scale.set(size * 2, 1, size * 2); m.visible = true;
+  shocks.push({ m: m, t: 0, d: dur || 0.7 });
+}
+function updateShocks(dt) {
+  for (var i = shocks.length - 1; i >= 0; i--) {
+    var s = shocks[i]; s.t += dt; var p = s.t / s.d;
+    if (p >= 1) { s.m.visible = false; shockPool.push(s.m); shocks.splice(i, 1); continue; }
+    s.m.material.uniforms.uP.value = 1 - (1 - p) * (1 - p);
+  }
+}
 var altarG = new THREE.Group(), altarSun;
 P(altarG, gCylB, lam(0xe8e2d0), 0.45, 0.18, 0.45);
 P(altarG, gCylB, lam(0xd8d0bc), 0.16, 0.8, 0.16);
@@ -3037,7 +3111,7 @@ function gainXp(e, amt) {
   while (e.level < 10 && e.xp >= 60 * e.level) {
     e.xp -= 60 * e.level; e.level++;
     var ratio = e.hp / e.maxhp; e.maxhp = Math.round(UT[e.type].hp * lvlMul(e.level) * cfg.crHpMul); e.hp = Math.max(1, e.maxhp * ratio);
-    snd("level", e.x, e.z); floater(e.x, 1.1, e.z, "Level " + e.level, "#ffd36b"); burst(e.x, 0.6, e.z, 8, 0xffd36b, 2);
+    snd("level", e.x, e.z); floater(e.x, 1.1, e.z, "Level " + e.level, "#ffd36b"); burst(e.x, 0.6, e.z, 8, 0xffd36b, 2); shock(e.x, e.z, 0xffd36b, 0.9, 0.7);
   }
 }
 function isEnemy(a, b) { return teamOf(a) !== teamOf(b); }
@@ -3404,7 +3478,7 @@ function goLeave(e) {
   if (goTile(e, portalTile, "leave", 200)) return;
   vanish(e);
 }
-function vanish(e) { burst(e.x, 0.5, e.z, 12, 0xa070ff, 2); removeEnt(e); }
+function vanish(e) { burst(e.x, 0.5, e.z, 12, 0xa070ff, 2); var po = nearPortal(e.x, e.z); if (po) { po.u.uPulse.value = Math.max(po.u.uPulse.value, 0.6); shock(po.g.position.x, po.g.position.z, 0xb98cff, 1.1, 0.6); } removeEnt(e); }
 function crThink(e) {
   var u = UT[e.type];
   if (e.leaving) { goLeave(e); return; }
@@ -3656,7 +3730,7 @@ function rivalTick(dt) {
     if (free > 0 && rv.gold >= 100 && rivalCount("rcr") < (cfg.rvCap || 12)) {
       var pool = ["gnarl", "gnarl", "cinderwisp", "mothwitch", "bonewarden", "bonewarden", "cindermonk"]; if (rv.age > 300) pool.push("gravewight"); if (rv.age > 400) pool.push("ashdrake");
       var c2 = rpOk ? rportalTile : rivalSpot(), e = spawnRival(pool[Math.floor(Math.random() * pool.length)], tcx(c2), tcz(c2), (cfg.rvLvl || 1) + Math.floor(rv.age / 300), "rcr");
-      rv.gold -= 100; burst(e.x, 0.6, e.z, 10, 0x3ad6c8, 2); if (rpOk) { e.reg = false; e.think = 0; }
+      rv.gold -= 100; burst(e.x, 0.6, e.z, 10, 0x3ad6c8, 2); if (rpOk) { e.reg = false; e.think = 0; if (seen(rportalTile)) pulsePortal(rportalFx); }
     }
   }
   var threat = false;
@@ -4040,7 +4114,7 @@ function attract() {
   var r = Math.random() * tw, pick = pool[0];
   for (var i = 0; i < pool.length; i++) { r -= UT[pool[i]].weight; if (r <= 0) { pick = pool[i]; break; } }
   var ne = spawnUnit(pick, tcx(portalTile), tcz(portalTile), 1); if (ne) ne.reg = false;
-  burst(tcx(portalTile), 0.6, tcz(portalTile), 14, 0xa070ff, 2);
+  burst(tcx(portalTile), 0.6, tcz(portalTile), 14, 0xa070ff, 2); pulsePortal(portalFx);
   snd("portal", tcx(portalTile), tcz(portalTile));
   toast("A " + UT[pick].name + " has come through the portal.", "good");
 }
@@ -4245,6 +4319,8 @@ function castSpell(id, n) {
       if (!count) { toast("No creatures there to quicken."); return; }
       break;
   }
+  var SC = { summon: [0xff8a3a, 0.9], rally: [0xffb347, 1.4], lash: [0xff8a2a, S.r || 1.5], mend: [0x8fd16a, S.r || 2], rekindle: [0xff7a2f, S.r || 2], quicken: [0x9fe0ff, S.r || 2] }[id];
+  if (SC) shock(cx, cz, SC[0], SC[1], 0.8);
   mana -= cost; snd(id === "lash" ? "lash" : id === "mend" ? "mend" : id === "summon" ? "summon" : "spell", cx, cz);
 }
 function endGame(win) {
@@ -4957,8 +5033,9 @@ function animateWorld(t, dt) {
   heartRingA.rotation.z = t * 0.5; heartRingB.rotation.y = t * 0.8;
   heartLight.intensity = 1.6 + 0.5 * Math.sin(t * 2) + hf * 4;
   var pOpen = owner[portalTile] === 1;
-  portalDisc.material.opacity = (pOpen ? 0.62 : 0.18) + 0.12 * Math.sin(t * 3);
-  portalDisc.rotation.z = t * 0.8; portalLight.intensity = pOpen ? 1.3 : 0.35;
+  fxU.uT.value += rdtA * (reduceMotion ? 0.35 : 1); fxU.uPx.value = vh * renderer.getPixelRatio() / (2 * Math.tan(camera.fov * Math.PI / 360));
+  updatePortals(rdtA); updateShocks(rdtA);
+  portalLight.intensity = (pOpen ? 1.3 : 0.35) + portalFx.u.uPulse.value * 3.5;
   altarSun.rotation.y = t * 0.6; altarLight.intensity = altar.hp > 0 ? 1.5 + 0.3 * Math.sin(t * 1.3) + Math.max(0, altar.flash) * 3 : 0;
   altarG.visible = altar.hp > 0 && seen(altar.tile); if (!seen(altar.tile)) altarLight.intensity = 0;
   gateG.visible = seen(gateTile); portalG.visible = true; rportalG.visible = rportalTile >= 0; rheartG.visible = !!rheart && seen(rheart.tile);
@@ -5731,7 +5808,7 @@ function boot(data) {
   last = performance.now();
   requestAnimationFrame(frame);
 }
-window.__ed = { makeUnit: makeUnit, triCount: triCount, creatureModels: function (v) { if (v) { opts.creatures = v; loadCreatureModels(); swapModels(); } return opts.creatures; }, loose: function () { var t = 0, c = 0; for (var n = 0; n < N; n++) if (looseGold[n] > 0) { t += looseGold[n]; c++; } return Math.round(t) + " on " + c + " tiles"; }, totalGold: function () { return Math.round(totalGold()); }, rdbg: function () { var a = []; for (var n = 0; n < N; n++) if (rmark[n]) a.push((n % W) + "," + ((n / W) | 0) + ":" + tiles[n] + (fort[n] ? "f" : "")); return { pp: rv && rv.portalPath, marks: a.slice(0, 30), tile441: tiles[3 * W + 44], tile442: tiles[2 * W + 44], own442: owner[2 * W + 44] }; }, rport: function () { return rportalTile >= 0 ? { owner: owner[rportalTile], x: tcx(rportalTile), z: tcz(rportalTile) } : null; }, win: function () { altar.hp = 0; if (rheart) rheart.hp = 0; }, keepPath: function () { var hx = rheart.tile % W, hy = (rheart.tile / W) | 0, gate = (hy - 8) * W + hx; if (cfg.opp !== "rival") gate = hy * W + hx + 8; var g = bfsFrom(gate, function (c) { return adj4(c, rheart.tile); }, 400); var len = 0; while (g >= 0 && bprev[g] >= 0) { len++; g = bprev[g]; } return { gateFloor: tiles[gate] === T_FLOOR, door: trap[gate] === 3, steps: len }; }, abil: function () { return abilUses; }, rv: function () { return rv && { gold: Math.round(rv.gold), terr: rv.terr, atk: Math.round(rv.atkT), hp: Math.round(rheart.hp), x: rheart.x, z: rheart.z, forts: (function () { var a = 0; for (var n = 0; n < N; n++) if (rfort[n]) a++; return a; })(), doors: (function () { var a = 0; for (var n = 0; n < N; n++) if (trap[n] === 3 && owner[n] === 3) a++; return a; })(), lair: (function () { var a = 0, b = 0; for (var n = 0; n < N; n++) if (owner[n] === 3 && room[n] === R_LAIR) { a++; if (complete(n)) b++; } return a + '/' + b; })() }; }, BUILD: BUILD, THREE: THREE, gfx: function (q) { if (q) { opts.quality = q; saveOpts(); applyOpts(); } var ri = renderer.info.render; return { quality: opts.quality, ultra: GFX.ultra, post: !!GFX.composer, calls: ri.calls, tris: ri.triangles, programs: renderer.info.programs.length }; }, nests: function () { return Object.keys(nests).length; }, buildNest: buildNest,
+window.__ed = { makeUnit: makeUnit, triCount: triCount, creatureModels: function (v) { if (v) { opts.creatures = v; loadCreatureModels(); swapModels(); } return opts.creatures; }, loose: function () { var t = 0, c = 0; for (var n = 0; n < N; n++) if (looseGold[n] > 0) { t += looseGold[n]; c++; } return Math.round(t) + " on " + c + " tiles"; }, totalGold: function () { return Math.round(totalGold()); }, rdbg: function () { var a = []; for (var n = 0; n < N; n++) if (rmark[n]) a.push((n % W) + "," + ((n / W) | 0) + ":" + tiles[n] + (fort[n] ? "f" : "")); return { pp: rv && rv.portalPath, marks: a.slice(0, 30), tile441: tiles[3 * W + 44], tile442: tiles[2 * W + 44], own442: owner[2 * W + 44] }; }, rport: function () { return rportalTile >= 0 ? { owner: owner[rportalTile], x: tcx(rportalTile), z: tcz(rportalTile) } : null; }, win: function () { altar.hp = 0; if (rheart) rheart.hp = 0; }, keepPath: function () { var hx = rheart.tile % W, hy = (rheart.tile / W) | 0, gate = (hy - 8) * W + hx; if (cfg.opp !== "rival") gate = hy * W + hx + 8; var g = bfsFrom(gate, function (c) { return adj4(c, rheart.tile); }, 400); var len = 0; while (g >= 0 && bprev[g] >= 0) { len++; g = bprev[g]; } return { gateFloor: tiles[gate] === T_FLOOR, door: trap[gate] === 3, steps: len }; }, abil: function () { return abilUses; }, rv: function () { return rv && { gold: Math.round(rv.gold), terr: rv.terr, atk: Math.round(rv.atkT), hp: Math.round(rheart.hp), x: rheart.x, z: rheart.z, forts: (function () { var a = 0; for (var n = 0; n < N; n++) if (rfort[n]) a++; return a; })(), doors: (function () { var a = 0; for (var n = 0; n < N; n++) if (trap[n] === 3 && owner[n] === 3) a++; return a; })(), lair: (function () { var a = 0, b = 0; for (var n = 0; n < N; n++) if (owner[n] === 3 && room[n] === R_LAIR) { a++; if (complete(n)) b++; } return a + '/' + b; })() }; }, BUILD: BUILD, THREE: THREE, portalFx: function (open) { if (open) { owner[portalTile] = 1; mapDirty = true; } pulsePortal(portalFx); return [tcx(portalTile), tcz(portalTile)]; }, shock: shock, gfx: function (q) { if (q) { opts.quality = q; saveOpts(); applyOpts(); } var ri = renderer.info.render; return { quality: opts.quality, ultra: GFX.ultra, post: !!GFX.composer, calls: ri.calls, tris: ri.triangles, programs: renderer.info.programs.length }; }, nests: function () { return Object.keys(nests).length; }, buildNest: buildNest,
   run: function (sec) { var steps = Math.round(sec / 0.05); for (var i = 0; i < steps && !gameOver; i++) simStep(0.05); },
   markRect: function (x0, y0, x1, y1) { for (var y = y0; y <= y1; y++) for (var x = x0; x <= x1; x++) if (impDiggable(tiles[idx(x, y)])) mark[idx(x, y)] = 1; wallDirty = true; },
   buildRect: function (r, x0, y0, x1, y1) { var c = 0; for (var y = y0; y <= y1; y++) for (var x = x0; x <= x1; x++) { var n = idx(x, y); if (tiles[n] === T_FLOOR && owner[n] === 1 && !room[n] && !struct[n] && spendGold(ROOMS[r].cost)) { room[n] = r; c++; } } mapDirty = true; recount(); return c; },

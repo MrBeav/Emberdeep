@@ -95,6 +95,17 @@ These notes hand the project over from a long claude.ai chat, so a new session c
 - No tone mapping: ACES washed the ember orange out to beige.
 - `__ed.gfx("ultra")` switches modes and returns draw-call and triangle counts.
 
+## Effects
+- Portals (`makePortal`, `portalFx` and `rportalFx`, with `portalG` and `rportalG` kept as the groups) are built from:
+  - a vortex pool shader
+  - a light column shader
+  - 64 shader-driven motes
+  - four rune stones
+- Everything animates on the GPU through the shared `fxU.uT` uniform, at about 8 draw calls per portal at every quality level.
+- `pulsePortal(o)` flares a portal on arrival (`attract`, rival spawns), and `vanish` gives a smaller flare.
+- `shock(x, z, colour, size, dur)` draws a pooled floor shockwave ring. It is used for arrivals, every spell in `castSpell` and level-ups in `gainXp`.
+- Debug hooks: `__ed.portalFx(open)` and `__ed.shock(...)`.
+
 ## Testing
 - Serve the repo with `python3 -m http.server 8765`, then:
   - `node tools/test/smoke.js`: plays a skirmish with every creature, saves `smoke.png`, and exits 1 if there are page errors.
