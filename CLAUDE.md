@@ -81,6 +81,7 @@ These notes hand the project over from a long claude.ai chat, so a new session c
 
 **Heroes**
 - Heroes use KayKit character GLBs (`CHAR_FILES`) with real animations.
+- `assets/models/heroes_hd/*.glb`: high-poly (150k–225k triangles), unrigged TripoSR models of the five heroes, made from the owner's hero sheets. They appear only in the Creature viewer (the "High poly" model button, `HERO_HD` and `hdLoad`), each loaded the first time it is picked. Matches still use the KayKit heroes.
 - The Bonewarden no longer uses `Skeleton_Warrior.glb`. The file is still on disk.
 
 **Mesh size**

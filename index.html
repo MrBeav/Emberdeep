@@ -5545,14 +5545,37 @@ VW.scene.add(new THREE.HemisphereLight(0xe6d2bc, 0x1a120e, 0.75));
   var floor = VW.floor = new THREE.Mesh(new THREE.CircleGeometry(1.6, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: ft })); VW.scene.add(floor);
   var ring = VW.ring = new THREE.Mesh(gTorus, bas(0xff7a2f, true)); ring.rotation.x = Math.PI / 2; ring.scale.set(0.62, 0.62, 0.2); ring.position.y = 0.005; VW.scene.add(ring);
 })();
+/* High-poly hero models (assets/models/heroes_hd, about 150k-225k triangles, no rig yet). Viewer only:
+   each loads the first time it is picked, and matches keep the rigged KayKit heroes. */
+var HERO_HD = { lantern: "Lanternbearer", sunblade: "Sunblade", fletcher: "Fletcher", chantress: "Chantress", paladin: "DawnPaladin" };
+var HD = {};
+function hdLoad(t) {
+  if (HD[t] || !THREE.GLTFLoader) return;
+  HD[t] = "loading";
+  new THREE.GLTFLoader().load(MODEL_BASE + "heroes_hd/" + HERO_HD[t] + ".glb", function (g) {
+    g.scene.traverse(function (o) {
+      if (!o.isMesh) return;
+      var old = o.material;
+      if (old.map) { old.map.encoding = THREE.LinearEncoding; old.map.needsUpdate = true; } /* linear output, as for the creatures */
+      o.material = new THREE.MeshLambertMaterial({ map: old.map || null, emissiveMap: old.map || null, emissive: 0x2a2520 });
+      o.material.color.setScalar(1.3);
+      if (old.dispose) old.dispose();
+    });
+    HD[t] = g.scene;
+    if (VW.open && VW.list[VW.i] === t && VW.style === "hd") vwBuild();
+  }, undefined, function () { HD[t] = "failed"; if (VW.open && VW.list[VW.i] === t) vwUi(); });
+}
 var VW_ACTS = [["idle", "Idle"], ["walk", "Walk"], ["attack", "Attack"], ["special", "Special"], ["work", "Work"], ["dig", "Dig"], ["claim", "Claim"], ["fortify", "Fortify"], ["lie", "Death / sleep"]];
 var VW_ONCE = { attack: 1, special: 1, lie: 1 };
 function vwTypes() { var a = []; for (var k in UT) a.push(k); return a; }
 function vwHasModel(t) { return !!MODELS.chars[t]; }
 function vwBuild() {
   var t = VW.list[VW.i], M = MODELS.chars[t], g = null;
-  VW.fallback = false;
-  if (VW.style === "model") {
+  VW.fallback = false; VW.hdWait = false;
+  if (VW.style === "hd" && HERO_HD[t]) {
+    if (HD[t] && HD[t].isObject3D) { g = new THREE.Group(); g.add(HD[t].clone()); g.userData.hd = true; }
+    else { hdLoad(t); VW.hdWait = true; }
+  } else if (VW.style === "model" || VW.style === "hd") {
     if (M) { try { g = M.cr ? buildCreatureModel(M) : buildFromModel(t); } catch (e) { g = null; } }
     if (!g) VW.fallback = true;
   }
@@ -5578,16 +5601,19 @@ function vwUi() {
   $("vwName").textContent = U.name;
   var role = U.side === "hero" ? "Hero" : U.side === "imp" ? "Worker" : "Creature";
   $("vwInfo").textContent = role + " · " + U.hp + " health · " + U.dmg + " damage · speed " + U.speed + (U.range ? " · range " + U.range : "");
-  var src = VW.style === "model" && !VW.fallback ? (MODELS.chars[t].cfg.file + ".glb, sculpted") : "Built-in classic model" + (VW.fallback ? (MODELS.loaded < MODELS.total ? " (sculpted model still loading)" : " (no sculpted model)") : "");
+  var src = ud.hd ? HERO_HD[t] + ".glb, high poly (not rigged yet, so no animations)" : VW.hdWait ? (HD[t] === "failed" ? "High-poly model failed to load, showing the classic model" : "Loading the high-poly model…") :
+    VW.style !== "classic" && !VW.fallback && MODELS.chars[t] ? (MODELS.chars[t].cfg.file + ".glb, sculpted") : "Built-in classic model" + (VW.fallback ? (MODELS.loaded < MODELS.total ? " (sculpted model still loading)" : " (no sculpted model)") : "");
   $("vwTech").textContent = src + " · " + Math.round(tc.tris).toLocaleString() + " triangles · " + tc.draws + " draw calls";
   $("vwList").innerHTML = VW.list.map(function (k, i) { return '<button class="vw-chip' + (UT[k].side === "hero" ? " hero" : "") + '" data-vw="pick" data-i="' + i + '" aria-pressed="' + (i === VW.i) + '">' + UT[k].name + "</button>"; }).join("");
   $("vwOpts").innerHTML = '<span class="vw-lbl">Model</span>' +
-    '<button class="vw-chip" data-vw="style" data-v="model" aria-pressed="' + (VW.style === "model") + '"' + (vwHasModel(t) ? "" : " disabled") + '>Sculpted</button>' +
-    '<button class="vw-chip" data-vw="style" data-v="classic" aria-pressed="' + (VW.style === "classic") + '">Classic</button><span class="vw-sep"></span>' +
+    '<button class="vw-chip" data-vw="style" data-v="model" aria-pressed="' + (VW.style === "model" || (VW.style === "hd" && !HERO_HD[t])) + '"' + (vwHasModel(t) ? "" : " disabled") + '>Sculpted</button>' +
+    '<button class="vw-chip" data-vw="style" data-v="classic" aria-pressed="' + (VW.style === "classic") + '">Classic</button>' +
+    (HERO_HD[t] ? '<button class="vw-chip" data-vw="style" data-v="hd" aria-pressed="' + (VW.style === "hd") + '">High poly</button>' : "") + '<span class="vw-sep"></span>' +
     '<button class="vw-chip" data-vw="spin" aria-pressed="' + VW.spin + '">Auto-turn</button>' +
     '<button class="vw-chip" data-vw="reset" aria-pressed="false">Reset view</button>';
   var acts = ud.acts ? VW_ACTS.filter(function (a) { return ud.acts[a[0]]; }) : VW_ACTS.filter(function (a) { return ["idle", "walk", "attack", "work"].indexOf(a[0]) >= 0; });
-  $("vwActs").innerHTML = '<span class="vw-lbl">Animation</span>' + acts.map(function (a) {
+  if (ud.hd) acts = [];
+  $("vwActs").innerHTML = '<span class="vw-lbl">Animation</span>' + (ud.hd ? '<span class="vw-lbl">None yet: this model has no rig</span>' : "") + acts.map(function (a) {
     var lbl = a[0] === "special" && MODELS.chars[t] && MODELS.chars[t].cfg.special ? MODELS.chars[t].cfg.special.replace(/([a-z])([A-Z])/g, "$1 $2") : a[1];
     return '<button class="vw-chip" data-vw="act" data-v="' + a[0] + '" aria-pressed="' + (VW.act === a[0]) + '">' + lbl + "</button>";
   }).join("");
