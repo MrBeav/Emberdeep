@@ -104,6 +104,15 @@ These notes hand the project over from a long claude.ai chat, so a new session c
 - Tiers: `roomTier` makes a room Great from 8 tiles and Grand from 16. The README says 16 and 36.
 - `node tools/test/centerpieces.js outdir great|grand` paints all eight rooms and screenshots each one.
 
+## Other Sculta models
+- 31 more models in `assets/models/sculta/` (scripts in `tools/sculta/`), loaded by `loadScModels` from `SC_FILES`. `scMerge` turns each into one geometry with per-vertex colours, split into lit parts and unlit glow parts. `scApply` uses each one in one of three ways:
+  - **Instanced meshes** (`scInst`): door, vent, mine, anvil, brazier, nest, lectern, deck (wooden bridges), deck_stone (stone bridges, the new `imDeckS`), rail, nugget (also `imNuggetDim`), gem. The model is fitted to the old geometry's bounds, so the existing `put()` scales still work. Doors and rails turn with `ry` instead of swapping scales (`userData.sc` is set once a model is in). Deck, rail and nugget-dim keep their material colour: their models are light greys that the instance tint colours.
+  - **Structures** (`scStatic`): `hearth` and `rhearth` (the two fires), `altar`, `gate` and `portal_stones`. Each group's old static parts are in `userData.base` and get hidden. The crystals, rings, sun disc, veil and runes are still the code's animated parts. Portal stones are tinted per portal (`o.stoneCol`).
+  - **Room props** (`scProp`): trough, dummy, fence, shackles, hay, bones, obelisk, shards, grave_a, grave_b and grave_c, crypt, temple_altar and temple_pillar (used only when the KayKit pillar isn't loaded). They share `scLit` and `scGlow`, so `bakeRoomProps` merges them into two draw calls. `mergeInto` keeps vertex colours.
+- Keep instanced ones tiny: a gold seam draws up to 5 nuggets per tile (nugget is 60 triangles and gem 100). Measured cost on a normal skirmish: about 3% more triangles and slightly fewer draw calls.
+- Sculta gotchas: a list of parts with different materials assigned to one name is dropped silently (give each material its own part); nested comprehensions (`for a ... for b ...`) aren't supported (use one index with `//` and `%`); bevels fail on thin unions.
+- `node tools/test/props.js outdir` screenshots every one of them in a real game, including bridges on Waterways and Lava fields.
+
 ## Graphics: Ultra
 - Options > Graphics has Low, Medium, High (the default) and **Ultra**. Ultra is opt-in, and the other three are unchanged.
 - Ultra (`GFX`, `setUltra`, `gfxScan` and `gfxRender`, next to `applyOpts`):

@@ -1,0 +1,10 @@
+# Training dummy: a straw-stuffed sack on a cross post with a painted target.
+base = cyl(0.09, 0.04, segs=8, z0=0) | mat("dm_dark", color=(0.29,0.2,0.13))
+post = cyl(0.025, 0.74, segs=6, z0=0.03) | mat("dm_wood", color=(0.42,0.29,0.17))
+arms = cyl(0.02, 0.44, segs=6, axis=x, at=(0,0,0.6)) | mat("dm_wood", color=(0.42,0.29,0.17))
+sack = revolve([(0.07,0.34),(0.1,0.38),(0.105,0.5),(0.095,0.62),(0.06,0.66),(0,0.66)], segs=8) | scale(1, 0.8, 1) | flat() | mat("dm_burlap", color=(0.66,0.54,0.35))
+head = sphere(0.075, segs=8, rings=5) | scale(1,1,1.1) | move(0,0,0.76) | flat() | mat("dm_burlap", color=(0.66,0.54,0.35))
+ropes = [torus(0.1, 0.012, segs=10, rings=3) | scale(1, 0.8, 1) | move(0,0,z) for z in [0.42, 0.58]] | union() | mat("dm_rope", color=(0.54,0.44,0.31))
+target = cyl(0.06, 0.012, segs=10, axis=y, at=(0,-0.084,0.52)) | mat("dm_white", color=(0.91,0.88,0.82))
+bull = cyl(0.033, 0.014, segs=8, axis=y, at=(0,-0.088,0.52)) | mat("dm_red", color=(0.63,0.16,0.13))
+straw = [cone(0.012, 0, 0.07, segs=4, z0=0) | rot(180 + 15*(i - 2), 0, 0) | move(0.03*(i - 2), -0.05, 0.37) for i in range(5)] | union() | mat("dm_straw", color=(0.85,0.72,0.38))

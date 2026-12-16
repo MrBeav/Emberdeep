@@ -1450,7 +1450,7 @@ var imTrim = inst(gBox, lam(0xffffff), N * 4, true);
 var imCenter = inst(gCylB, lam(0x2a2220), 64, false), imEmblem = inst(gOct, lam(0xffffff, 0x222222), 64, true);
 var imFloor = inst(gPlane, floorMat, N, true), imEmber = inst(gPlane, emberMat, N, false), imLava = inst(gPlane, lavaMat, N, false);
 var imShelf = inst(gBox, lam(0x4a301c), N * 2, false), imBooks = inst(gBox, lam(0xffffff), N * 24, true);
-var imWater = inst(gPlane, waterMat, N, false), imDeck = inst(gBox, lam(0x7a5432), N, true), imRail = inst(gBox, lam(0x5a3d22), N * 2, true);
+var imWater = inst(gPlane, waterMat, N, false), imDeck = inst(gBox, lam(0x7a5432), N, true), imDeckS = inst(gBox, lam(0x9a9088), N, true), imRail = inst(gBox, lam(0x5a3d22), N * 2, true);
 var imMark = inst(gPlane, markMat, N, false), imNugget = inst(gOct, goldMat, N * 5, false), imGem = inst(gConeB, gemMat, N * 4, false);
 var imCoin = inst(gPile, goldMat, N, false), imStraw = inst(gSphLo, lam(0xa68a4c), N, false), imNest = inst(gNest, lam(0x8a6a3a), N, false);
 var imHen = inst(gSphLo, lam(0xefe8dc), N, false), imHenHead = inst(gSphLo, lam(0xefe8dc), N, false), imComb = inst(gBoxC, lam(0xd23a2a), N, false);
@@ -1585,6 +1585,7 @@ function loadModels() {
     }, undefined, function () { MODELS.loaded++; });
   });
   loadCenterpieceModels(loader);
+  loadScModels(loader);
   if (!THREE.SkeletonUtils) return;
   loadCreatureModels(loader);
   loadHeroModels(loader);
@@ -1632,6 +1633,75 @@ function cpBake(root) {
   });
   (function prune(o) { for (var i = o.children.length - 1; i >= 0; i--) { var c = o.children[i]; prune(c); if (!c.isMesh && !c.children.length && anchors.indexOf(c) < 0) o.remove(c); } })(root);
   return root;
+}
+/* Other Sculta models (tools/sculta/*.sculta -> assets/models/sculta/*.glb). Each is merged into one geometry with its colours
+   per vertex: "lit" parts and unlit "glow" parts. Three kinds of use (scApply):
+   - instanced meshes (doors, traps, anvils, braziers, nests, lecterns, bridges, gold, gems): scInst swaps the geometry, fitted to the
+     old shape's bounds so every put() call still works. Tints still multiply, so bridges and rails keep their wood/stone tint.
+   - structures (both fires, the Sun Altar, the heroes' gate, portal stones): scStatic hides the old parts and adds the model.
+   - room props (buildRoomExtras, rebuildRoomProps): scProp adds the model; bakeRoomProps merges them all into two draw calls.
+   Until a file loads, the built-in shapes are used. */
+var SC = {}, SC_FILES = ["door", "vent", "mine", "anvil", "brazier", "nest", "lectern", "deck", "deck_stone", "rail", "nugget", "gem",
+  "hearth", "rhearth", "altar", "gate", "portal_stones", "trough", "dummy", "fence", "shackles", "hay", "bones", "obelisk", "shards",
+  "grave_a", "grave_b", "grave_c", "crypt", "temple_altar", "temple_pillar"];
+var scLit = new THREE.MeshLambertMaterial({ vertexColors: true }), scGlow = new THREE.MeshBasicMaterial({ vertexColors: true });
+function scMerge(root) {
+  var L = { lit: [], glow: [] }, out = {};
+  root.updateMatrixWorld(true);
+  root.traverse(function (o) {
+    if (!o.isMesh) return;
+    var m = o.material, glow = m.emissive && (m.emissive.r + m.emissive.g + m.emissive.b) > 0.01, c = (glow ? m.emissive : m.color).clone().convertLinearToSRGB();
+    var g = o.geometry.clone(), n = g.attributes.position.count, a = new Float32Array(n * 3);
+    for (var i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; }
+    g.setAttribute("color", new THREE.BufferAttribute(a, 3));
+    L[glow ? "glow" : "lit"].push({ geometry: g, matrixWorld: o.matrixWorld });
+  });
+  var I = new THREE.Matrix4();
+  if (L.lit.length) out.lit = mergeInto(L.lit, I);
+  if (L.glow.length) out.glow = mergeInto(L.glow, I);
+  return out;
+}
+/* swap an instanced mesh's shape; keep = keep its material colour (the model's colours are greys to be tinted) */
+function scInst(im, k, keep) {
+  var S = SC[k]; if (!S || !S.lit || im.userData.sc) return;
+  var g = S.lit.clone(); g.computeBoundingBox(); im.geometry.computeBoundingBox();
+  var a = g.boundingBox, b = im.geometry.boundingBox, sa = new THREE.Vector3(), sb = new THREE.Vector3(), ca = new THREE.Vector3(), cb = new THREE.Vector3();
+  a.getSize(sa); b.getSize(sb); a.getCenter(ca); b.getCenter(cb);
+  g.translate(-ca.x, -ca.y, -ca.z); g.scale(sb.x / sa.x, sb.y / sa.y, sb.z / sa.z); g.translate(cb.x, cb.y, cb.z); g.computeBoundingSphere();
+  var m = im.material.clone(); m.vertexColors = true; if (!keep) m.color.setRGB(1, 1, 1); m.needsUpdate = true;
+  im.geometry = g; im.material = m; im.userData.sc = k;
+}
+function scAdd(g, S, mat) { if (S.lit) g.add(new THREE.Mesh(S.lit, mat || scLit)); if (S.glow) g.add(new THREE.Mesh(S.glow, scGlow)); }
+function scStatic(g, k, olds, mat) {
+  var S = SC[k]; if (!S || !olds || g.userData.sc) return;
+  olds.forEach(function (o) { o.visible = false; }); scAdd(g, S, mat); g.userData.sc = k;
+}
+function scProp(g, k) { var S = SC[k]; if (!S) return false; scAdd(g, S); return true; }
+function scPortal(o) { scStatic(o.g, "portal_stones", o.stones, new THREE.MeshLambertMaterial({ color: o.stoneCol, vertexColors: true })); }
+function scApply(k) {
+  var I = { door: imDoor, vent: imVent, mine: imMine, anvil: imAnvil, brazier: imBrazier, nest: imNest, lectern: imLectern, nugget: imNugget, gem: imGem }[k];
+  if (I) scInst(I, k);
+  if (k === "deck") scInst(imDeck, k, true);
+  if (k === "deck_stone") scInst(imDeckS, k, true);
+  if (k === "rail") scInst(imRail, k, true);
+  if (k === "nugget") scInst(imNuggetDim, k, true);
+  if (k === "mine") imMine.material.emissive.setHex(0x3a1000);
+  if (k === "hearth") scStatic(heartG, k, heartG.userData.base);
+  if (k === "rhearth") scStatic(rheartG, k, rheartG.userData.base);
+  /* the altar's light sits right above it, so pale stone sides would go black: lift them a little */
+  if (k === "altar") scStatic(altarG, k, altarG.userData.base, new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x4a4436 }));
+  if (k === "gate") scStatic(gateG, k, gateG.userData.base, new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x2a2620 }));
+  if (k === "portal_stones") portals.forEach(scPortal);
+  floorDirty = decorDirty = true;
+}
+function loadScModels(loader) {
+  SC_FILES.forEach(function (k) {
+    MODELS.total++;
+    loader.load(MODEL_BASE + "sculta/" + k + ".glb", function (g) {
+      try { SC[k] = scMerge(g.scene); scApply(k); } catch (e) {}
+      MODELS.loaded++;
+    }, undefined, function () { MODELS.loaded++; });
+  });
 }
 function cpFromModel(g, M, r, tier, k) {
   var m = M.clone(true);
@@ -1841,7 +1911,7 @@ function rebuildWalls() {
 }
 function rebuildFloors() {
   computeSight();
-  var cf = 0, ce = 0, cl = 0, crf = 0, ctr = 0, cw = 0, cdk = 0, crl = 0, rfCount = {};
+  var cf = 0, ce = 0, cl = 0, crf = 0, ctr = 0, cw = 0, cdk = 0, cdks = 0, crl = 0, rfCount = {};
   for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
     var n = y * W + x, t = tiles[n], cx = x + 0.5, cz = y + 0.5;
     if (!seen(n) && struct[n] !== S_PORTAL && struct[n] !== S_RPORTAL) continue;
@@ -1851,11 +1921,13 @@ function rebuildFloors() {
     if (t === T_FLOOR && isBr(room[n])) {
       if (under[n] === T_LAVA) put(imLava, cl++, cx, -0.02, cz, 1, 1, 1); else put(imWater, cw++, cx, -0.05, cz, 1, 1, 1);
       var stone = room[n] === R_SBRIDGE, dkc = stone ? [0.6, 0.58, 0.54] : [0.62, 0.44, 0.27], dk = owner[n] === 1 ? 1 : 0.6;
-      put(imDeck, cdk, cx, 0, cz, 1, 0.06, 1, stone ? 0 : (hash(x, y, 3) > 0.5 ? 0 : Math.PI / 2)); tint(imDeck, cdk, dkc[0] * dk, dkc[1] * dk, dkc[2] * dk); cdk++;
+      var dm = stone && imDeckS.userData.sc ? imDeckS : imDeck, di = dm === imDeckS ? cdks++ : cdk++;
+      put(dm, di, cx, 0, cz, 1, 0.06, 1, stone ? 0 : (hash(x, y, 3) > 0.5 ? 0 : Math.PI / 2)); tint(dm, di, dkc[0] * dk, dkc[1] * dk, dkc[2] * dk);
       for (var bd2 = 0; bd2 < 4; bd2++) {
         var bx2 = x + DIRS[bd2][0], by2 = y + DIRS[bd2][1]; if (!inb(bx2, by2)) continue;
         if (!liquid(tiles[by2 * W + bx2])) continue;
-        put(imRail, crl, cx + DIRS[bd2][0] * 0.46, 0.06, cz + DIRS[bd2][1] * 0.46, DIRS[bd2][1] !== 0 ? 1 : 0.07, 0.16, DIRS[bd2][1] !== 0 ? 0.07 : 1);
+        if (imRail.userData.sc) put(imRail, crl, cx + DIRS[bd2][0] * 0.46, 0.06, cz + DIRS[bd2][1] * 0.46, 1, 0.16, 0.07, DIRS[bd2][1] !== 0 ? 0 : Math.PI / 2);
+        else put(imRail, crl, cx + DIRS[bd2][0] * 0.46, 0.06, cz + DIRS[bd2][1] * 0.46, DIRS[bd2][1] !== 0 ? 1 : 0.07, 0.16, DIRS[bd2][1] !== 0 ? 0.07 : 1);
         tint(imRail, crl, dkc[0] * 0.7, dkc[1] * 0.7, dkc[2] * 0.7); crl++;
       }
       if (owner[n] === 1) put(imEmber, ce++, cx, 0.07, cz, 1, 1, 1);
@@ -1886,7 +1958,7 @@ function rebuildFloors() {
     cf++;
     if (o === 1) put(imEmber, ce++, cx, 0.008, cz, 1, 1, 1, Math.floor(hash(x, y, 7) * 4) * Math.PI / 2);
   }
-  fin(imFloor, cf); fin(imEmber, ce); fin(imLava, cl); fin(imWater, cw); fin(imDeck, cdk); fin(imRail, crl); fin(imRoomFloor, crf); fin(imTrim, ctr); for (var rfk in roomFloorMeshes) fin(roomFloorMeshes[rfk], rfCount[rfk] || 0);
+  fin(imFloor, cf); fin(imEmber, ce); fin(imLava, cl); fin(imWater, cw); fin(imDeck, cdk); fin(imDeckS, cdks); fin(imRail, crl); fin(imRoomFloor, crf); fin(imTrim, ctr); for (var rfk in roomFloorMeshes) fin(roomFloorMeshes[rfk], rfCount[rfk] || 0);
   fogMul = 1; var cc2 = 0;
   clearCenterpieces();
   for (var i = 0; i < compTiles.length && cc2 < 64; i++) {
@@ -2002,6 +2074,7 @@ function buildRoomExtras() {
   var gH = MG.sph || (MG.sph = new THREE.SphereGeometry(1, 22, 16)), wood = lam(0x6a4a2c), woodD = lam(0x4a3420), straw = lam(0xd8b860), burlap = lam(0xa88a5a), grain = lam(0xc8a860), red = lam(0xa02a22), rope = lam(0x8a7050), white = lam(0xe8e0d0);
   troughs.forEach(function (t) {
     var g = new THREE.Group(); g.position.set(t[0], 0, t[1]); if (!t[2]) g.rotation.y = Math.PI / 2;
+    if (scProp(g, "trough")) { roomPropG.add(g); return; }
     P(g, gBoxC, woodD, 0.62, 0.05, 0.18, 0, 0.1, 0); P(g, gBoxC, wood, 0.62, 0.12, 0.03, 0, 0.16, 0.08); P(g, gBoxC, wood, 0.62, 0.12, 0.03, 0, 0.16, -0.08);
     P(g, gBoxC, wood, 0.03, 0.12, 0.18, 0.3, 0.16, 0); P(g, gBoxC, wood, 0.03, 0.12, 0.18, -0.3, 0.16, 0); P(g, gBoxC, grain, 0.58, 0.04, 0.13, 0, 0.18, 0);
     P(g, gBoxC, woodD, 0.04, 0.12, 0.04, 0.26, 0.04, 0); P(g, gBoxC, woodD, 0.04, 0.12, 0.04, -0.26, 0.04, 0);
@@ -2010,24 +2083,28 @@ function buildRoomExtras() {
   var hay = lam(0xc8a050), hayD = lam(0xa07c38), bone = lam(0xe6dfcc), iron = lam(0x3a3a3e), ironL = lam(0x5a5a60), obs = lam(0x221a1c), emb = bas(0xff7a2a), stoneS = lam(0x4a4244);
   denBits.forEach(function (b) {
     var g = new THREE.Group(); g.position.set(b[0], 0, b[1]); g.rotation.y = b[3];
+    if (scProp(g, b[2] === 0 ? "hay" : "bones")) { roomPropG.add(g); return; }
     if (b[2] === 0) { P(g, gH, hay, 0.24, 0.1, 0.2, 0, 0.02, 0); P(g, gH, hayD, 0.16, 0.08, 0.14, 0.08, 0.06, 0.04); for (var k = 0; k < 6; k++) P(g, gCyl, hay, 0.006, 0.18, 0.006, (k - 2.5) * 0.06, 0.1, 0.1, 1.3, k, 0); }
     else { P(g, gCyl, bone, 0.015, 0.16, 0.015, 0, 0.015, 0, Math.PI / 2, 0.4, 0); P(g, gH, bone, 0.025, 0.02, 0.025, 0.07, 0.015, 0.03); P(g, gH, bone, 0.025, 0.02, 0.025, -0.07, 0.015, -0.03); }
     roomPropG.add(g);
   });
   shrineBits.forEach(function (b) {
     var g = new THREE.Group(); g.position.set(b[0], 0, b[1]); g.rotation.y = b[3];
+    if (scProp(g, b[2] === 0 ? "obelisk" : "shards")) { roomPropG.add(g); return; }
     if (b[2] === 0) { P(g, gBoxC, stoneS, 0.16, 0.5, 0.1, 0, 0.25, 0, 0, 0, 0.05); P(g, gConeB, stoneS, 0.1, 0.1, 0.07, 0, 0.5, 0, 0, Math.PI / 4); P(g, gBoxC, emb, 0.05, 0.12, 0.005, 0, 0.3, 0.052); P(g, gBoxC, emb, 0.09, 0.012, 0.005, 0, 0.32, 0.052); }
     else { for (var k = 0; k < 3; k++) P(g, gOct, k ? obs : emb, 0.04 + k * 0.01, 0.1 + k * 0.03, 0.04, (k - 1) * 0.06, 0.04, (k % 2) * 0.05, 0.2 * (k - 1), 0, 0.25 * (k - 1)); }
     roomPropG.add(g);
   });
   prisonFence.forEach(function (f) {
     var g = new THREE.Group(); g.position.set(f[0], 0, f[1]); if (!f[2]) g.rotation.y = Math.PI / 2;
+    if (scProp(g, "fence")) { roomPropG.add(g); return; }
     P(g, gBoxC, iron, 1.0, 0.04, 0.04, 0, 0.02, 0); P(g, gBoxC, iron, 1.0, 0.04, 0.04, 0, 0.78, 0);
     for (var k = 0; k < 7; k++) { P(g, gCylB, ironL, 0.014, 0.78, 0.014, -0.45 + k * 0.15, 0, 0); P(g, gCone, ironL, 0.02, 0.06, 0.02, -0.45 + k * 0.15, 0.82, 0); }
     roomPropG.add(g);
   });
   prisonBits.forEach(function (b) {
     var g = new THREE.Group(); g.position.set(b[0], 0, b[1]); g.rotation.y = b[2];
+    if (scProp(g, "shackles")) { roomPropG.add(g); return; }
     P(g, gBoxC, iron, 0.08, 0.03, 0.08, 0.2, 0.015, -0.2);
     for (var k = 0; k < 5; k++) P(g, gTorus, ironL, 0.025, 0.025, 0.04, 0.2 - k * 0.05, 0.012, -0.2 + k * 0.035, Math.PI / 2, 0, k * 0.8);
     P(g, gTorus, ironL, 0.05, 0.05, 0.12, -0.06, 0.012, -0.03, Math.PI / 2);
@@ -2035,6 +2112,7 @@ function buildRoomExtras() {
   });
   dummies.forEach(function (d) {
     var g = new THREE.Group(); g.position.set(d[0], 0, d[1]); g.rotation.y = d[2];
+    if (scProp(g, "dummy")) { roomPropG.add(g); return; }
     P(g, gCylB, woodD, 0.09, 0.04, 0.09);
     P(g, gCylB, wood, 0.025, 0.72, 0.025);
     P(g, gCyl, burlap, 0.1, 0.3, 0.08, 0, 0.5, 0);
@@ -2076,7 +2154,9 @@ function rebuildRoomProps() {
     lst.forEach(function (t) {
       var x = t % W, y = (t / W) | 0, cx = x + 0.5, cz = y + 0.5, h = hash(x, y, 41), g = new THREE.Group(); g.position.set(cx, 0, cz); g.rotation.y = Math.floor(h * 4) * Math.PI / 2;
       if (r === R_GRAVE) {
-        if (t === mid && lst.length >= 9) { P(g, gBoxC, stoneD, 0.5, 0.5, 0.4, 0, 0.25, 0); P(g, gConeB, stone, 0.32, 0.4, 0.28, 0, 0.5, 0, 0, Math.PI / 4); P(g, gSphLo, bas(0x7fffa0), 0.05, 0.05, 0.05, 0, 0.42, 0.21); }
+        if (t === mid && lst.length >= 9 && scProp(g, "crypt")) { }
+        else if (t === mid && lst.length >= 9) { P(g, gBoxC, stoneD, 0.5, 0.5, 0.4, 0, 0.25, 0); P(g, gConeB, stone, 0.32, 0.4, 0.28, 0, 0.5, 0, 0, Math.PI / 4); P(g, gSphLo, bas(0x7fffa0), 0.05, 0.05, 0.05, 0, 0.42, 0.21); }
+        else if ((x + y * 2) % 3 !== 1 && scProp(g, ["grave_a", "grave_b", "grave_c"][Math.floor(hash(x, y, 43) * 3)])) { }
         else if ((x + y * 2) % 3 !== 1) {
           P(g, gH, dirt, 0.2, 0.05, 0.32, 0, 0.02, 0.05);
           var kind = Math.floor(hash(x, y, 43) * 3);
@@ -2085,10 +2165,12 @@ function rebuildRoomProps() {
           else { P(g, gBoxC, stone, 0.24, 0.22, 0.07, 0, 0.11, -0.24, -0.25); P(g, gH, moss, 0.1, 0.04, 0.05, 0.05, 0.2, -0.22); }
         } else if (h < 0.4) { P(g, gCylB, lam(0x3a2e24), 0.03, 0.5, 0.03, 0.2, 0, 0.2); P(g, gCyl, lam(0x3a2e24), 0.02, 0.22, 0.02, 0.28, 0.42, 0.2, 0, 0, 0.9); P(g, gSphLo, bas(0x9fffc0), 0.04, 0.04, 0.04, 0.36, 0.38, 0.2); }
       } else {
-        if (t === mid) { P(g, gBoxC, stone, 0.6, 0.3, 0.4, 0, 0.15, 0); P(g, gBoxC, cloth, 0.62, 0.02, 0.2, 0, 0.31, 0); P(g, gCylB, gold, 0.08, 0.16, 0.08, 0, 0.32, 0); P(g, gCone, flame, 0.06, 0.14, 0.06, 0, 0.55, 0); for (var c = -1; c <= 1; c += 2) { P(g, gCylB, wax, 0.025, 0.12, 0.025, c * 0.22, 0.32, 0.08); P(g, gCone, flame, 0.02, 0.05, 0.02, c * 0.22, 0.47, 0.08); } }
+        if (t === mid && scProp(g, "temple_altar")) { }
+        else if (t === mid) { P(g, gBoxC, stone, 0.6, 0.3, 0.4, 0, 0.15, 0); P(g, gBoxC, cloth, 0.62, 0.02, 0.2, 0, 0.31, 0); P(g, gCylB, gold, 0.08, 0.16, 0.08, 0, 0.32, 0); P(g, gCone, flame, 0.06, 0.14, 0.06, 0, 0.55, 0); for (var c = -1; c <= 1; c += 2) { P(g, gCylB, wax, 0.025, 0.12, 0.025, c * 0.22, 0.32, 0.08); P(g, gCone, flame, 0.02, 0.05, 0.02, c * 0.22, 0.47, 0.08); } }
         else if ((x + y) % 2 === 0) {
           var edge = lst.length > 4 && DIRS.some(function (dd) { var m = (y + dd[1]) * W + x + dd[0]; return roomComp[m] !== ci; });
           if (edge && h < 0.5 && PR.pillarD) { }
+          else if (edge && h < 0.5 && scProp(g, "temple_pillar")) { }
           else if (edge && h < 0.5) { P(g, gCylB, stone, 0.1, 1.0, 0.1, 0, 0, 0); P(g, gBoxC, stoneD, 0.16, 0.06, 0.16, 0, 1.0, 0); P(g, gBoxC, stoneD, 0.16, 0.06, 0.16, 0, 0.03, 0); }
           else { P(g, gCylB, lam(0x8a6a3a), 0.16, 0.02, 0.16, 0, 0, 0); for (var cn = 0; cn < 3; cn++) { var ax = (hash(x, y, 50 + cn) - 0.5) * 0.3, az = (hash(x, y, 60 + cn) - 0.5) * 0.3, ch = 0.06 + hash(x, y, 70 + cn) * 0.1; P(g, gCylB, wax, 0.02, ch, 0.02, ax, 0.02, az); P(g, gCone, flame, 0.015, 0.04, 0.015, ax, 0.04 + ch, az); } }
         }
@@ -2198,11 +2280,12 @@ function rebuildDecor() {
   var cv2 = 0, cm2 = 0, cd2 = 0;
   for (var i = 0; i < trapTiles.length; i++) {
     var tn = trapTiles[i], tx = tcx(tn), tz = tcz(tn), tt = trap[tn];
-    if (tt === 1) { put(imVent, cv2, tx, 0, tz, 0.3, 0.04, 0.3); put(imVentGlow, cv2, tx, 0.045, tz, 0.4, 1, 0.4, Math.PI / 4); cv2++; }
+    if (tt === 1) { put(imVent, cv2, tx, 0, tz, 0.3, 0.04, 0.3); put(imVentGlow, cv2, tx, imVent.userData.sc ? 0.02 : 0.045, tz, imVent.userData.sc ? 0.24 : 0.4, 1, imVent.userData.sc ? 0.24 : 0.4, Math.PI / 4); cv2++; }
     else if (tt === 2) put(imMine, cm2++, tx, 0.1, tz, 0.13, 0.1, 0.13, hash(tn, 1, 3) * 3);
     else if (tt === 3) {
       var wx = !passable(tn - 1) || !passable(tn + 1);
-      put(imDoor, cd2, tx, 0, tz, wx ? 0.98 : 0.2, 1.1, wx ? 0.2 : 0.98);
+      if (imDoor.userData.sc) put(imDoor, cd2, tx, 0, tz, 0.98, 1.1, 0.2, wx ? 0 : Math.PI / 2); /* the model is wide along x, so turn it */
+      else put(imDoor, cd2, tx, 0, tz, wx ? 0.98 : 0.2, 1.1, wx ? 0.2 : 0.98);
       var dh = Math.max(0.35, doorHp[tn] / 320); tint(imDoor, cd2, dh, dh, dh); cd2++;
     }
   }
@@ -2244,12 +2327,14 @@ P(heartG, gCylB, lam(0x2a1d1a), 0.48, 0.2, 0.48);
 heartCrystal = P(heartG, gIco, lam(0xff5a1f, 0xc8320a), 0.3, 0.42, 0.3, 0, 1.05, 0);
 heartRingA = P(heartG, gTorus, bas(0xffa24a, true), 0.48, 0.48, 0.48, 0, 1.05, 0, Math.PI / 2);
 heartRingB = P(heartG, gTorus, bas(0xff6a2a, true), 0.4, 0.4, 0.4, 0, 1.05, 0, 0.6);
+heartG.userData.base = heartG.children.slice(0, 5);
 scene.add(heartG);
 var rheartG = new THREE.Group(), rheartCrystal, rheartRing;
 P(rheartG, gCylB, lam(0x1a2a28), 0.48, 0.2, 0.48);
 [[-0.38, -0.38], [0.38, -0.38], [-0.38, 0.38], [0.38, 0.38]].forEach(function (p) { P(rheartG, gConeB, lam(0x223634), 0.07, 0.75, 0.07, p[0], 0, p[1]); });
 rheartCrystal = P(rheartG, gIco, lam(0x2ad6c0, 0x0a8a7a), 0.3, 0.42, 0.3, 0, 1.05, 0);
 rheartRing = P(rheartG, gTorus, bas(0x6af0e0, true), 0.48, 0.48, 0.48, 0, 1.05, 0, Math.PI / 2);
+rheartG.userData.base = rheartG.children.slice(0, 5);
 rheartG.visible = false; scene.add(rheartG);
 /* Portals: a swirling vortex pool, a column of light, spiralling motes and four rune stones.
    All motion runs in shaders (no per-frame CPU work), about 8 draw calls per portal at any quality.
@@ -2291,14 +2376,14 @@ function makePortal(colA, colB, stone, glow) {
   for (var i = 0; i < MN * 3; i++) ms[i] = Math.random();
   mg.setAttribute("position", new THREE.BufferAttribute(new Float32Array(MN * 3), 3)); mg.setAttribute("aS", new THREE.BufferAttribute(ms, 3));
   var motes = new THREE.Points(mg, fxMat(MOTE_VS, MOTE_FS, u)); motes.frustumCulled = false; motes.renderOrder = 5; g.add(motes);
-  var runes = [];
+  var runes = [], stones = [];
   [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (d) {
     var x = d[0] * 0.36, z = d[1] * 0.36;
-    P(g, gConeB, lam(stone), 0.07, 0.5, 0.07, x, 0.05, z);
+    stones.push(P(g, gConeB, lam(stone), 0.07, 0.5, 0.07, x, 0.05, z));
     runes.push(P(g, gOct, bas(colB, true), 0.045, 0.07, 0.045, x, 0.68, z));
   });
   scene.add(g);
-  var o = { g: g, u: u, runes: runes, open: 0 }; portals.push(o); return o;
+  var o = { g: g, u: u, runes: runes, stones: stones, stoneCol: stone, open: 0 }; portals.push(o); scPortal(o); return o;
 }
 var portalFx = makePortal(0x5a2aa8, 0xb98cff, 0x2e2636, 0x2a1440), portalG = portalFx.g;
 var rportalFx = makePortal(0x5a2aa8, 0xb98cff, 0x2e2636, 0x2a1440), rportalG = rportalFx.g; rportalG.visible = false;
@@ -2365,6 +2450,7 @@ function altarBlast(x, z) {
 var altarG = new THREE.Group(), altarSun;
 P(altarG, gCylB, lam(0xe8e2d0), 0.45, 0.18, 0.45);
 P(altarG, gCylB, lam(0xd8d0bc), 0.16, 0.8, 0.16);
+altarG.userData.base = altarG.children.slice(0, 2);
 altarSun = grp(altarG, 0, 1.05, 0);
 P(altarSun, gCyl, bas(0xffd860), 0.3, 0.04, 0.3, 0, 0, 0, Math.PI / 2);
 for (var ai = 0; ai < 10; ai++) { var aa = ai / 10 * TAU; P(altarSun, gCone, bas(0xffe9a0), 0.04, 0.16, 0.04, Math.cos(aa) * 0.4, Math.sin(aa) * 0.4, 0, 0, 0, aa - Math.PI / 2); }
@@ -2375,6 +2461,7 @@ var gateG = new THREE.Group(), gateVeil;
 P(gateG, gBox, lam(0xd8d2c4), 0.14, 0.95, 0.16, -0.38, 0, 0);
 P(gateG, gBox, lam(0xd8d2c4), 0.14, 0.95, 0.16, 0.38, 0, 0);
 P(gateG, gBox, lam(0xe6e0d2), 0.94, 0.14, 0.2, 0, 0.92, 0);
+gateG.userData.base = gateG.children.slice(0, 3);
 gateVeil = P(gateG, gQuad, fxMat(FX_VS, VEIL_FS, veilU, THREE.DoubleSide), 0.62, 0.88, 1, 0, 0.46, 0); gateVeil.renderOrder = 4;
 scene.add(gateG);
 var rallyG = new THREE.Group();
@@ -2464,7 +2551,7 @@ function chain(par, mat, a, b, n, s) {
 function flameG() { return latheG("flame2", [[0.001, -1], [0.5, -0.75], [0.85, -0.35], [0.88, 0], [0.66, 0.35], [0.36, 0.7], [0.001, 1]], 10); }
 
 function mergeInto(list, inv) {
-  var pos = [], nor = [], uvs = [], idx = [], off = 0, hasUv = list.every(function (o) { return !!o.geometry.attributes.uv; });
+  var pos = [], nor = [], uvs = [], cols = [], idx = [], off = 0, hasUv = list.every(function (o) { return !!o.geometry.attributes.uv; }), hasCol = list.every(function (o) { return !!o.geometry.attributes.color; });
   var m4 = new THREE.Matrix4(), n3 = new THREE.Matrix3(), v = new THREE.Vector3();
   list.forEach(function (o) {
     var g = o.geometry, p = g.attributes.position, nm = g.attributes.normal, uv = g.attributes.uv;
@@ -2474,6 +2561,7 @@ function mergeInto(list, inv) {
       v.fromBufferAttribute(p, i).applyMatrix4(m4); pos.push(v.x, v.y, v.z);
       if (nm) { v.fromBufferAttribute(nm, i).applyMatrix3(n3).normalize(); nor.push(v.x, v.y, v.z); } else nor.push(0, 1, 0);
       if (hasUv) uvs.push(uv.getX(i), uv.getY(i));
+      if (hasCol) { var ca = g.attributes.color; cols.push(ca.getX(i), ca.getY(i), ca.getZ(i)); }
     }
     var ix = g.index ? g.index.array : null, cnt = ix ? ix.length : p.count;
     for (var k = 0; k < cnt; k += 3) { var a = ix ? ix[k] : k, b = ix ? ix[k + 1] : k + 1, c = ix ? ix[k + 2] : k + 2; if (flip) idx.push(off + a, off + c, off + b); else idx.push(off + a, off + b, off + c); }
@@ -2483,6 +2571,7 @@ function mergeInto(list, inv) {
   bg.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   bg.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
   if (hasUv) bg.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  if (hasCol) bg.setAttribute("color", new THREE.Float32BufferAttribute(cols, 3));
   bg.setIndex(idx); bg.computeBoundingSphere();
   return bg;
 }
@@ -6353,7 +6442,7 @@ function boot(data) {
   last = performance.now();
   requestAnimationFrame(frame);
 }
-window.__ed = { makeUnit: makeUnit, triCount: triCount, creatureModels: function (v) { if (v) { opts.creatures = v; loadCreatureModels(); swapModels(); } return opts.creatures; }, heroModels: function (v) { if (v) { opts.heroes = v; loadHeroModels(); pickHeroModels(); swapModels(); } return opts.heroes; }, loose: function () { var t = 0, c = 0; for (var n = 0; n < N; n++) if (looseGold[n] > 0) { t += looseGold[n]; c++; } return Math.round(t) + " on " + c + " tiles"; }, totalGold: function () { return Math.round(totalGold()); }, rdbg: function () { var a = []; for (var n = 0; n < N; n++) if (rmark[n]) a.push((n % W) + "," + ((n / W) | 0) + ":" + tiles[n] + (fort[n] ? "f" : "")); return { pp: rv && rv.portalPath, marks: a.slice(0, 30), tile441: tiles[3 * W + 44], tile442: tiles[2 * W + 44], own442: owner[2 * W + 44] }; }, rport: function () { return rportalTile >= 0 ? { owner: owner[rportalTile], x: tcx(rportalTile), z: tcz(rportalTile) } : null; }, win: function () { altar.hp = 0; if (rheart) rheart.hp = 0; }, keepPath: function () { var hx = rheart.tile % W, hy = (rheart.tile / W) | 0, gate = (hy - 8) * W + hx; if (cfg.opp !== "rival") gate = hy * W + hx + 8; var g = bfsFrom(gate, function (c) { return adj4(c, rheart.tile); }, 400); var len = 0; while (g >= 0 && bprev[g] >= 0) { len++; g = bprev[g]; } return { gateFloor: tiles[gate] === T_FLOOR, door: trap[gate] === 3, steps: len }; }, abil: function () { return abilUses; }, rv: function () { return rv && { gold: Math.round(rv.gold), terr: rv.terr, atk: Math.round(rv.atkT), hp: Math.round(rheart.hp), x: rheart.x, z: rheart.z, forts: (function () { var a = 0; for (var n = 0; n < N; n++) if (rfort[n]) a++; return a; })(), doors: (function () { var a = 0; for (var n = 0; n < N; n++) if (trap[n] === 3 && owner[n] === 3) a++; return a; })(), lair: (function () { var a = 0, b = 0; for (var n = 0; n < N; n++) if (owner[n] === 3 && room[n] === R_LAIR) { a++; if (complete(n)) b++; } return a + '/' + b; })() }; }, BUILD: BUILD, THREE: THREE, portalFx: function (open) { if (open) { owner[portalTile] = 1; mapDirty = true; } pulsePortal(portalFx); return [tcx(portalTile), tcz(portalTile)]; }, shock: shock, killAltar: function () { altar.hp = 0; }, where: function (k, rx, rz) { if (rx === undefined) { rx = heart.x; rz = heart.z; } if (k === "lava" || k === "water") { var tt = k === "lava" ? T_LAVA : T_WATER, best = -1, bd = 1e9; for (var n = 0; n < N; n++) if (tiles[n] === tt) { var d = Math.hypot(tcx(n) - rx, tcz(n) - rz); if (d < bd) { bd = d; best = n; } } return best < 0 ? null : [tcx(best), tcz(best)]; } return k === "altar" ? [altar.x, altar.z] : k === "gate" ? [tcx(gateTile), tcz(gateTile)] : [heart.x, heart.z]; }, gfx: function (q) { if (q) { opts.quality = q; saveOpts(); applyOpts(); } var ri = renderer.info.render; return { quality: opts.quality, ultra: GFX.ultra, post: !!GFX.composer, calls: ri.calls, tris: ri.triangles, programs: renderer.info.programs.length }; }, nests: function () { return Object.keys(nests).length; }, buildNest: buildNest,
+window.__ed = { makeUnit: makeUnit, triCount: triCount, creatureModels: function (v) { if (v) { opts.creatures = v; loadCreatureModels(); swapModels(); } return opts.creatures; }, heroModels: function (v) { if (v) { opts.heroes = v; loadHeroModels(); pickHeroModels(); swapModels(); } return opts.heroes; }, loose: function () { var t = 0, c = 0; for (var n = 0; n < N; n++) if (looseGold[n] > 0) { t += looseGold[n]; c++; } return Math.round(t) + " on " + c + " tiles"; }, totalGold: function () { return Math.round(totalGold()); }, rdbg: function () { var a = []; for (var n = 0; n < N; n++) if (rmark[n]) a.push((n % W) + "," + ((n / W) | 0) + ":" + tiles[n] + (fort[n] ? "f" : "")); return { pp: rv && rv.portalPath, marks: a.slice(0, 30), tile441: tiles[3 * W + 44], tile442: tiles[2 * W + 44], own442: owner[2 * W + 44] }; }, rport: function () { return rportalTile >= 0 ? { owner: owner[rportalTile], x: tcx(rportalTile), z: tcz(rportalTile) } : null; }, win: function () { altar.hp = 0; if (rheart) rheart.hp = 0; }, keepPath: function () { var hx = rheart.tile % W, hy = (rheart.tile / W) | 0, gate = (hy - 8) * W + hx; if (cfg.opp !== "rival") gate = hy * W + hx + 8; var g = bfsFrom(gate, function (c) { return adj4(c, rheart.tile); }, 400); var len = 0; while (g >= 0 && bprev[g] >= 0) { len++; g = bprev[g]; } return { gateFloor: tiles[gate] === T_FLOOR, door: trap[gate] === 3, steps: len }; }, abil: function () { return abilUses; }, rv: function () { return rv && { gold: Math.round(rv.gold), terr: rv.terr, atk: Math.round(rv.atkT), hp: Math.round(rheart.hp), x: rheart.x, z: rheart.z, forts: (function () { var a = 0; for (var n = 0; n < N; n++) if (rfort[n]) a++; return a; })(), doors: (function () { var a = 0; for (var n = 0; n < N; n++) if (trap[n] === 3 && owner[n] === 3) a++; return a; })(), lair: (function () { var a = 0, b = 0; for (var n = 0; n < N; n++) if (owner[n] === 3 && room[n] === R_LAIR) { a++; if (complete(n)) b++; } return a + '/' + b; })() }; }, BUILD: BUILD, THREE: THREE, portalFx: function (open) { if (open) { owner[portalTile] = 1; mapDirty = true; } pulsePortal(portalFx); return [tcx(portalTile), tcz(portalTile)]; }, shock: shock, killAltar: function () { altar.hp = 0; }, where: function (k, rx, rz) { if (rx === undefined) { rx = heart.x; rz = heart.z; } if (k === "portal") return [tcx(portalTile), tcz(portalTile)]; if (k === "lava" || k === "water" || k === "gold" || k === "gem") { var tt = { lava: T_LAVA, water: T_WATER, gold: T_GOLD, gem: T_GEM }[k], best = -1, bd = 1e9; for (var n = 0; n < N; n++) if (tiles[n] === tt) { var d = Math.hypot(tcx(n) - rx, tcz(n) - rz); if (d < bd) { bd = d; best = n; } } return best < 0 ? null : [tcx(best), tcz(best)]; } return k === "altar" ? [altar.x, altar.z] : k === "gate" ? [tcx(gateTile), tcz(gateTile)] : [heart.x, heart.z]; }, sc: function () { return Object.keys(SC); }, gfx: function (q) { if (q) { opts.quality = q; saveOpts(); applyOpts(); } var ri = renderer.info.render; return { quality: opts.quality, ultra: GFX.ultra, post: !!GFX.composer, calls: ri.calls, tris: ri.triangles, programs: renderer.info.programs.length }; }, nests: function () { return Object.keys(nests).length; }, buildNest: buildNest,
   run: function (sec) { var steps = Math.round(sec / 0.05); for (var i = 0; i < steps && !gameOver; i++) simStep(0.05); },
   markRect: function (x0, y0, x1, y1) { for (var y = y0; y <= y1; y++) for (var x = x0; x <= x1; x++) if (impDiggable(tiles[idx(x, y)])) mark[idx(x, y)] = 1; wallDirty = true; },
   buildRect: function (r, x0, y0, x1, y1) { var c = 0; for (var y = y0; y <= y1; y++) for (var x = x0; x <= x1; x++) { var n = idx(x, y); if (tiles[n] === T_FLOOR && owner[n] === 1 && !room[n] && !struct[n] && spendGold(ROOMS[r].cost)) { room[n] = r; c++; } } mapDirty = true; recount(); return c; },
