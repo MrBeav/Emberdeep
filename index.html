@@ -1384,8 +1384,8 @@ function loadCreatureModels(loader) {
           /* the game renders with linear output and its colours are plain hex values, so read the texture the same
              way (no sRGB decode); otherwise these painted textures come out near-black under dungeon lighting */
           if (old.map) { old.map.encoding = THREE.LinearEncoding; old.map.needsUpdate = true; }
-          o.material = new THREE.MeshLambertMaterial({ map: old.map || null, emissiveMap: old.map || null, emissive: 0x4a4238, skinning: !!o.isSkinnedMesh });
-          o.material.color.setScalar(1.45); /* a touch brighter, to sit with the flat-coloured units */
+          o.material = new THREE.MeshLambertMaterial({ map: old.map || null, emissiveMap: old.map || null, emissive: 0x6a5e50, skinning: !!o.isSkinnedMesh });
+          o.material.color.setScalar(1.8); /* a touch brighter, to sit with the flat-coloured units */
           if (old.dispose) old.dispose();
         });
         MODELS.chars[type] = { scene: g.scene, anims: g.animations, scale: C.s, hide: {}, cfg: C, cr: true };
