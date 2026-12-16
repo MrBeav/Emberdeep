@@ -90,6 +90,15 @@ These notes hand the project over from a long claude.ai chat, so a new session c
 **Mesh size**
 - A creature is currently about 3.5k–7k triangles and 13–24 draw calls.
 
+## Room centerpieces (Sculta)
+- Great and Grand rooms show a centerpiece. All eight (Library, Treasury, Den, Feastery, Training Ground, Workshop, Prison, Ember Shrine) are models made with [Sculta](https://github.com/wrong-nebula/sculta), a scripted CSG modeller. The scripts are in `tools/sculta/*.sculta` (Z up, 1 unit is 1 tile) and they export to `assets/models/sculta/cp_*.glb` (156 to 2,012 triangles, 11 to 79 KB each).
+- Rebuild one with `node <sculta>/bin/sculta.mjs eval --strict --scene --out assets/models/sculta/cp_den.glb tools/sculta/den.sculta`. Always pass `--scene`, or only the last part exports.
+- Wiring: `CP_FILES`, `CP_LIGHT`, `CP_ANIM`, `loadCenterpieceModels`, `cpMat` and `cpFromModel`. `buildCenterpiece` uses the model when it has loaded and otherwise draws the old built-in shapes.
+- Group names in a script drive animation: `spin` and `spinr` turn about y, `spinz` about z, `bob` floats, `flick` and `flick2` flicker. Parts under `grand` only show in Grand rooms. GLTFLoader renames repeated names to `name_1`, so the code strips that suffix.
+- Colours: `cpMat` turns the GLB's linear colours back into the authored values, and anything with an emissive colour becomes unlit (`MeshBasicMaterial`).
+- Tiers: `roomTier` makes a room Great from 8 tiles and Grand from 16. The README says 16 and 36.
+- `node tools/test/centerpieces.js outdir great|grand` paints all eight rooms and screenshots each one.
+
 ## Graphics: Ultra
 - Options > Graphics has Low, Medium, High (the default) and **Ultra**. Ultra is opt-in, and the other three are unchanged.
 - Ultra (`GFX`, `setUltra`, `gfxScan` and `gfxRender`, next to `applyOpts`):

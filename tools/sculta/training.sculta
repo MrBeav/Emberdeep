@@ -1,0 +1,13 @@
+# Training Ground centerpiece: a roped sparring ring with corner posts.
+# Grand: a stone warrior statue with a sword on its plinth.
+mat_ = cyl(0.72, 0.03, segs=8, z0=0) | rot(0,0,22.5) | mat("tg_sand", color=(0.66,0.56,0.38), roughness=1)
+posts = [cyl(0.035, 0.5, segs=6, z0=0, at=(0.62*cos(pi/4 + i*pi/2), 0.62*sin(pi/4 + i*pi/2), 0)) for i in range(4)] | union() | mat("tg_wood", color=(0.35,0.22,0.12))
+def side(a, b, z) = tube([(0.62*cos(a),0.62*sin(a),z),(0.62*cos(b),0.62*sin(b),z)], r=0.012)
+ropes = [side(pi/4 + (j//2)*pi/2, pi/4 + (j//2+1)*pi/2, 0.26 + 0.16*(j%2)) for j in range(8)] | union() | mat("tg_rope", color=(0.6,0.48,0.32))
+_plinth = box(0.4, 0.4, 0.14, z0=0) | bevel(vertical, 0.03)
+_legs = [cyl(0.05, 0.3, segs=6, z0=0.14, at=(s*0.06,0,0)) for s in [-1,1]] | union()
+_torso = cone(0.11, 0.15, 0.3, segs=8, z0=0.42)
+_head = sphere(0.075, segs=8) | move(0,0,0.8)
+_shield = cyl(0.12, 0.03, segs=10, axis=y, at=(-0.17,-0.05,0.58))
+statue = union([_plinth, _legs, _torso, _head, _shield]) | flat() | mat("tg_stone", color=(0.5,0.49,0.47), roughness=0.9) | group("grand")
+sword = [box(0.035, 0.012, 0.6, at=(0.18,-0.04,0.82)), box(0.14, 0.02, 0.025, at=(0.18,-0.04,0.52))] | union() | mat("tg_steel", color=(0.74,0.77,0.8), metallic=0.8) | group("grand")

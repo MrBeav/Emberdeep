@@ -1,0 +1,13 @@
+# Treasury centerpiece: a hoard of gold with an open, iron-banded chest.
+# Grand: a gold pillar with a turning ember gem.
+pile = revolve([(0.5,0),(0.44,0.08),(0.32,0.2),(0.18,0.3),(0.06,0.35),(0,0.36)], segs=10) | flat() | mat("tr_gold", color=(0.95,0.72,0.25), metallic=0.8, roughness=0.35)
+coins = inst(cyl(0.045, 0.012, segs=8) | mat("tr_gold", color=(0.95,0.72,0.25), metallic=0.8, roughness=0.35), at=[(0.62*cos(i*2.4)*(0.6+0.4*rand(i,3)), 0.62*sin(i*2.4)*(0.6+0.4*rand(i,3)), 0.006) for i in range(9)], name="coin") 
+_body = box(0.36, 0.24, 0.22, z0=0) | bevel(vertical, 0.015) | cut(box(0.32, 0.2, 0.2, z0=0.05))
+chest = _body | rot(0,0,25) | move(0.34,0.2,0) | mat("tr_wood", color=(0.45,0.26,0.12))
+loot = box(0.32, 0.2, 0.04, z0=0.19) | rot(0,0,25) | move(0.34,0.2,0) | mat("tr_gold", color=(0.95,0.72,0.25), metallic=0.8, roughness=0.35)
+_bands = [box(0.04, 0.25, 0.225, z0=0, at=(x,0,0)) for x in [-0.12, 0.12]] | union()
+_lid = box(0.37, 0.05, 0.25) | rot(-70,0,0) | move(0,0.17,0.31)
+bands = _bands | rot(0,0,25) | move(0.34,0.2,0) | mat("tr_iron", color=(0.25,0.25,0.27), metallic=0.7)
+lid = _lid | rot(0,0,25) | move(0.34,0.2,0) | mat("tr_wood", color=(0.45,0.26,0.12))
+pillar = [revolve([(0.14,0),(0.14,0.06),(0.09,0.1),(0.07,1.0),(0.11,1.05),(0.11,1.1),(0,1.1)], segs=8)] | union() | flat() | mat("tr_gold", color=(0.95,0.72,0.25), metallic=0.8, roughness=0.35) | move(-0.05,-0.05,0.2) | group("grand")
+gem = revolve([(0,1.35),(0.1,1.5),(0,1.65)], segs=4) | mat("tr_ember", color=(1,0.4,0.12), emissive=(1,0.35,0.05)) | group("grand/spin", pivot=(-0.05,-0.05,1.5))

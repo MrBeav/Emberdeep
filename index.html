@@ -1352,6 +1352,16 @@ var PROP_FILES = { coinL: "coin_stack_large", coinM: "coin_stack_medium", coinS:
   candle: "candle_lit", crates: "crates_stacked", barrel: "barrel_small", rack: "sword_shield", barrier: "barrier_column", torch: "torch_mounted", keg: "keg",
   chestG: "chest_gold", trunk: "trunk_large_A", barrelL: "barrel_large", boxes: "box_stacked", candle3: "candle_triple", chair: "chair", tableS: "table_small", tableL: "table_long",
   stool: "stool", keys: "keyring_hanging", pillarD: "pillar_decorated", bannerY: "banner_thin_yellow", rubble: "rubble_large", shelfC: "shelf_small_candles", bottle: "bottle_A_green" };
+/* Great and Grand room centerpieces modelled in Sculta: the scripts are tools/sculta/*.sculta, exported to assets/models/sculta/cp_*.glb.
+   Named groups in each model animate: spin and spinr turn about y, spinz about z, bob floats, flick and flick2 flicker. Anything under a
+   "grand" node only shows in Grand rooms. CP_LIGHT is each room's light: [colour, Great power, Grand power, height]. Until a file
+   loads (or if it fails), buildCenterpiece draws the built-in shapes. */
+var CP_FILES = {}, CP_LIGHT = {};
+CP_FILES[R_LIB] = "library"; CP_FILES[R_TREAS] = "treasury"; CP_FILES[R_LAIR] = "den"; CP_FILES[R_HATCH] = "feastery";
+CP_FILES[R_TRAIN] = "training"; CP_FILES[R_WORK] = "workshop"; CP_FILES[R_PRISON] = "prison"; CP_FILES[R_SHRINE] = "shrine";
+CP_LIGHT[R_LIB] = [0xb98cff, 1.1, 1.8, 1.4]; CP_LIGHT[R_TREAS] = [0xffc14a, 0, 1.4, 1.6]; CP_LIGHT[R_LAIR] = [0xff8a2a, 1.1, 1.6, 0.8];
+CP_LIGHT[R_WORK] = [0xff7a2f, 1.0, 1.5, 0.6]; CP_LIGHT[R_SHRINE] = [0xff6a1a, 1.3, 2.0, 1.2];
+var CP_ANIM = { spin: ["spiny", 0.8], spinr: ["spiny", -0.5], spinz: ["spinz", 1], bob: ["bob"], flick: ["flick", 0], flick2: ["flick", 1] };
 var WEAPON_PARTS = ["1H_Sword_Offhand", "Badge_Shield", "Rectangle_Shield", "Round_Shield", "Spike_Shield", "1H_Sword", "2H_Sword", "Spellbook", "Spellbook_open", "1H_Wand", "2H_Staff",
   "Knife_Offhand", "1H_Crossbow", "2H_Crossbow", "Knife", "Throwable", "1H_Axe_Offhand", "Barbarian_Round_Shield", "1H_Axe", "2H_Axe", "Mug"];
 var CHAR_FILES = {
@@ -1454,9 +1464,47 @@ function loadModels() {
       MODELS.loaded++;
     }, undefined, function () { MODELS.loaded++; });
   });
+  loadCenterpieceModels(loader);
   if (!THREE.SkeletonUtils) return;
   loadCreatureModels(loader);
   loadHeroModels(loader);
+}
+/* Sculta colours come out of the GLB as linear values; the game's colours are plain hex values, so turn them back into the
+   authored ones. Emissive parts (flames, glows) become unlit like the built-in effects. Materials are shared by name. */
+var cpMats = {};
+function cpMat(m) {
+  if (cpMats[m.name]) return cpMats[m.name];
+  var glow = m.emissive && (m.emissive.r + m.emissive.g + m.emissive.b) > 0.01, c = (glow ? m.emissive : m.color).clone().convertLinearToSRGB();
+  var out = glow ? new THREE.MeshBasicMaterial({ color: c }) : new THREE.MeshLambertMaterial({ color: c });
+  if (m.dispose) m.dispose();
+  return (cpMats[m.name] = out);
+}
+function loadCenterpieceModels(loader) {
+  MODELS.cp = MODELS.cp || {};
+  Object.keys(CP_FILES).forEach(function (r) {
+    MODELS.total++;
+    loader.load(MODEL_BASE + "sculta/cp_" + CP_FILES[r] + ".glb", function (g) {
+      try {
+        g.scene.traverse(function (o) { if (o.isMesh) { o.material = cpMat(o.material); } });
+        MODELS.cp[r] = g.scene; floorDirty = true;
+      } catch (e) {}
+      MODELS.loaded++;
+    }, undefined, function () { MODELS.loaded++; });
+  });
+}
+function cpFromModel(g, M, r, tier, k) {
+  var m = M.clone(true);
+  m.scale.setScalar(k);
+  m.traverse(function (o) {
+    if (o === m) return;
+    var nm = o.name.replace(/_\d+$/, ""); /* GLTFLoader renames repeated node names to name_1, name_2 ... */
+    if (nm === "grand") o.visible = tier === 3;
+    var a = CP_ANIM[nm];
+    if (a) centerAnims.push(a[0] === "bob" ? { o: o, kind: "bob", base: o.position.y } : a[0] === "flick" ? { o: o, kind: "flick", base: o.scale.y, ph: a[1] } : { o: o, kind: a[0], sp: a[1] });
+  });
+  g.add(m);
+  var L = CP_LIGHT[r];
+  if (L && L[tier === 3 ? 2 : 1]) cpLight(g.position.x, L[3] * k, g.position.z + (r === R_WORK ? 0.4 : 0), L[0], L[tier === 3 ? 2 : 1]);
 }
 var crLoading = false;
 function loadCreatureModels(loader) {
@@ -1728,6 +1776,7 @@ function cpLight(x, y, z, color, power) {
 }
 function buildCenterpiece(r, tier, x, z) {
   var g = grp(centerG, x, 0, z), k = tier === 3 ? 1.45 : 1, i;
+  if (MODELS.cp && MODELS.cp[r]) { cpFromModel(g, MODELS.cp[r], r, tier, k); return; }
   var stone = lam(0x6e6660), stoneD = lam(0x4a4440), wood = lam(0x5a3d22), gold = goldMat;
   if (r === R_LIB) {
     P(g, gCylB, stoneD, 0.3 * k, 0.12, 0.3 * k);
@@ -6116,7 +6165,7 @@ window.__ed = { makeUnit: makeUnit, triCount: triCount, creatureModels: function
   ents: function () { return ents; },
   heart: function () { return heart; },
   win: function () { endGame(true); }, lose: function () { heart.hp = 0; }, mode: function () { return { mode: mode, run: run, cfg: cfg, meta: meta, screen: screenName }; }, acts: ACTS,
-  pick: pickTile, project: project, setTool: setTool, focus: function (x, z) { focusOn(x, z); cam.dist = cam.distT = 12; }, unlockAll: function () { RESEARCH.forEach(function (r) { unlocked[r.id] = 1; }); researchIdx = RESEARCH.length; buildStrip(); }
+  pick: pickTile, project: project, setTool: setTool, focus: function (x, z, d) { focusOn(x, z); cam.dist = cam.distT = d || 12; }, unlockAll: function () { RESEARCH.forEach(function (r) { unlocked[r.id] = 1; }); researchIdx = RESEARCH.length; buildStrip(); }
 };
 try { if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(serialize); } catch (e) {}
 try {

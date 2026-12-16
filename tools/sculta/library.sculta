@@ -1,0 +1,14 @@
+# Library centerpiece: lectern with an open tome, a floating orb and a turning ring.
+# Z up, 1 unit = 1 tile. Groups: spin/bob animate, grand = Grand rooms only.
+_plinth = revolve([(0.34,0),(0.34,0.05),(0.29,0.07),(0.29,0.11),(0.2,0.13),(0,0.13)], segs=8)
+_col = cyl(0.085, 0.46, segs=8, z0=0.12) | bevel(vertical, 0.02)
+_neck = revolve([(0.15,0.56),(0.15,0.6),(0.1,0.63),(0,0.63)], segs=8)
+lectern = union([_plinth, _col, _neck]) | mat("lib_stone", color=(0.42,0.4,0.38), roughness=0.9) | flat()
+desk = box(0.5, 0.36, 0.05) | bevel(top_rim, 0.015) | rot(-22,0,0) | move(0,0,0.68) | mat("lib_wood", color=(0.36,0.22,0.12))
+cover = box(0.46, 0.32, 0.03) | rot(-22,0,0) | move(0,0.01,0.715) | mat("lib_cover", color=(0.32,0.1,0.24))
+pages = [box(0.2, 0.28, 0.03) | rot(-22, 7, 0) | move(-0.105,0.01,0.74), box(0.2, 0.28, 0.03) | rot(-22, -7, 0) | move(0.105,0.01,0.74)] | union() | mat("lib_page", color=(0.94,0.9,0.8))
+orb = icosphere(0.075, subdiv=1) | move(0,0,1.2) | mat("lib_glow", color=(0.78,0.62,1), emissive=(0.78,0.62,1)) | group("bob", pivot=(0,0,1.2))
+ring = torus(0.3, 0.014, segs=28, rings=5) | rot(90,0,0) | move(0,0,1.02) | mat("lib_ring", color=(0.72,0.55,1), emissive=(0.72,0.55,1)) | group("spin", pivot=(0,0,1.02))
+def book(i, c) = box(0.1, 0.07, 0.03) | rot(15, 0, 0) | move(0.46*cos(2*pi*i/4), 0.46*sin(2*pi*i/4), 0.75 + 0.05*sin(4*pi*i/4)) | mat("lib_book" + i, color=c)
+books = [book(0,(0.55,0.17,0.17)), book(1,(0.17,0.29,0.55)), book(2,(0.17,0.42,0.23)), book(3,(0.55,0.42,0.17))] | union() | group("grand/spin", pivot=(0,0,0.75))
+ring2 = torus(0.36, 0.012, segs=28, rings=5) | move(0,0,0.25) | mat("lib_ring", color=(0.72,0.55,1), emissive=(0.72,0.55,1)) | group("grand/spinr", pivot=(0,0,0.25))
