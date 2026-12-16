@@ -1,10 +1,17 @@
-# Feastery centerpiece: a timber coop with a pitched roof and a ramp.
-# Grand: a long feeding trough of grain.
-_hut = box(0.56, 0.44, 0.38, z0=0) | bevel(vertical, 0.02) | cut(box(0.14, 0.2, 0.18, z0=0.04, at=(0,-0.22,0)))
-hut = _hut | mat("fe_wood", color=(0.42,0.28,0.15))
-planks = inst(box(0.58, 0.46, 0.015) | mat("fe_wood2", color=(0.5,0.34,0.18)), at=[(0,0,0.09 + 0.1*i) for i in range(3)], name="plank")
-roof = extrude2d([(-0.34,0),(0.34,0),(0,0.28)], -0.28, 0.28) | rot(90,0,0) | move(0,0,0.38) | flat() | mat("fe_roof", color=(0.55,0.22,0.13))
-ramp = box(0.12, 0.3, 0.02) | rot(-30,0,0) | move(0,-0.36,0.06) | mat("fe_wood2", color=(0.5,0.34,0.18))
+# Feastery centerpiece: a timber hen coop at the back and a little pig pen with a mud wallow and a sleeping sow in front.
+# Grand: a long feeding trough of grain along the front.
+_hut = box(0.46, 0.36, 0.32, z0=0) | bevel(vertical, 0.02) | cut(box(0.12, 0.2, 0.16, z0=0.04, at=(0,-0.18,0)))
+hut = _hut | move(-0.2, 0.22, 0) | mat("fe_wood", color=(0.42,0.28,0.15))
+planks = inst(box(0.48, 0.38, 0.015) | mat("fe_wood2", color=(0.5,0.34,0.18)), at=[(-0.2,0.22,0.08 + 0.09*i) for i in range(3)], name="plank")
+roof = extrude2d([(-0.29,0),(0.29,0),(0,0.24)], -0.23, 0.23) | rot(90,0,0) | move(-0.2,0.22,0.32) | flat() | mat("fe_roof", color=(0.55,0.22,0.13))
+ramp = box(0.1, 0.26, 0.02) | rot(-30,0,0) | move(-0.2,-0.07,0.05) | mat("fe_wood2", color=(0.5,0.34,0.18))
+# the pen: posts and two rails round a 0.5 x 0.52 patch, with a gap facing the coop
+posts = [cyl(0.02, 0.22, segs=5, z0=0, at=(0.0 + 0.25*(j % 3), -0.5 + 0.26*(j // 3), 0)) for j in [0, 1, 2, 5, 6, 7, 8]] | union() | mat("fe_post", color=(0.36,0.24,0.13))
+rails = [box(0.52, 0.02, 0.025, at=(0.25, -0.5, 0.09 + 0.09*(j % 2))) for j in range(2)] + [box(0.52, 0.02, 0.025, at=(0.25, 0.02, 0.09 + 0.09*(j % 2))) for j in range(2)] + [box(0.02, 0.54, 0.025, at=(0.5, -0.24, 0.09 + 0.09*(j % 2))) for j in range(2)] | union() | mat("fe_wood2", color=(0.5,0.34,0.18))
+mud = cyl(0.2, 0.012, segs=12, z0=0) | scale(1.05, 1.2, 1) | move(0.26, -0.25, 0) | mat("fe_mud", color=(0.3,0.2,0.12), roughness=0.4)
+# the sow lies on her side in the mud
+sow = [sphere(0.11, segs=9, rings=6) | scale(1.0, 1.5, 0.72), sphere(0.075, segs=8, rings=5) | move(0, -0.17, 0.01), cone(0.03, 0, 0.06, segs=4) | rot(-40, 0, 0) | move(0.04, -0.17, 0.07)] | union() | flat() | move(0.27, -0.22, 0.075) | mat("fe_pig", color=(0.9,0.6,0.58))
+snout = cyl(0.03, 0.03, segs=8, axis=y, at=(0.27, -0.44, 0.08)) | mat("fe_snout", color=(0.86,0.46,0.48))
 _tr = box(0.9, 0.18, 0.1, z0=0) | cut(box(0.84, 0.13, 0.1, z0=0.03))
-trough = _tr | move(0,-0.62,0) | mat("fe_wood", color=(0.42,0.28,0.15)) | group("grand")
-grain = box(0.84, 0.13, 0.03, z0=0.06) | move(0,-0.62,0) | mat("fe_grain", color=(0.82,0.7,0.42)) | group("grand")
+trough = _tr | move(0,-0.72,0) | mat("fe_wood", color=(0.42,0.28,0.15)) | group("grand")
+grain = box(0.84, 0.13, 0.03, z0=0.06) | move(0,-0.72,0) | mat("fe_grain", color=(0.82,0.7,0.42)) | group("grand")
