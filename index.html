@@ -819,45 +819,53 @@ function pathFromD(goal) { var p = []; for (var c = goal; c !== -1; c = dprev[c]
    ========================================================= */
 var mapSym = 0, mapLayout = "classic";
 function symTile(x, y) { var a = x, b = y; if (mapSym & 4) { var t = a; a = b; b = t; } if (mapSym & 1) a = W - 1 - a; if (mapSym & 2) b = H - 1 - b; return b * W + a; }
-/* Showcase level (main menu > Showcase): the owner's hand-drawn floor plan, with every room built, every creature, and no
-   enemies (no hero gate, Sun Altar, garrison, raids or rival). Legend: # rock, . floor, digits room ids 1-8, G Graveyard,
+/* Showcase level (main menu > Showcase): every room built at Grand size, every creature, and no enemies (no hero gate,
+   Sun Altar, garrison, raids or rival). A 3 x 4 grid of walled 5x5 rooms (25 tiles; Grand needs 16, and the Ember Shrine
+   round the fire is exactly 16), each opening on every side to the corridors, so room layouts are easy to compare. Legend: # rock, . floor, digits room ids 1-8, G Graveyard,
    T Temple, w water crossed by b (Wooden Bridge), l lava crossed by s (Stone Bridge), H the fire, h floor around it,
    P portal, p floor around it, D Iron Door, V Flame Vent, M Ember Mine, g gold, e gems. */
 var SHOWCASE_MAP = [
-  "#GGGGGGGGGG############",
-  "GGGGGGGGGGGG#..##TT####",
-  "GGGGGGGGGGGG#..DTTTTppp",
-  "GGGGGGGGGGG##..#TTTTpPp",
-  "..###.#######..##TT#ppp",
-  "..###D#######..########",
-  "..##lsll#####D#####888#",
-  "..##lsll###wwbww##88888",
-  "..##lsll##wwwbwww#88888",
-  "..##lsss.DbbbbbbbD88888",
-  "..##llll##wwwbwww#88888",
-  "V.##llll###wwbww##88888",
-  "..##llll##########88888",
-  "..########66666####888#",
-  "..#######66hhh66####D##",
-  "..#######66hHh66###777#",
-  "..#######66hhh66##77777",
-  "..########66666###77777",
-  "#33333###..#######77777",
-  "3333333##........##777#",
-  "3333333##........###D##",
-  "3333333###D####..##444#",
-  "#33333###5555##..#44444",
-  "###..###555555#..#44444",
-  "###22222555555#..#44444",
-  "###22222555555#M.#44444",
-  "#e#22222555555#..#44444",
-  "###22222555555#..#44444",
-  "#g###..##5555##..#44444",
-  "#g##1111##..###..#44444",
-  "#g#11111##..###..#44444",
-  "#g#11111..........44444",
-  "#g##1111..........44444",
-  "#g######.........##444#"
+  "###########ppppp#############",
+  "###########ppPpp#############",
+  "###########ppppp#############",
+  ".............................",
+  ".............................",
+  "..##...##..##...##..##...##..",
+  "..#GGGGG#..#TTTTT#..#77777#..",
+  "...GGGGG....TTTTT....77777...",
+  "...GGGGG....TTTTT....77777...",
+  "...GGGGG....TTTTT....77777...",
+  "..#GGGGG#..#TTTTT#..#77777#..",
+  "..##...##..##...##..##...##..",
+  ".............................",
+  ".............................",
+  "..##...##..##DDD##..##...##..",
+  "..#44444#..#66666#..#88888#..",
+  "V..44444...D6hhh6D...88888...",
+  "...44444...D6hHh6D...88888...",
+  "...44444...D6hhh6D...88888...",
+  "..#44444#..#66666#..#88888#..",
+  "..##...##..##DDD##..##...##..",
+  ".............................",
+  ".............................",
+  "..e#...##..##...##..##...##..",
+  "..g11111#..#22222#..#33333#..",
+  "...11111....22222....33333..M",
+  "...11111....22222....33333...",
+  "...11111....22222....33333...",
+  "..g11111#..#22222#..#33333#..",
+  "..##...##..##...##..##...##..",
+  ".............................",
+  ".............................",
+  "..##...##..###.###..###.###..",
+  "..#55555#..#wwbww#..#llsll#..",
+  "...55555...#wwbww#..#llsll#..",
+  "...55555....bbbbb....sssss...",
+  "...55555...#wwbww#..#llsll#..",
+  "..#55555#..#wwbww#..#llsll#..",
+  "..##...##..###.###..###.###..",
+  ".............................",
+  "............................."
 ];
 var SHOW_ROOM = { "1": 1, "2": 2, "3": 3, "4": 4, "5": 5, "6": 6, "7": 7, "8": 8, G: R_GRAVE, T: R_TEMPLE };
 function showcaseOrigin() { return [(W - SHOWCASE_MAP[0].length) >> 1, (H - SHOWCASE_MAP.length) >> 1]; }
@@ -4397,6 +4405,7 @@ function spawnGarrison() {
   });
 }
 function attract() {
+  if (cfg.showcase) return; /* the showcase keeps its set of creatures */
   if (owner[portalTile] !== 1) return;
   var crs = countSide("cr"), cap = Math.min(roomCount[R_LAIR], 36);
   if (crs >= cap) {

@@ -134,8 +134,8 @@ These notes hand the project over from a long claude.ai chat, so a new session c
   - `__ed.where("lava" | "water" | "altar" | "gate", x, z)` finds the nearest such tile.
 
 ## Showcase level
-- Main menu > Showcase (`startShowcase`, `showcaseCfg`, `showcaseMap`, `SHOWCASE_MAP`, next to `genMap`): the owner's hand-drawn floor plan with every room built, both bridges, all three traps, the fire in the Ember Shrine and the portal by the Temple.
-- It starts with 2 of every creature (in the rooms `SHOW_HOME` gives them), 8 Scuttlers, everything researched, 50,000 gold and full ember.
+- Main menu > Showcase (`startShowcase`, `showcaseCfg`, `showcaseMap`, `SHOWCASE_MAP`, next to `genMap`): a level for checking room layouts. Every room is built at Grand size (the top bonus, 16+ joined tiles) in a 3 x 4 grid of walled 5x5 rooms (25 tiles), each opening onto corridors on every side. The Ember Shrine rings the fire with exactly 16 tiles. The grid also has a water pool with a Wooden Bridge, a lava pool with a Stone Bridge, all three traps, and the portal in an alcove at the top.
+- It starts with 2 of every creature (in the rooms `SHOW_HOME` gives them), 8 Scuttlers, everything researched, 50,000 gold and full ember. The portal draws no new creatures there (`attract` returns early), so the set stays fixed.
 - No enemies: `cfg.showcase` skips the normal map (no hero gate, Sun Altar, garrison or rival), raids never come, and the win check is off. It runs as a skirmish, so it saves and continues like one.
 - To change the layout, edit the `SHOWCASE_MAP` rows (the legend is in the comment above it).
 
