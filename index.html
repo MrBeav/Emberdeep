@@ -1649,7 +1649,7 @@ var SC = {}, SC_FILES = ["nest_gnarl", "nest_cinderwisp", "nest_mothwitch", "nes
   "firewood", "hide_rack", "coin_sack", "bar_stack", "door", "vent", "mine", "anvil", "brazier", "nest", "lectern", "deck", "deck_stone", "rail", "nugget", "gem",
   "hearth", "rhearth", "altar", "gate", "portal_stones", "trough", "dummy", "fence", "shackles", "hay", "bones", "obelisk", "shards",
   "grave_a", "grave_b", "grave_c", "crypt", "temple_altar", "temple_pillar", "hen", "piglet", "feed_sacks", "ham_rack",
-  "bookcase_a", "bookcase_b", "bookcase_c", "book_pile", "reading_desk", "reading_stand", "candles"];
+  "bookcase_a", "bookcase_b", "bookcase_c", "book_pile", "reading_desk", "reading_stand", "candles", "bookcase_mid_a", "bookcase_mid_b"];
 var scLit = new THREE.MeshLambertMaterial({ vertexColors: true }), scGlow = new THREE.MeshBasicMaterial({ vertexColors: true });
 function scMerge(root) {
   var L = { lit: [], glow: [] }, out = {};
@@ -2147,6 +2147,34 @@ function buildRoomExtras() {
   });
 }
 function edgeDirs(n) { var x = n % W, y = (n / W) | 0, out = []; for (var d = 0; d < 4; d++) { var nx = x + DIRS[d][0], ny = y + DIRS[d][1]; if (!inb(nx, ny) || roomComp[ny * W + nx] !== roomComp[n]) out.push(d); } return out; }
+/* Library: free-standing two-sided bookcases in the middle of the room. If the room is big enough (7+ tiles long and 5+ wide),
+   they stand in rows along its long side: every other line, with an aisle between rows and a gap every 4th tile to cut
+   across, and never in the ring round the centerpiece. Smaller rooms get the odd one, turned a little, at random. */
+var libBox = {};
+function libMid(n, x, y, cx, cz) {
+  var c = roomComp[n], b = libBox[c];
+  if (!b) {
+    b = libBox[c] = { x0: W, x1: 0, y0: H, y1: 0 };
+    compTiles[c].forEach(function (t) { var tx = t % W, ty = (t / W) | 0; b.x0 = Math.min(b.x0, tx); b.x1 = Math.max(b.x1, tx); b.y0 = Math.min(b.y0, ty); b.y1 = Math.max(b.y1, ty); });
+    b.alongX = b.x1 - b.x0 >= b.y1 - b.y0; b.rows = Math.max(b.x1 - b.x0, b.y1 - b.y0) >= 6 && Math.min(b.x1 - b.x0, b.y1 - b.y0) >= 4;
+  }
+  var near4 = false, near8 = false;
+  for (var d = 0; d < 8; d++) { var m = (y + [0, 0, 1, -1, 1, -1, 1, -1][d]) * W + x + [1, -1, 0, 0, 1, 1, -1, -1][d]; if (cpTiles[m]) { near8 = true; if (d < 4) near4 = true; } }
+  var k = hash(x, y, 52) < 0.5 ? "bookcase_mid_a" : "bookcase_mid_b", jr = hash(x, y, 53) - 0.5, ry, px = cx, pz = cz;
+  if (b.rows) {
+    var line = b.alongX ? (y - b.y0) % 2 === 0 : (x - b.x0) % 2 === 0, gap = b.alongX ? (x - b.x0) % 4 === 0 : (y - b.y0) % 4 === 0;
+    if (!line || gap || near8 || hash(x, y, 54) < 0.06) return false;
+    ry = (b.alongX ? 0 : Math.PI / 2) + (hash(x, y, 55) < 0.5 ? Math.PI : 0) + jr * 0.06;
+    if (b.alongX) px += jr * 0.05; else pz += jr * 0.05;
+  } else {
+    if (near4 || hash(x, y, 56) > 0.5) return false;
+    ry = (hash(x, y, 55) < 0.5 ? 0 : Math.PI / 2) + jr * 0.6; px += (hash(x, y, 57) - 0.5) * 0.16; pz += (hash(x, y, 58) - 0.5) * 0.16;
+  }
+  if (!SC[k]) return false;
+  treasBits.push([px, pz, k, ry]);
+  if (k === "bookcase_mid_a") scFlame(px, pz, ry, 0.3, 0.02, 0.865, 0.026);
+  return true;
+}
 /* an animated flame at a point given in a Sculta model's own coordinates (x, y, z up; -y is the front), for a model
    placed at (px, pz) and turned by ry */
 function scFlame(px, pz, ry, sx, sy, sz, size) { var c = Math.cos(ry), sn = Math.sin(ry), gz = -sy; flameList.push([px + sx * c + gz * sn, sz, pz - sx * sn + gz * c, size]); }
@@ -2208,7 +2236,7 @@ function rebuildDecor() {
   rebuildRoomProps();
   var cc = 0, cs = 0, cn = 0, cle = 0, cbo = 0, cca = 0, cpo = 0, cba = 0, cdh = 0, cbr = 0, cbars = 0, can = 0, csh = 0, cbk = 0, pc = {};
   function pp(k, x, y, z, sc, ry) { if (!PR[k]) return false; var i = pc[k] || 0; put(PR[k], i, x, y, z, sc, sc, sc, ry || 0); pc[k] = i + 1; return true; }
-  henList.length = 0; henPig = {}; flameList.length = 0; troughs = []; dummies = []; denBits = []; treasBits = []; shrineBits = []; prisonFence = []; prisonBits = [];
+  henList.length = 0; henPig = {}; libBox = {}; flameList.length = 0; troughs = []; dummies = []; denBits = []; treasBits = []; shrineBits = []; prisonFence = []; prisonBits = [];
   for (var lg = 0; lg < N; lg++) if (looseGold[lg] > 0.5 && tiles[lg] === T_FLOOR && seen(lg)) {
     var lf = Math.min(1, looseGold[lg] / 400), lx = tcx(lg), lz = tcz(lg), lr = hash(lg % W, (lg / W) | 0, 13) * TAU;
     if (!pp(lf > 0.6 ? "coinM" : "coinS", lx, 0, lz, 0.26, lr)) put(imCoin, cc++, lx, 0, lz, 0.2 + 0.15 * lf, 0.05 + 0.3 * lf, 0.2 + 0.15 * lf);
@@ -2259,11 +2287,11 @@ function rebuildDecor() {
       case R_LIB:
         /* with the Sculta models: three bookcase variants (sometimes a gap with books heaped on the floor instead), each nudged
            and turned a touch, and the open floor scattered with desks, reading stands, book piles and candles at random spots */
-        var shelves = 0, libSc = !!SC.bookcase_a, libWall = -1;
+        var shelves = 0, libSc = !!SC.bookcase_a, libWall = -1, libOpen = false;
         for (var sd = 0; sd < 4 && shelves < 2; sd++) {
           var sxn = x + DIRS[sd][0], syn = y + DIRS[sd][1], smn = syn * W + sxn;
           if (inb(sxn, syn) && roomComp[smn] === roomComp[n]) continue;
-          if (inb(sxn, syn) && passable(smn) && hash(x, y, 30 + sd) < 0.35) continue;
+          if (inb(sxn, syn) && tiles[smn] > T_HWALL) { libOpen = true; continue; } /* a bookcase only stands against real wall, never on an open edge */
           if (libSc) {
             var bj = hash(x, y, 44 + sd) - 0.5, bd = DIRS[sd];
             if (hash(x, y, 40 + sd) < 0.1 && SC.book_pile) treasBits.push([cx + bd[0] * 0.26, cz + bd[1] * 0.26, "book_pile", faceIn(sd) + bj]);
@@ -2280,14 +2308,15 @@ function rebuildDecor() {
           }
           shelves++;
         }
-        if (shelves && libWall >= 0 && !cpTiles[n] && hash(x, y, 49) < 0.3) { /* now and then a candle or a heap of books in front of the shelves */
+        if (shelves && libWall >= 0 && !libOpen && !cpTiles[n] && hash(x, y, 49) < 0.3) { /* now and then a candle or a heap of books in front of the shelves */
           var fw = DIRS[libWall], fs = (hash(x, y, 50) - 0.5) * 0.4, fx = cx - fw[0] * 0.02 - fw[1] * fs, fz = cz - fw[1] * 0.02 + fw[0] * fs;
           if (hash(x, y, 51) < 0.5) treasBits.push([fx, fz, "book_pile", rot]);
           else { treasBits.push([fx, fz, "candles", rot]); scFlame(fx, fz, rot, 0.05, 0.03, 0.305, 0.032); scFlame(fx, fz, rot, -0.06, 0.04, 0.215, 0.03); scFlame(fx, fz, rot, 0, -0.07, 0.145, 0.028); }
         }
         if (shelves) break;
+        if (libSc && !libOpen && !edgeDirs(n).length && !cpTiles[n] && libMid(n, x, y, cx, cz)) break;
         if (libSc) {
-          if (cpTiles[n]) break; /* the Library's centerpiece hardly spills past its own tile */
+          if (cpTiles[n] || libOpen) break; /* keep the centerpiece's own tile and the room's open edges (its ways in) clear */
           var lh = hash(x, y, 45), lox = (hash(x, y, 46) - 0.5) * 0.36, loz = (hash(x, y, 47) - 0.5) * 0.36;
           if (lh < 0.14) { treasBits.push([cx + lox * 0.4, cz + loz * 0.4, "reading_desk", rot]); scFlame(cx + lox * 0.4, cz + loz * 0.4, rot, 0.17, 0.07, 0.465, 0.03); }
           else if (lh < 0.26) treasBits.push([cx + lox, cz + loz, "reading_stand", rot]);
@@ -6541,6 +6570,7 @@ window.__ed = { makeUnit: makeUnit, triCount: triCount, creatureModels: function
   spawn: function (t, x, z) { return spawnUnit(t, x, z, 1).id; },
   rich: function () { HEART_STORE = 1e7; heartGold = 1e7; },
   unlockAll: function () { RESEARCH.forEach(function (r) { unlocked[r.id] = true; }); researchIdx = RESEARCH.length; },
+  rock: function (x, y) { var n = idx(x, y); if (struct[n]) return; tiles[n] = T_ROCK; owner[n] = 0; room[n] = 0; mapDirty = wallDirty = floorDirty = decorDirty = true; recount(); }, /* turns a tile back into rock (for tests) */
   paint: function (x0, y0, x1, y1, r) { for (var y = y0; y <= y1; y++) for (var x = x0; x <= x1; x++) { var n = idx(x, y); if (struct[n] || tiles[n] === T_BED) continue; tiles[n] = T_FLOOR; owner[n] = 1; room[n] = r || 0; explored[n] = 1; } mapDirty = wallDirty = floorDirty = decorDirty = true; recount(); },
   tile: function (x, y) { var n = idx(x, y); return { t: tiles[n], o: owner[n], r: room[n], s: struct[n], m: mark[n] }; },
   giveGold: function (a) { return addGoldAny(a); },
