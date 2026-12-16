@@ -134,10 +134,16 @@ These notes hand the project over from a long claude.ai chat, so a new session c
   - `__ed.where("lava" | "water" | "altar" | "gate", x, z)` finds the nearest such tile.
 
 ## Showcase level
-- Main menu > Showcase (`startShowcase`, `showcaseCfg`, `showcaseMap`, `SHOWCASE_MAP`, next to `genMap`): a level for checking room layouts. Every room is built at Grand size (the top bonus, 16+ joined tiles) in a 3 x 4 grid of walled 5x5 rooms (25 tiles), each opening onto corridors on every side. The Ember Shrine rings the fire with exactly 16 tiles. The grid also has a water pool with a Wooden Bridge, a lava pool with a Stone Bridge, all three traps, and the portal in an alcove at the top.
-- It starts with 2 of every creature (in the rooms `SHOW_HOME` gives them), 8 Scuttlers, everything researched, 50,000 gold and full ember. The portal draws no new creatures there (`attract` returns early), so the set stays fixed.
+- Main menu > Showcase (`startShowcase`, `showcaseCfg`, `showcaseMap`, `SHOWCASE_MAP`, `showcaseChar`, next to `genMap`): a level for checking room layouts. It is a 90 x 56 map with `SHOW_COPIES` (3) copies of one dungeon block side by side, so there are 3 of every room. Each block is a 3 x 4 grid of walled 5x5 rooms (25 tiles, Grand: the top bonus is 16+ joined tiles), each opening onto corridors on every side. The block also has a water pool with a Wooden Bridge, a lava pool with a Stone Bridge, all three traps, and an Ember Shrine ring. Only the middle block has the fire and the portal; in the side blocks `showcaseChar` turns the fire spot into Ember Shrine and the portal into floor.
+- It starts with 3 of every creature (one per block, in the rooms `SHOW_HOME` gives them), 12 Scuttlers, everything researched, 50,000 gold and full ember. The portal draws no new creatures there (`attract` returns early), so the set stays fixed.
 - No enemies: `cfg.showcase` skips the normal map (no hero gate, Sun Altar, garrison or rival), raids never come, and the win check is off. It runs as a skirmish, so it saves and continues like one.
 - To change the layout, edit the `SHOWCASE_MAP` rows (the legend is in the comment above it).
+
+## Map size
+- The map size is set once when the page loads: `MAPSZ` reads `emberdeep-mapsize` ("WxH") from sessionStorage, or uses `DEF_W` x `DEF_H` (56 x 56). The fog texture and shader take `W` and `H`, so the map need not be square (`genMap` keeps only symmetries that fit a non-square map).
+- `resizeTo(w, h, auto)` stores the new size and an action in `emberdeep-auto`, then reloads the page; `boot` runs the action after the main menu shows ("showcase", "skirmish", "newrun", "depth", "tutorial", "continue", "slot:<id>"). Each start path calls it first and returns if it reloaded, so a wider map (like the showcase, or a future 8-player map) and the default size can switch back and forth.
+- Saves store `w` and `h`, and Continue or loading a slot reloads at that size first.
+- Big maps need merged props to stay light on the phone. `bakeRoomProps` merges the room props (`roomPropG`) per material after each decor rebuild, and `cpBake` merges the sculpted centrepiece meshes.
 
 ## Creature viewer
 - Main menu > Creature viewer (`VW`, `vwOpen`, `vwBuild`, `vwTick`, `vwUi`), listed after Tutorial.

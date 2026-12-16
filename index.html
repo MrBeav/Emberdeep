@@ -451,7 +451,20 @@ viewEl.appendChild(cv);
 /* =========================================================
    Constants and tables
    ========================================================= */
-var W = 56, H = 56, N = W * H, DX = W - 40, DY = H - 40, AREA = (W * H) / 1600, WALL_H = 1.25, TAU = Math.PI * 2;
+/* Map size. 56 x 56 for every normal game. A level that needs another size (the wide Showcase, later big multiplayer
+   maps) asks for it with resizeTo(), which reloads the page at that size and then carries on with an "auto" action;
+   every array, mesh pool and the fog texture are sized from W and H at start-up. Saves record their size. */
+var MAP_KEY = "emberdeep-mapsize", AUTO_KEY = "emberdeep-auto", DEF_W = 56, DEF_H = 56;
+var MAPSZ = (function () {
+  try { var v = sessionStorage.getItem(MAP_KEY), m = /^(\d+)x(\d+)$/.exec(v || ""); sessionStorage.removeItem(MAP_KEY); if (m) return [+m[1], +m[2]]; } catch (e) {}
+  return [DEF_W, DEF_H];
+})();
+function resizeTo(w, h, auto) {
+  if (w === W && h === H) return false;
+  try { sessionStorage.setItem(MAP_KEY, w + "x" + h); sessionStorage.setItem(AUTO_KEY, auto || ""); } catch (e) { return false; }
+  location.reload(); return true;
+}
+var W = MAPSZ[0], H = MAPSZ[1], N = W * H, DX = W - 40, DY = H - 40, AREA = (W * H) / 1600, WALL_H = 1.25, TAU = Math.PI * 2;
 var T_BED = 0, T_ROCK = 1, T_GOLD = 2, T_GEM = 3, T_HWALL = 4, T_LAVA = 5, T_FLOOR = 6, T_WATER = 7;
 function liquid(t) { return t === T_LAVA || t === T_WATER; }
 var R_TREAS = 1, R_LAIR = 2, R_HATCH = 3, R_LIB = 4, R_TRAIN = 5, R_SHRINE = 6, R_PRISON = 7, R_WORK = 8, R_BRIDGE = 9, R_SBRIDGE = 10, R_GRAVE = 11, R_TEMPLE = 12, rportalTile = -1;
@@ -868,11 +881,18 @@ var SHOWCASE_MAP = [
   "............................."
 ];
 var SHOW_ROOM = { "1": 1, "2": 2, "3": 3, "4": 4, "5": 5, "6": 6, "7": 7, "8": 8, G: R_GRAVE, T: R_TEMPLE };
-function showcaseOrigin() { return [(W - SHOWCASE_MAP[0].length) >> 1, (H - SHOWCASE_MAP.length) >> 1]; }
+/* three copies side by side, so there are 3 of every room; the fire and the portal are only in the middle one */
+var SHOW_COPIES = 3, SHOW_W = SHOW_COPIES * 29 + 3, SHOW_H = 56;
+function showcaseOrigin() { return [(W - SHOWCASE_MAP[0].length * SHOW_COPIES) >> 1, (H - SHOWCASE_MAP.length) >> 1]; }
+function showcaseChar(x, y) {
+  var w = SHOWCASE_MAP[0].length, k = Math.floor(x / w), c = SHOWCASE_MAP[y][x % w];
+  if (k !== 1) { if (c === "H" || c === "h") c = "6"; else if (c === "P") c = "p"; }
+  return c;
+}
 function showcaseMap() {
   var o = showcaseOrigin();
-  for (var y = 0; y < SHOWCASE_MAP.length; y++) for (var x = 0; x < SHOWCASE_MAP[y].length; x++) {
-    var c = SHOWCASE_MAP[y][x], n = idx(o[0] + x, o[1] + y);
+  for (var y = 0; y < SHOWCASE_MAP.length; y++) for (var x = 0; x < SHOWCASE_MAP[y].length * SHOW_COPIES; x++) {
+    var c = showcaseChar(x, y), n = idx(o[0] + x, o[1] + y);
     if (c === "#") continue;
     if (c === "g") { tiles[n] = T_GOLD; continue; }
     if (c === "e") { tiles[n] = T_GEM; continue; }
@@ -892,7 +912,7 @@ function showcaseMap() {
 }
 function showcaseCfg() {
   var c = defaultCfg();
-  c.showcase = true; c.label = "Showcase"; c.fog = false; c.startGold = 50000; c.heartHp = 5000; c.imps = 8;
+  c.showcase = true; c.label = "Showcase"; c.fog = false; c.startGold = 50000; c.heartHp = 5000; c.imps = 12;
   c.firstRaid = c.raidInterval = 1e9;
   return c;
 }
@@ -903,15 +923,17 @@ function startShowcase() {
   hideMenu(); newGame(rand());
   RESEARCH.forEach(function (r) { unlocked[r.id] = 1; }); researchIdx = RESEARCH.length;
   mana = maxMana; explored.fill(1);
-  var o = showcaseOrigin(), cells = {};
-  for (var y = 0; y < SHOWCASE_MAP.length; y++) for (var x = 0; x < SHOWCASE_MAP[y].length; x++) (cells[SHOWCASE_MAP[y][x]] = cells[SHOWCASE_MAP[y][x]] || []).push(idx(o[0] + x, o[1] + y));
-  Object.keys(UT).filter(function (t) { return UT[t].side === "cr"; }).forEach(function (t, i) {
-    var home = cells[SHOW_HOME[t] || "6"] || cells["6"];
-    for (var k = 0; k < 2; k++) {
-      var n = home[(i * 7 + k * 5) % home.length], e = spawnUnit(t, tcx(n) + (Math.random() - 0.5) * 0.3, tcz(n) + (Math.random() - 0.5) * 0.3, 2 + k);
+  var o = showcaseOrigin(), cw = SHOWCASE_MAP[0].length;
+  /* one of every creature in each copy, in the room SHOW_HOME gives it: 3 of each */
+  for (var k = 0; k < SHOW_COPIES; k++) {
+    var cells = {};
+    for (var y = 0; y < SHOWCASE_MAP.length; y++) for (var x = k * cw; x < (k + 1) * cw; x++) { var ch = showcaseChar(x, y); (cells[ch] = cells[ch] || []).push(idx(o[0] + x, o[1] + y)); }
+    Object.keys(UT).filter(function (t) { return UT[t].side === "cr"; }).forEach(function (t, i) {
+      var home = cells[SHOW_HOME[t] || "6"] || cells["6"], n = home[(i * 7 + k * 5) % home.length];
+      var e = spawnUnit(t, tcx(n) + (Math.random() - 0.5) * 0.3, tcz(n) + (Math.random() - 0.5) * 0.3, 1 + k);
       e.hunger = 0; e.tired = 0; e.happy = 1;
-    }
-  });
+    });
+  }
   rebuildTrapList(); recount(); updateVision();
   mapDirty = wallDirty = floorDirty = decorDirty = true;
   buildStrip(); updateTray(); save();
@@ -1040,6 +1062,7 @@ function genMap(s) {
   struct[idx(PX, PY)] = S_PORTAL;
   var sym = mapSym = Math.floor(mulberry(s * 7 + 3)() * 8);
   if (sym) {
+    if (W !== H) sym &= 3; /* a transpose only fits a square map */
     var map = function (x, y) { var a = x, b = y; if (sym & 4) { var tmp = a; a = b; b = tmp; } if (sym & 1) a = W - 1 - a; if (sym & 2) b = H - 1 - b; return b * W + a; };
     var dest = new Int32Array(N); for (y = 0; y < H; y++) for (x = 0; x < W; x++) dest[y * W + x] = map(x, y);
     [tiles, owner, room, struct, fort, rfort, mark, rmark].forEach(function (A) { var c = A.slice(); for (var k = 0; k < N; k++) A[dest[k]] = c[k]; });
@@ -1236,7 +1259,7 @@ var slabTex = (function () {
   for (i = 0; i < 9000; i++) { g.fillStyle = r() < 0.5 ? "rgba(0,0,0,.09)" : "rgba(255,240,220,.07)"; g.fillRect(r() * S, r() * S, 2, 2); }
   var t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t;
 })();
-var fogData = new Uint8Array(56 * 56 * 4).fill(255), fogTex = new THREE.DataTexture(fogData, 56, 56, THREE.RGBAFormat);
+var fogData = new Uint8Array(W * H * 4).fill(255), fogTex = new THREE.DataTexture(fogData, W, H, THREE.RGBAFormat);
 fogTex.magFilter = fogTex.minFilter = THREE.LinearFilter; fogTex.needsUpdate = true;
 var rockWallMat = addWarp(new THREE.MeshLambertMaterial({ map: slabTex }), true);
 var brickMat = new THREE.MeshLambertMaterial({ map: brickTex });
@@ -1317,7 +1340,7 @@ function addWarp(mat, slab) {
       "vec4 mvPosition = viewMatrix * wpos;\ngl_Position = projectionMatrix * mvPosition;");
     if (slab) sh.uniforms.fogT = { value: fogTex };
     if (slab) sh.fragmentShader = "varying vec3 vWp;\nuniform sampler2D fogT;\n" + sh.fragmentShader.replace("#include <map_fragment>",
-      "#include <map_fragment>\ndiffuseColor.rgb *= texture2D(fogT, vWp.xz / 56.0).r;\nfloat lf = sin(vWp.x * 0.37 + sin(vWp.z * 0.23) * 2.0) * sin(vWp.z * 0.41 + sin(vWp.x * 0.19) * 2.0) + 0.5 * sin(vWp.x * 1.1 - vWp.z * 0.9);\ndiffuseColor.rgb *= 0.9 + 0.1 * lf;");
+      "#include <map_fragment>\ndiffuseColor.rgb *= texture2D(fogT, vWp.xz / vec2(" + W + ".0, " + H + ".0)).r;\nfloat lf = sin(vWp.x * 0.37 + sin(vWp.z * 0.23) * 2.0) * sin(vWp.z * 0.41 + sin(vWp.x * 0.19) * 2.0) + 0.5 * sin(vWp.x * 1.1 - vWp.z * 0.9);\ndiffuseColor.rgb *= 0.9 + 0.1 * lf;");
   };
   return mat;
 }
@@ -1582,11 +1605,32 @@ function loadCenterpieceModels(loader) {
     loader.load(MODEL_BASE + "sculta/cp_" + CP_FILES[r] + ".glb", function (g) {
       try {
         g.scene.traverse(function (o) { if (o.isMesh) { o.material = cpMat(o.material); } });
-        MODELS.cp[r] = g.scene; floorDirty = true;
+        MODELS.cp[r] = cpBake(g.scene); floorDirty = true;
       } catch (e) {}
       MODELS.loaded++;
     }, undefined, function () { MODELS.loaded++; });
   });
+}
+/* A Sculta model arrives as dozens of small meshes, one draw call each. Merge them, one mesh per material, under each node
+   that has to move or hide on its own (the root, the CP_ANIM groups and "grand"), as bake() does for the creatures. */
+function cpBake(root) {
+  var anchors = [root];
+  root.traverse(function (o) { if (o === root || o.isMesh) return; var nm = o.name.replace(/_\d+$/, ""); if (nm === "grand" || CP_ANIM[nm]) anchors.push(o); });
+  root.updateMatrixWorld(true);
+  anchors.forEach(function (R) {
+    var inv = new THREE.Matrix4().copy(R.matrixWorld).invert(), B = {}, ids = [], rm = [];
+    R.traverse(function (o) {
+      if (!o.isMesh) return;
+      var p = o.parent; while (p && anchors.indexOf(p) < 0) p = p.parent;
+      if (p !== R) return;
+      var id = o.material.uuid; if (!B[id]) { B[id] = { m: o.material, l: [] }; ids.push(id); }
+      B[id].l.push(o); rm.push(o);
+    });
+    rm.forEach(function (o) { o.parent.remove(o); });
+    ids.forEach(function (id) { R.add(new THREE.Mesh(mergeInto(B[id].l, inv), B[id].m)); });
+  });
+  (function prune(o) { for (var i = o.children.length - 1; i >= 0; i--) { var c = o.children[i]; prune(c); if (!c.isMesh && !c.children.length && anchors.indexOf(c) < 0) o.remove(c); } })(root);
+  return root;
 }
 function cpFromModel(g, M, r, tier, k) {
   var m = M.clone(true);
@@ -2004,6 +2048,15 @@ function buildRoomExtras() {
 function edgeDirs(n) { var x = n % W, y = (n / W) | 0, out = []; for (var d = 0; d < 4; d++) { var nx = x + DIRS[d][0], ny = y + DIRS[d][1]; if (!inb(nx, ny) || roomComp[ny * W + nx] !== roomComp[n]) out.push(d); } return out; }
 function faceIn(d) { return Math.atan2(-DIRS[d][0], -DIRS[d][1]); }
 var roomPropG = new THREE.Group(); scene.add(roomPropG);
+var roomPropMerged = [];
+function bakeRoomProps() {
+  roomPropMerged.forEach(function (m) { m.geometry.dispose(); }); roomPropMerged = [];
+  roomPropG.updateMatrixWorld(true);
+  var inv = new THREE.Matrix4().copy(roomPropG.matrixWorld).invert(), B = {}, ids = [];
+  roomPropG.traverse(function (o) { if (!o.isMesh) return; var id = o.material.uuid; if (!B[id]) { B[id] = { m: o.material, l: [] }; ids.push(id); } B[id].l.push(o); });
+  while (roomPropG.children.length) roomPropG.remove(roomPropG.children[0]);
+  ids.forEach(function (id) { var m = new THREE.Mesh(mergeInto(B[id].l, inv), B[id].m); roomPropG.add(m); roomPropMerged.push(m); });
+}
 function rebuildRoomProps() {
   while (roomPropG.children.length) roomPropG.remove(roomPropG.children[0]);
   var gH = MG.sph || (MG.sph = new THREE.SphereGeometry(1, 22, 16)), stone = lam(0x7a7a72), stoneD = lam(0x55554e), dirt = lam(0x4a3a2a), moss = lam(0x4a6a3a), gold = lam(0xd8b050), cloth = lam(0x8a2a22), wax = lam(0xf0e6cc), flame = bas(0xffc050, true);
@@ -2140,7 +2193,7 @@ function rebuildDecor() {
         break;
     }
   }
-  buildRoomExtras(); roomSndDirty = true;
+  buildRoomExtras(); bakeRoomProps(); roomSndDirty = true;
   var cv2 = 0, cm2 = 0, cd2 = 0;
   for (var i = 0; i < trapTiles.length; i++) {
     var tn = trapTiles[i], tx = tcx(tn), tz = tcz(tn), tt = trap[tn];
@@ -5677,6 +5730,7 @@ function skirmishCfg(k) {
   return c;
 }
 function startSkirmish() {
+  if (resizeTo(DEF_W, DEF_H, "skirmish")) return;
   var k = opts.sk, sd = parseInt(k.seed, 10);
   mode = "skirmish"; run = null; cfg = skirmishCfg(k);
   hideMenu(); newGame(isNaN(sd) ? rand() : sd); maybeHelp();
@@ -5698,11 +5752,13 @@ function campaignCfg() {
   return c;
 }
 function startRun() {
+  if (resizeTo(DEF_W, DEF_H, "newrun")) return;
   removeKey(SAVE_KEY);
   run = { depth: 1, node: "cavern", bargains: [], carry: [], gold: 0, shards: 0, kills: 0, stage: null };
   meta.runs++; saveMeta(); removeKey(RUN_KEY); beginDepth();
 }
 function beginDepth() {
+  if (W !== DEF_W || H !== DEF_H) { writeJSON(RUN_KEY, run); resizeTo(DEF_W, DEF_H, "depth"); return; }
   mode = "campaign"; run.stage = null; cfg = campaignCfg();
   hideMenu(); newGame(rand(), run.carry);
   toast("Depth " + run.depth + ": " + cfg.label + ".", "good"); maybeHelp();
@@ -6062,6 +6118,7 @@ var ACTS = {
   },
   loadSlot: function (a) {
     var sl = readJSON(SLOT_KEY + a);
+    if (sl && sl.data && resizeTo(sl.data.w || DEF_W, sl.data.h || DEF_H, "slot:" + a)) return;
     if (!sl || !load(sl.data)) { toast("That save couldn't be loaded.", "warn"); return; }
     gameOver = false; save(); hideMenu(); toast("Loaded slot " + a + ".", "good");
   },
@@ -6074,6 +6131,7 @@ var ACTS = {
   campaign: function () { showScreen("campaign"); },
   skirmish: function () { showScreen("skirmish"); },
   tutorial: function () {
+    if (resizeTo(DEF_W, DEF_H, "tutorial")) return;
     mode = "skirmish"; run = null;
     cfg = skirmishCfg({ diff: "easy", gold: "normal", map: "normal", win: "altar", fog: "off", terrain: "caverns", opp: "heroes" });
     cfg.tutorial = true; cfg.firstRaid = 99999; cfg.label = "Tutorial";
@@ -6081,7 +6139,7 @@ var ACTS = {
   },
   multiplayer: function () { showScreen("multiplayer"); },
   viewer: function () { hideMenu(); vwOpen(); },
-  showcase: function () { startShowcase(); },
+  showcase: function () { if (resizeTo(SHOW_W, SHOW_H, "showcase")) return; startShowcase(); },
   options: function () { showScreen("options"); },
   help: function () { openHelp(); },
   resume: function () { hideMenu(); },
@@ -6094,6 +6152,7 @@ var ACTS = {
   },
   continue: function () {
     var d = readJSON(SAVE_KEY);
+    if (d && d.tiles && resizeTo(d.w || DEF_W, d.h || DEF_H, "continue")) return;
     if (d && load(d)) { hideMenu(); return; }
     var r = readJSON(RUN_KEY);
     if (r) { run = r; mode = "campaign"; gameOver = true; showScreen(r.stage === "map" ? "map" : "cleared"); return; }
@@ -6182,7 +6241,7 @@ function newGame(s, carry) {
 function serialize() {
   var arr = function (a) { return Array.prototype.slice.call(a); };
   return {
-    v: 1, mode: mode, cfg: cfg, run: run, seed: seed, tiles: arr(tiles), owner: arr(owner), room: arr(room), struct: arr(struct), mark: arr(mark),
+    v: 1, w: W, h: H, mode: mode, cfg: cfg, run: run, seed: seed, tiles: arr(tiles), owner: arr(owner), room: arr(room), struct: arr(struct), mark: arr(mark),
     tgold: arr(tgold).map(function (v) { return Math.round(v); }), explored: arr(explored), fort: arr(fort), under: arr(under), trap: arr(trap), doorHp: arr(doorHp).map(function (v) { return Math.round(v); }), digP: arr(digP).map(function (v) { return Math.round(v * 100) / 100; }),
     heartGold: Math.round(heartGold), mana: Math.round(mana), researchIdx: researchIdx, researchPts: researchPts, unlocked: unlocked,
     graves: graves, loose: arr(looseGold).map(function (v) { return Math.round(v); }), waveNo: waveNo, raidT: raidT, payT: payT, portalT: portalT, kills: kills, peakCr: peakCr, elapsed: elapsed,
@@ -6280,6 +6339,14 @@ function boot(data) {
   resize(); applyOpts();
   loadModels();
   if (!resumed) showScreen("main");
+  var auto = ""; try { auto = sessionStorage.getItem(AUTO_KEY) || ""; sessionStorage.removeItem(AUTO_KEY); } catch (e) {}
+  if (auto === "showcase") startShowcase();
+  else if (auto === "skirmish") startSkirmish();
+  else if (auto === "newrun") startRun();
+  else if (auto === "tutorial") ACTS.tutorial();
+  else if (auto === "continue") ACTS.continue();
+  else if (auto === "depth") { run = readJSON(RUN_KEY); if (run) { removeKey(RUN_KEY); beginDepth(); } }
+  else if (auto.indexOf("slot:") === 0) ACTS.loadSlot(auto.slice(5));
   if (window.ResizeObserver) new ResizeObserver(resize).observe(viewEl); else window.addEventListener("resize", resize);
   document.addEventListener("visibilitychange", function () { if (document.hidden) save(); });
   last = performance.now();
@@ -6292,7 +6359,7 @@ window.__ed = { makeUnit: makeUnit, triCount: triCount, creatureModels: function
   cast: function (id, x, y) { mana = 9999; castSpell(id, idx(x, y)); },
   state: function () {
     var c = {}; ents.forEach(function (e) { c[e.type] = (c[e.type] || 0) + 1; });
-    return { t: Math.round(elapsed), gold: totalGold(), mana: Math.round(mana), owned: ownedCount, rooms: roomCount.slice(1), heart: Math.round(heart.hp), altar: Math.round(altar.hp), wave: waveNo, raidT: Math.round(raidT), research: researchIdx + ":" + Math.round(researchPts), units: c, portal: owner[portalTile] === 1, over: gameOver };
+    return { size: W + "x" + H, t: Math.round(elapsed), gold: totalGold(), mana: Math.round(mana), owned: ownedCount, rooms: roomCount.slice(1), heart: Math.round(heart.hp), altar: Math.round(altar.hp), wave: waveNo, raidT: Math.round(raidT), research: researchIdx + ":" + Math.round(researchPts), units: c, portal: owner[portalTile] === 1, over: gameOver };
   },
   trapAt: function (k, x, y) { var t0 = tool; tool = "trap:" + k; paint.warned = false; placeTrap(idx(x, y), k, true); tool = t0; return trap[idx(x, y)]; },
   bridge: function (r, x, y) { paint.warned = false; buildTile(idx(x, y), r, true); recount(); return { t: tiles[idx(x, y)], r: room[idx(x, y)], o: owner[idx(x, y)] }; },
