@@ -104,7 +104,16 @@ These notes hand the project over from a long claude.ai chat, so a new session c
 - Everything animates on the GPU through the shared `fxU.uT` uniform, at about 8 draw calls per portal at every quality level.
 - `pulsePortal(o)` flares a portal on arrival (`attract`, rival spawns), and `vanish` gives a smaller flare.
 - `shock(x, z, colour, size, dur)` draws a pooled floor shockwave ring. It is used for arrivals, every spell in `castSpell` and level-ups in `gainXp`.
-- Debug hooks: `__ed.portalFx(open)` and `__ed.shock(...)`.
+- The other effects share the `fxU.uT` clock and `NOISE_GLSL`:
+  - **Fire:** `makeFlame` puts a camera-facing flame shader on the fire and on the rival's teal fire. It burns brighter with health and flares when hit.
+  - **Heroes' gate:** the veil uses `VEIL_FS`, and `veilU.uW` ripples harder as a raid nears.
+  - **Sun Altar:** `RAYS_FS` draws its light shafts. When it falls, `altarBlast` fires, and the win screen waits for `altarBoom` to fade (about a second).
+  - **Lava and water:** these are now `ShaderMaterial`s (`LAVA_FS` and `WATER_FS`, built with `liqMat`, with fog). They sample world position, so the flow runs seamlessly across instanced tiles.
+- Debug hooks:
+  - `__ed.portalFx(open)`
+  - `__ed.shock(...)`
+  - `__ed.killAltar()` destroys the altar through the normal win path. (`__ed.win()` ends the game at once, so it skips the blast.)
+  - `__ed.where("lava" | "water" | "altar" | "gate", x, z)` finds the nearest such tile.
 
 ## Testing
 - Serve the repo with `python3 -m http.server 8765`, then:
