@@ -1649,7 +1649,7 @@ var SC = {}, SC_FILES = ["nest_gnarl", "nest_cinderwisp", "nest_mothwitch", "nes
   "firewood", "hide_rack", "coin_sack", "bar_stack", "door", "vent", "mine", "anvil", "brazier", "nest", "lectern", "deck", "deck_stone", "rail", "nugget", "gem",
   "hearth", "rhearth", "altar", "gate", "portal_stones", "trough", "dummy", "fence", "shackles", "hay", "bones", "obelisk", "shards",
   "grave_a", "grave_b", "grave_c", "crypt", "temple_altar", "temple_pillar", "hen", "piglet", "feed_sacks", "ham_rack",
-  "bookcase_a", "bookcase_b", "bookcase_c", "book_pile", "reading_desk", "reading_stand", "candles", "bookcase_mid_a", "bookcase_mid_b"];
+  "bookcase_a", "bookcase_b", "bookcase_c", "book_pile", "reading_desk", "reading_stand", "candles", "bookcase_mid_a", "bookcase_mid_b", "globe", "scroll_basket"];
 var scLit = new THREE.MeshLambertMaterial({ vertexColors: true }), scGlow = new THREE.MeshBasicMaterial({ vertexColors: true });
 function scMerge(root) {
   var L = { lit: [], glow: [] }, out = {};
@@ -2151,13 +2151,18 @@ function edgeDirs(n) { var x = n % W, y = (n / W) | 0, out = []; for (var d = 0;
    they stand in rows along its long side: every other line, with an aisle between rows and a gap every 4th tile to cut
    across, and never in the ring round the centerpiece. Smaller rooms get the odd one, turned a little, at random. */
 var libBox = {};
+function libRoom(n) { var c = roomComp[n], b = libBox[c]; if (!b) libMid(n, -1, -1, 0, 0); return libBox[c]; }
 function libMid(n, x, y, cx, cz) {
   var c = roomComp[n], b = libBox[c];
   if (!b) {
     b = libBox[c] = { x0: W, x1: 0, y0: H, y1: 0 };
     compTiles[c].forEach(function (t) { var tx = t % W, ty = (t / W) | 0; b.x0 = Math.min(b.x0, tx); b.x1 = Math.max(b.x1, tx); b.y0 = Math.min(b.y0, ty); b.y1 = Math.max(b.y1, ty); });
+    var sol = 0, opn = 0;
+    compTiles[c].forEach(function (t) { var tx = t % W, ty = (t / W) | 0; for (var d = 0; d < 4; d++) { var ex = tx + DIRS[d][0], ey = ty + DIRS[d][1], e = ey * W + ex; if (inb(ex, ey) && roomComp[e] === c) continue; if (!inb(ex, ey) || tiles[e] <= T_HWALL) sol++; else opn++; } });
+    b.walled = sol >= opn; /* mostly walled: its open edges are ways in, so keep them clear. Out in open floor, fill it all */
     b.alongX = b.x1 - b.x0 >= b.y1 - b.y0; b.rows = Math.max(b.x1 - b.x0, b.y1 - b.y0) >= 6 && Math.min(b.x1 - b.x0, b.y1 - b.y0) >= 4;
   }
+  if (x < 0) return false;
   var near4 = false, near8 = false;
   for (var d = 0; d < 8; d++) { var m = (y + [0, 0, 1, -1, 1, -1, 1, -1][d]) * W + x + [1, -1, 0, 0, 1, 1, -1, -1][d]; if (cpTiles[m]) { near8 = true; if (d < 4) near4 = true; } }
   var k = hash(x, y, 52) < 0.5 ? "bookcase_mid_a" : "bookcase_mid_b", jr = hash(x, y, 53) - 0.5, ry, px = cx, pz = cz;
@@ -2167,7 +2172,7 @@ function libMid(n, x, y, cx, cz) {
     ry = (b.alongX ? 0 : Math.PI / 2) + (hash(x, y, 55) < 0.5 ? Math.PI : 0) + jr * 0.06;
     if (b.alongX) px += jr * 0.05; else pz += jr * 0.05;
   } else {
-    if (near4 || hash(x, y, 56) > 0.5) return false;
+    if (near4 || (x + y) % 2 || hash(x, y, 56) > (b.walled ? 0.5 : 0.4)) return false; /* checkerboard: never two side by side */
     ry = (hash(x, y, 55) < 0.5 ? 0 : Math.PI / 2) + jr * 0.6; px += (hash(x, y, 57) - 0.5) * 0.16; pz += (hash(x, y, 58) - 0.5) * 0.16;
   }
   if (!SC[k]) return false;
@@ -2314,14 +2319,18 @@ function rebuildDecor() {
           else { treasBits.push([fx, fz, "candles", rot]); scFlame(fx, fz, rot, 0.05, 0.03, 0.305, 0.032); scFlame(fx, fz, rot, -0.06, 0.04, 0.215, 0.03); scFlame(fx, fz, rot, 0, -0.07, 0.145, 0.028); }
         }
         if (shelves) break;
-        if (libSc && !libOpen && !edgeDirs(n).length && !cpTiles[n] && libMid(n, x, y, cx, cz)) break;
+        var lb = libSc ? libRoom(n) : null, le4 = edgeDirs(n);
+        if (libSc && !cpTiles[n] && (lb.walled ? !libOpen && !le4.length : true) && libMid(n, x, y, cx, cz)) break;
         if (libSc) {
-          if (cpTiles[n] || libOpen) break; /* keep the centerpiece's own tile and the room's open edges (its ways in) clear */
-          var lh = hash(x, y, 45), lox = (hash(x, y, 46) - 0.5) * 0.36, loz = (hash(x, y, 47) - 0.5) * 0.36;
+          if (cpTiles[n] || (libOpen && lb.walled)) break; /* keep the centerpiece's own tile and a walled room's ways in clear */
+          var lh = hash(x, y, 45) * (lb.walled ? 1 : 0.78), lox = (hash(x, y, 46) - 0.5) * 0.36, loz = (hash(x, y, 47) - 0.5) * 0.36; /* open rooms: fuller */
+          le4.forEach(function (d) { lox -= DIRS[d][0] * 0.12; loz -= DIRS[d][1] * 0.12; }); /* nudge it in from an open edge */
           if (lh < 0.14) { treasBits.push([cx + lox * 0.4, cz + loz * 0.4, "reading_desk", rot]); scFlame(cx + lox * 0.4, cz + loz * 0.4, rot, 0.17, 0.07, 0.465, 0.03); }
           else if (lh < 0.26) treasBits.push([cx + lox, cz + loz, "reading_stand", rot]);
           else if (lh < 0.46) treasBits.push([cx + lox, cz + loz, "book_pile", rot]);
           else if (lh < 0.6) { treasBits.push([cx + lox, cz + loz, "candles", rot]); scFlame(cx + lox, cz + loz, rot, 0.05, 0.03, 0.305, 0.032); scFlame(cx + lox, cz + loz, rot, -0.06, 0.04, 0.215, 0.03); scFlame(cx + lox, cz + loz, rot, 0, -0.07, 0.145, 0.028); }
+          else if (lh < 0.66) treasBits.push([cx + lox * 0.6, cz + loz * 0.6, "globe", rot]);
+          else if (lh < 0.72) treasBits.push([cx + lox, cz + loz, "scroll_basket", rot]);
           break;
         }
         if ((x * 3 + y) % 4 === 0) {
