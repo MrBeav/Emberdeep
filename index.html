@@ -2093,7 +2093,7 @@ function buildRoomExtras() {
     if (scProp(g, b[2])) roomPropG.add(g);
   });
   troughs.forEach(function (t) {
-    var g = new THREE.Group(); g.position.set(t[0], 0, t[1]); if (!t[2]) g.rotation.y = Math.PI / 2;
+    var g = new THREE.Group(); g.position.set(t[0], 0, t[1]); g.rotation.y = (t[2] ? 0 : Math.PI / 2) + (t[3] || 0);
     if (scProp(g, "trough")) { roomPropG.add(g); return; }
     P(g, gBoxC, woodD, 0.62, 0.05, 0.18, 0, 0.1, 0); P(g, gBoxC, wood, 0.62, 0.12, 0.03, 0, 0.16, 0.08); P(g, gBoxC, wood, 0.62, 0.12, 0.03, 0, 0.16, -0.08);
     P(g, gBoxC, wood, 0.03, 0.12, 0.18, 0.3, 0.16, 0); P(g, gBoxC, wood, 0.03, 0.12, 0.18, -0.3, 0.16, 0); P(g, gBoxC, grain, 0.58, 0.04, 0.13, 0, 0.18, 0);
@@ -2232,12 +2232,25 @@ function rebuildDecor() {
         break;
       case R_HATCH:
         if (cpNear[n]) break; /* no nests or hens inside the coop and pig pen */
-        var he = edgeDirs(n);
-        if (he.length >= 2) { var hd0 = he[0]; pp(hash(x, y, 72) < 0.5 ? "barrelL" : "boxes", cx + DIRS[hd0][0] * 0.22, 0, cz + DIRS[hd0][1] * 0.22, 0.22, faceIn(hd0)); henList.push(n); break; }
-        put(imNest, cn++, cx + 0.18, 0.04, cz - 0.15, 0.14, 0.14, 0.14); henList.push(n);
-        if (hash(x, y, 91) < 0.4) henPig[n] = 1; /* this tile's food is a piglet (once its model loads) */
-        if (he.length === 1 && (x + y) % 2 === 1) treasBits.push([cx + DIRS[he[0]][0] * 0.3, cz + DIRS[he[0]][1] * 0.3, hash(x, y, 92) < 0.5 ? "feed_sacks" : "ham_rack", faceIn(he[0])]);
-        if (he.length === 1 && (x + y) % 2 === 0) troughs.push([cx + DIRS[he[0]][0] * 0.32, cz + DIRS[he[0]][1] * 0.32, DIRS[he[0]][1] !== 0]);
+        /* laid out loosely: nests, props and troughs sit at random spots and angles, so the room doesn't read as a grid */
+        var he = edgeDirs(n), hj = function (k) { return hash(x, y, k) - 0.5; };
+        henList.push(n); if (hash(x, y, 91) < 0.4) henPig[n] = 1; /* this tile's food is a piglet (once its model loads) */
+        if (he.length >= 2) { /* corners: a barrel or a heap of grain sacks (no crates: too boxy) */
+          var hd0 = he[hash(x, y, 74) < 0.5 ? 0 : 1], kx = cx + DIRS[hd0][0] * 0.22 + hj(75) * 0.12, kz = cz + DIRS[hd0][1] * 0.22 + hj(76) * 0.12;
+          if (hash(x, y, 72) < 0.5 && SC.feed_sacks) treasBits.push([kx + DIRS[hd0][0] * 0.06, kz + DIRS[hd0][1] * 0.06, "feed_sacks", faceIn(hd0) + hj(73) * 0.9]);
+          else pp("barrelL", kx, 0, kz, 0.2 + hash(x, y, 77) * 0.04, faceIn(hd0) + hj(73) * 0.9);
+          break;
+        }
+        if (hash(x, y, 93) < 0.75) {
+          var nox = hj(94) * 0.5, noz = hj(95) * 0.5, ns = 0.11 + hash(x, y, 96) * 0.06;
+          if (he.length) { var wd = DIRS[he[0]], along = nox * wd[0] + noz * wd[1]; if (along > -0.08) { nox -= (along + 0.08) * wd[0]; noz -= (along + 0.08) * wd[1]; } } /* keep it off the wall prop */
+          put(imNest, cn++, cx + nox, 0.04, cz + noz, ns, ns * (0.85 + hash(x, y, 97) * 0.3), ns, hash(x, y, 98) * TAU);
+        }
+        if (he.length === 1) {
+          var hw = DIRS[he[0]], hk = hash(x, y, 99), sl = hj(100) * 0.3; /* sl slides it along the wall */
+          if (hk < 0.32) treasBits.push([cx + hw[0] * 0.3 - hw[1] * sl, cz + hw[1] * 0.3 + hw[0] * sl, hash(x, y, 92) < 0.5 ? "feed_sacks" : "ham_rack", faceIn(he[0]) + hj(101) * 0.6]);
+          else if (hk < 0.62) troughs.push([cx + hw[0] * 0.32 - hw[1] * sl * 0.5, cz + hw[1] * 0.32 + hw[0] * sl * 0.5, hw[1] !== 0, hj(102) * 0.35]);
+        }
         break;
       case R_LIB:
         var shelves = 0;
@@ -5496,15 +5509,17 @@ function animateWorld(t, dt) {
   for (i = 0; i < henList.length; i++) {
     n = henList[i];
     var pig = useP && henPig[n], gone = henGone[n] > elapsed;
-    if (pig) { /* piglets trot a slow loop round their tile, nose first */
-      if (!gone) {
-        var pa = t * 0.45 + i * 1.7, px = tcx(n) - 0.05 + Math.sin(pa) * 0.16, pz = tcz(n) + 0.05 + Math.cos(pa) * 0.12;
-        put(imPigS, np++, px, Math.abs(Math.sin(t * 7 + i)) * 0.012, pz, 1, 1, 1, Math.atan2(Math.cos(pa) * 0.16, -Math.sin(pa) * 0.12));
-      }
+    /* each animal wanders its own looping path round its tile, speeding up and stopping now and then; it faces where it walks */
+    var hs = hash(n, i, 7), sp = pig ? 0.22 + hs * 0.1 : 0.32 + hs * 0.18, ph = i * 1.93 + hs * 9, amp = pig ? 0.24 : 0.3;
+    var pnow = t * sp + 1.8 * sp * Math.sin(t * 0.5 + ph), vel = 1 + 0.9 * Math.cos(t * 0.5 + ph); /* vel: speed as a share of sp, never below 0.1 */
+    var wx = function (q) { return amp * (0.7 * Math.sin(q + ph) + 0.3 * Math.sin(q * 2.3 + ph * 3)); }, wz = function (q) { return amp * (0.65 * Math.cos(q * 0.8 + ph * 2) + 0.35 * Math.cos(q * 1.9 + ph)); };
+    var cx = tcx(n) + wx(pnow), cz = tcz(n) + wz(pnow), hr = Math.atan2(wx(pnow + 0.05) - wx(pnow), wz(pnow + 0.05) - wz(pnow));
+    var hy = vel > 0.35 ? Math.abs(Math.sin(t * (pig ? 9 : 11) + i)) * (pig ? 0.012 : 0.025) : 0;
+    if (pig) {
+      if (!gone) put(imPigS, np++, cx, hy, cz, 1, 1, 1, hr);
       if (!useH) { put(imHen, i, 0, -2, 0, 0.001, 0.001, 0.001); put(imHenHead, i, 0, -2, 0, 0.001, 0.001, 0.001); put(imComb, i, 0, -2, 0, 0.001, 0.001, 0.001); }
       continue;
     }
-    var cx = tcx(n) - 0.08 + Math.sin(t * 0.7 + i) * 0.12, cz = tcz(n) + 0.08 + Math.cos(t * 0.5 + i * 2) * 0.1, hy = Math.abs(Math.sin(t * 4 + i)) * 0.03, hr = t * 0.6 + i;
     if (useH) { if (!gone) put(imHenS, nh++, cx, hy, cz, 1, 1, 1, hr); continue; }
     if (gone) { put(imHen, i, cx, -2, cz, 0.001, 0.001, 0.001); put(imHenHead, i, cx, -2, cz, 0.001, 0.001, 0.001); put(imComb, i, cx, -2, cz, 0.001, 0.001, 0.001); continue; }
     put(imHen, i, cx, 0.1 + hy, cz, 0.1, 0.09, 0.13, hr);
