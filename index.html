@@ -4326,6 +4326,7 @@ function focusOn(x, z) { cam.tx = x; cam.tz = z; }
 function resize() {
   vw = Math.max(1, cv.clientWidth); vh = Math.max(1, cv.clientHeight); aspect = vw / vh;
   renderer.setSize(vw, vh, false); camera.aspect = aspect; camera.updateProjectionMatrix();
+  if (GFX.composer) { GFX.composer.setPixelRatio(renderer.getPixelRatio()); GFX.composer.setSize(vw, vh); }
 }
 
 /* =========================================================
@@ -5189,10 +5190,83 @@ var opts = Object.assign({ creatures: "sculpted", quality: "high", particles: "f
 opts.sk = Object.assign({ diff: "normal", gold: "normal", map: "normal", win: "altar", seed: "" }, opts.sk || {});
 function saveOpts() { writeJSON(OPT_KEY, opts); }
 function applyOpts() {
-  renderer.setPixelRatio(opts.quality === "low" ? 1 : Math.min(window.devicePixelRatio || 1, opts.quality === "high" ? 1.75 : 1.3));
+  var dpr = window.devicePixelRatio || 1;
+  renderer.setPixelRatio(opts.quality === "low" ? 1 : Math.min(dpr, opts.quality === "ultra" ? 2 : opts.quality === "high" ? 1.75 : 1.3));
+  setUltra(opts.quality === "ultra");
   resize();
   reduceMotion = sysReduce || opts.particles === "low";
   hintEl.hidden = !opts.hints;
+}
+/* =========================================================
+   Ultra graphics (opt-in, Options > Graphics > Ultra). Low, Medium and High are unchanged.
+   Ultra adds per-pixel lighting (every Lambert material draws with the Phong shader, so
+   torches light the floor smoothly instead of per tile corner), soft shadows from the key
+   light, bloom and 4x MSAA. No tone mapping: ACES washed the ember orange out to beige. The post-processing scripts are only
+   downloaded the first time Ultra is turned on. It is heavier: aimed at PCs and strong phones.
+   ========================================================= */
+var GFX = { ultra: false, composer: null, bloom: null, loading: false, stamp: 1, scanT: 0 };
+var LAMBERT_SRC = { v: THREE.ShaderLib.lambert.vertexShader, f: THREE.ShaderLib.lambert.fragmentShader, u: THREE.ShaderLib.lambert.uniforms };
+var PHONG_U = THREE.UniformsUtils.clone(THREE.ShaderLib.phong.uniforms);
+PHONG_U.specular.value.setHex(0x14100c); PHONG_U.shininess.value = 22;
+var POST_JS = ["shaders/CopyShader.js", "shaders/LuminosityHighPassShader.js", "postprocessing/EffectComposer.js", "postprocessing/RenderPass.js", "postprocessing/ShaderPass.js", "postprocessing/UnrealBloomPass.js"];
+function loadScripts(list, done) {
+  var i = 0;
+  (function next() {
+    if (i >= list.length) return done(true);
+    var el = document.createElement("script"); el.src = "https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/" + list[i++];
+    el.onload = next; el.onerror = function () { done(false); }; document.head.appendChild(el);
+  })();
+}
+function buildComposer() {
+  if (GFX.loading || GFX.composer) return; GFX.loading = true;
+  loadScripts(POST_JS, function (ok) {
+    GFX.loading = false;
+    if (!ok || !THREE.EffectComposer || !THREE.UnrealBloomPass) return; /* no bloom: Ultra still has lighting, tone mapping and shadows */
+    var rt;
+    if (renderer.capabilities.isWebGL2 && THREE.WebGLMultisampleRenderTarget) { rt = new THREE.WebGLMultisampleRenderTarget(vw, vh, { format: THREE.RGBAFormat }); rt.samples = 4; }
+    var c = new THREE.EffectComposer(renderer, rt);
+    c.addPass(new THREE.RenderPass(scene, camera));
+    GFX.bloom = new THREE.UnrealBloomPass(new THREE.Vector2(vw, vh), 0.55, 0.45, 0.8);
+    c.addPass(GFX.bloom);
+    GFX.composer = c; resize();
+  });
+}
+/* Materials only rebuild their shader when flagged, so flag each one once per mode change.
+   This also runs every second, to catch meshes and materials created after the switch. */
+function gfxScan() {
+  var on = GFX.ultra;
+  scene.traverse(function (o) {
+    if (!o.material) return;
+    var ms = Array.isArray(o.material) ? o.material : [o.material];
+    for (var i = 0; i < ms.length; i++) { var m = ms[i]; if (m.userData.gfx !== GFX.stamp) { m.userData.gfx = GFX.stamp; m.needsUpdate = true; } }
+    if (!o.isMesh) return;
+    var m0 = ms[0], lit = !m0.isMeshBasicMaterial && !m0.transparent && m0.blending === THREE.NormalBlending;
+    o.receiveShadow = on && lit;
+    o.castShadow = on && lit && o.geometry !== gPlane && o.geometry !== gDisc && o.geometry !== gQuad;
+  });
+}
+function setUltra(on) {
+  if (GFX.ultra === on) return;
+  GFX.ultra = on; GFX.stamp++;
+  var L = THREE.ShaderLib.lambert;
+  if (on) { L.vertexShader = THREE.ShaderLib.phong.vertexShader; L.fragmentShader = THREE.ShaderLib.phong.fragmentShader; L.uniforms = PHONG_U; }
+  else { L.vertexShader = LAMBERT_SRC.v; L.fragmentShader = LAMBERT_SRC.f; L.uniforms = LAMBERT_SRC.u; }
+  renderer.shadowMap.enabled = on; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  sun.castShadow = on; sun.intensity = on ? 0.6 : 0.3;
+  if (on) { sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03; sun.shadow.camera.near = 1; sun.shadow.camera.far = 80; }
+  if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+  gfxScan();
+  if (on) buildComposer();
+}
+function gfxRender(dt) {
+  if (GFX.ultra) {
+    /* keep the shadow box centred on what the camera looks at, sized to the zoom */
+    var r = cam.dist * 0.9 + 6, sc = sun.shadow.camera;
+    sun.position.set(cam.tx - 10, 22, cam.tz + 9); sun.target.position.set(cam.tx, 0, cam.tz); sun.target.updateMatrixWorld();
+    if (sc.right !== r) { sc.left = sc.bottom = -r; sc.right = sc.top = r; sc.updateProjectionMatrix(); }
+  }
+  GFX.scanT -= dt; if (GFX.scanT <= 0) { GFX.scanT = 1; gfxScan(); }
+  if (GFX.ultra && GFX.composer) GFX.composer.render(); else renderer.render(scene, camera);
 }
 function rand() { return Math.floor(Math.random() * 2147483647); }
 function hasSave() { try { return !!localStorage.getItem(SAVE_KEY); } catch (e) { return false; } }
@@ -5349,7 +5423,7 @@ var SCREENS = {
       field("Volume", segHtml("vol", opts.vol, [[0, "Off"], [0.4, "Low"], [0.8, "Medium"], [1, "High"]], "opt")) +
       field("Music", segHtml("musVol", opts.musVol, [[0, "Off"], [0.3, "Low"], [0.6, "Medium"], [1, "High"]], "opt")) +
       field("Sound effects", segHtml("sfxVol", opts.sfxVol, [[0, "Off"], [0.4, "Low"], [0.85, "Medium"], [1, "High"]], "opt")) +
-      field("Graphics", segHtml("quality", opts.quality, [["low", "Low"], ["medium", "Medium"], ["high", "High"]], "opt")) +
+      field("Graphics", segHtml("quality", opts.quality, [["low", "Low"], ["medium", "Medium"], ["high", "High"], ["ultra", "Ultra"]], "opt")) +
       field("Creature models", segHtml("creatures", opts.creatures, [["sculpted", "Sculpted"], ["classic", "Classic"]], "opt")) +
       field("Particles", segHtml("particles", opts.particles, [["full", "Full"], ["low", "Reduced"]], "opt")) +
       field("Control hints", segHtml("hints", opts.hints ? "on" : "off", [["on", "Shown"], ["off", "Hidden"]], "opt")) +
@@ -5635,7 +5709,7 @@ function frame(now) {
   rdtA = rdt; animateWorld(t, rdt);
   updateEntityMeshes(rdt, t);
   updateHover();
-  renderer.render(scene, camera);
+  gfxRender(rdt);
   hudT -= rdt; if (hudT <= 0) { hudT = 0.25; updateHud(); updateCards(); }
   mmT -= rdt; if (mmT <= 0) { mmT = 0.4; drawMinimap(); }
   saveT -= rdt; if (saveT <= 0) { saveT = 15; save(); }
@@ -5657,7 +5731,7 @@ function boot(data) {
   last = performance.now();
   requestAnimationFrame(frame);
 }
-window.__ed = { makeUnit: makeUnit, triCount: triCount, creatureModels: function (v) { if (v) { opts.creatures = v; loadCreatureModels(); swapModels(); } return opts.creatures; }, loose: function () { var t = 0, c = 0; for (var n = 0; n < N; n++) if (looseGold[n] > 0) { t += looseGold[n]; c++; } return Math.round(t) + " on " + c + " tiles"; }, totalGold: function () { return Math.round(totalGold()); }, rdbg: function () { var a = []; for (var n = 0; n < N; n++) if (rmark[n]) a.push((n % W) + "," + ((n / W) | 0) + ":" + tiles[n] + (fort[n] ? "f" : "")); return { pp: rv && rv.portalPath, marks: a.slice(0, 30), tile441: tiles[3 * W + 44], tile442: tiles[2 * W + 44], own442: owner[2 * W + 44] }; }, rport: function () { return rportalTile >= 0 ? { owner: owner[rportalTile], x: tcx(rportalTile), z: tcz(rportalTile) } : null; }, win: function () { altar.hp = 0; if (rheart) rheart.hp = 0; }, keepPath: function () { var hx = rheart.tile % W, hy = (rheart.tile / W) | 0, gate = (hy - 8) * W + hx; if (cfg.opp !== "rival") gate = hy * W + hx + 8; var g = bfsFrom(gate, function (c) { return adj4(c, rheart.tile); }, 400); var len = 0; while (g >= 0 && bprev[g] >= 0) { len++; g = bprev[g]; } return { gateFloor: tiles[gate] === T_FLOOR, door: trap[gate] === 3, steps: len }; }, abil: function () { return abilUses; }, rv: function () { return rv && { gold: Math.round(rv.gold), terr: rv.terr, atk: Math.round(rv.atkT), hp: Math.round(rheart.hp), x: rheart.x, z: rheart.z, forts: (function () { var a = 0; for (var n = 0; n < N; n++) if (rfort[n]) a++; return a; })(), doors: (function () { var a = 0; for (var n = 0; n < N; n++) if (trap[n] === 3 && owner[n] === 3) a++; return a; })(), lair: (function () { var a = 0, b = 0; for (var n = 0; n < N; n++) if (owner[n] === 3 && room[n] === R_LAIR) { a++; if (complete(n)) b++; } return a + '/' + b; })() }; }, BUILD: BUILD, THREE: THREE, nests: function () { return Object.keys(nests).length; }, buildNest: buildNest,
+window.__ed = { makeUnit: makeUnit, triCount: triCount, creatureModels: function (v) { if (v) { opts.creatures = v; loadCreatureModels(); swapModels(); } return opts.creatures; }, loose: function () { var t = 0, c = 0; for (var n = 0; n < N; n++) if (looseGold[n] > 0) { t += looseGold[n]; c++; } return Math.round(t) + " on " + c + " tiles"; }, totalGold: function () { return Math.round(totalGold()); }, rdbg: function () { var a = []; for (var n = 0; n < N; n++) if (rmark[n]) a.push((n % W) + "," + ((n / W) | 0) + ":" + tiles[n] + (fort[n] ? "f" : "")); return { pp: rv && rv.portalPath, marks: a.slice(0, 30), tile441: tiles[3 * W + 44], tile442: tiles[2 * W + 44], own442: owner[2 * W + 44] }; }, rport: function () { return rportalTile >= 0 ? { owner: owner[rportalTile], x: tcx(rportalTile), z: tcz(rportalTile) } : null; }, win: function () { altar.hp = 0; if (rheart) rheart.hp = 0; }, keepPath: function () { var hx = rheart.tile % W, hy = (rheart.tile / W) | 0, gate = (hy - 8) * W + hx; if (cfg.opp !== "rival") gate = hy * W + hx + 8; var g = bfsFrom(gate, function (c) { return adj4(c, rheart.tile); }, 400); var len = 0; while (g >= 0 && bprev[g] >= 0) { len++; g = bprev[g]; } return { gateFloor: tiles[gate] === T_FLOOR, door: trap[gate] === 3, steps: len }; }, abil: function () { return abilUses; }, rv: function () { return rv && { gold: Math.round(rv.gold), terr: rv.terr, atk: Math.round(rv.atkT), hp: Math.round(rheart.hp), x: rheart.x, z: rheart.z, forts: (function () { var a = 0; for (var n = 0; n < N; n++) if (rfort[n]) a++; return a; })(), doors: (function () { var a = 0; for (var n = 0; n < N; n++) if (trap[n] === 3 && owner[n] === 3) a++; return a; })(), lair: (function () { var a = 0, b = 0; for (var n = 0; n < N; n++) if (owner[n] === 3 && room[n] === R_LAIR) { a++; if (complete(n)) b++; } return a + '/' + b; })() }; }, BUILD: BUILD, THREE: THREE, gfx: function (q) { if (q) { opts.quality = q; saveOpts(); applyOpts(); } var ri = renderer.info.render; return { quality: opts.quality, ultra: GFX.ultra, post: !!GFX.composer, calls: ri.calls, tris: ri.triangles, programs: renderer.info.programs.length }; }, nests: function () { return Object.keys(nests).length; }, buildNest: buildNest,
   run: function (sec) { var steps = Math.round(sec / 0.05); for (var i = 0; i < steps && !gameOver; i++) simStep(0.05); },
   markRect: function (x0, y0, x1, y1) { for (var y = y0; y <= y1; y++) for (var x = x0; x <= x1; x++) if (impDiggable(tiles[idx(x, y)])) mark[idx(x, y)] = 1; wallDirty = true; },
   buildRect: function (r, x0, y0, x1, y1) { var c = 0; for (var y = y0; y <= y1; y++) for (var x = x0; x <= x1; x++) { var n = idx(x, y); if (tiles[n] === T_FLOOR && owner[n] === 1 && !room[n] && !struct[n] && spendGold(ROOMS[r].cost)) { room[n] = r; c++; } } mapDirty = true; recount(); return c; },

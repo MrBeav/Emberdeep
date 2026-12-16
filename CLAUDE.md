@@ -86,6 +86,15 @@ These notes hand the project over from a long claude.ai chat, so a new session c
 **Mesh size**
 - A creature is currently about 3.5k–7k triangles and 13–24 draw calls.
 
+## Graphics: Ultra
+- Options > Graphics has Low, Medium, High (the default) and **Ultra**. Ultra is opt-in, and the other three are unchanged.
+- Ultra (`GFX`, `setUltra`, `gfxScan` and `gfxRender`, next to `applyOpts`):
+  - Per-pixel lighting: while Ultra is on, `THREE.ShaderLib.lambert` is swapped for the Phong shader, so every Lambert material lights per pixel. Materials only rebuild when flagged, so `gfxScan` flags each one once per mode change, and runs every second to catch new ones.
+  - Soft shadows from `sun`, with the shadow box following the camera.
+  - Bloom (`UnrealBloomPass`) and 4x MSAA through an `EffectComposer`. These scripts are only downloaded the first time Ultra is picked.
+- No tone mapping: ACES washed the ember orange out to beige.
+- `__ed.gfx("ultra")` switches modes and returns draw-call and triangle counts.
+
 ## Testing
 - Serve the repo with `python3 -m http.server 8765`, then:
   - `node tools/test/smoke.js`: plays a skirmish with every creature, saves `smoke.png`, and exits 1 if there are page errors.
