@@ -111,6 +111,10 @@ These notes hand the project over from a long claude.ai chat, so a new session c
   - **Room props** (`scProp`): trough, dummy, fence, shackles, hay, bones, obelisk, shards, grave_a, grave_b and grave_c, crypt, temple_altar and temple_pillar (used only when the KayKit pillar isn't loaded). They share `scLit` and `scGlow`, so `bakeRoomProps` merges them into two draw calls. `mergeInto` keeps vertex colours.
 - Keep instanced ones tiny: a gold seam draws up to 5 nuggets per tile (nugget is 60 triangles and gem 100). Measured cost on a normal skirmish: about 3% more triangles and slightly fewer draw calls.
 - Sculta gotchas: a list of parts with different materials assigned to one name is dropped silently (give each material its own part); nested comprehensions (`for a ... for b ...`) aren't supported (use one index with `//` and `%`); bevels fail on thin unions.
+- Small rooms (under 8 tiles) no longer get the marker post with a coloured diamond (`imCenter`, `imEmblem`); the owner asked for it to go.
+- Room-by-room upgrades (the owner's current plan, one room at a time):
+  - **Treasury** (done): the centerpiece is a coin hoard with an open chest, gold bars and a goblet. Its `hoard` group scales from 0.3 to 1 with the room's fill (`cpComp` passes the room's tiles; the `hoard` anim in `animateCenterpieces`). Wall tiles get `coin_sack` and `bar_stack` props (`treasBits`). The Showcase starts with its Treasury full.
+- `node tools/test/rooms.js outdir [dist]` tours the Showcase and screenshots every room (`__ed.rooms()` lists them).
 - `node tools/test/props.js outdir` screenshots every one of them in a real game, including bridges on Waterways and Lava fields.
 
 ## Graphics: Ultra
