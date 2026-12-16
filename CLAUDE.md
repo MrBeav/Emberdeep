@@ -80,8 +80,11 @@ These notes hand the project over from a long claude.ai chat, so a new session c
 - Backup of the game from before these models: branch `backup/pre-ai-creature-models-2026-12-16`.
 
 **Heroes**
-- Heroes use KayKit character GLBs (`CHAR_FILES`) with real animations.
-- `assets/models/heroes_hd/*.glb`: high-poly (150k–225k triangles), unrigged TripoSR models of the five heroes, made from the owner's hero sheets. They appear only in the Creature viewer (the "High poly" model button, `HERO_HD` and `hdLoad`), each loaded the first time it is picked. Matches still use the KayKit heroes.
+- Heroes use rigged, animated models made from the owner's hero sheets: `assets/models/heroes/*.glb` (Lanternbearer, Sunblade, Fletcher, Chantress, DawnPaladin; 3.2k–5.2k triangles, 2 draw calls, one 1024 JPEG, about 650–820 KB each). They are wired in through `HERO_FILES`, `loadHeroModels`, `pickHeroModels` and the same `buildCreatureModel` as the creatures (`M.hero` is true).
+  - Clips: Idle, Walk, Attack, Death, a special (`cfg.special`: plays now and then in a fight, and when a Lanternbearer or Paladin douses a tile), `heal` (Chantress, `e.hlAnim`), and extras (`cfg.extra`, shown as `x_` acts in the Creature viewer only).
+  - The Paladin's axe is fused to his tabard, so the axe is on a Spine bone and his attacks are whole-body moves. Don't add arm swings.
+  - Options > Hero models: Sculpted (the default) or KayKit, which goes back to the KayKit character GLBs (`CHAR_FILES`). Only the chosen set is downloaded. `swapModels` swaps live (it compares `userData.src` with `MODELS.chars[type]`); `__ed.heroModels("kaykit")` does the same from the console.
+- `assets/models/heroes_hd/*.glb`: high-poly (150k–225k triangles), unrigged TripoSR models of the five heroes, made from the owner's hero sheets. They appear only in the Creature viewer (the "High poly" model button, `HERO_HD` and `hdLoad`), each loaded the first time it is picked. Matches use the low-poly rigged versions above.
 - The Bonewarden no longer uses `Skeleton_Warrior.glb`. The file is still on disk.
 
 **Mesh size**
