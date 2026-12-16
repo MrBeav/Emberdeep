@@ -819,6 +819,96 @@ function pathFromD(goal) { var p = []; for (var c = goal; c !== -1; c = dprev[c]
    ========================================================= */
 var mapSym = 0, mapLayout = "classic";
 function symTile(x, y) { var a = x, b = y; if (mapSym & 4) { var t = a; a = b; b = t; } if (mapSym & 1) a = W - 1 - a; if (mapSym & 2) b = H - 1 - b; return b * W + a; }
+/* Showcase level (main menu > Showcase): the owner's hand-drawn floor plan, with every room built, every creature, and no
+   enemies (no hero gate, Sun Altar, garrison, raids or rival). Legend: # rock, . floor, digits room ids 1-8, G Graveyard,
+   T Temple, w water crossed by b (Wooden Bridge), l lava crossed by s (Stone Bridge), H the fire, h floor around it,
+   P portal, p floor around it, D Iron Door, V Flame Vent, M Ember Mine, g gold, e gems. */
+var SHOWCASE_MAP = [
+  "#GGGGGGGGGG############",
+  "GGGGGGGGGGGG#..##TT####",
+  "GGGGGGGGGGGG#..DTTTTppp",
+  "GGGGGGGGGGG##..#TTTTpPp",
+  "..###.#######..##TT#ppp",
+  "..###D#######..########",
+  "..##lsll#####D#####888#",
+  "..##lsll###wwbww##88888",
+  "..##lsll##wwwbwww#88888",
+  "..##lsss.DbbbbbbbD88888",
+  "..##llll##wwwbwww#88888",
+  "V.##llll###wwbww##88888",
+  "..##llll##########88888",
+  "..########66666####888#",
+  "..#######66hhh66####D##",
+  "..#######66hHh66###777#",
+  "..#######66hhh66##77777",
+  "..########66666###77777",
+  "#33333###..#######77777",
+  "3333333##........##777#",
+  "3333333##........###D##",
+  "3333333###D####..##444#",
+  "#33333###5555##..#44444",
+  "###..###555555#..#44444",
+  "###22222555555#..#44444",
+  "###22222555555#M.#44444",
+  "#e#22222555555#..#44444",
+  "###22222555555#..#44444",
+  "#g###..##5555##..#44444",
+  "#g##1111##..###..#44444",
+  "#g#11111##..###..#44444",
+  "#g#11111..........44444",
+  "#g##1111..........44444",
+  "#g######.........##444#"
+];
+var SHOW_ROOM = { "1": 1, "2": 2, "3": 3, "4": 4, "5": 5, "6": 6, "7": 7, "8": 8, G: R_GRAVE, T: R_TEMPLE };
+function showcaseOrigin() { return [(W - SHOWCASE_MAP[0].length) >> 1, (H - SHOWCASE_MAP.length) >> 1]; }
+function showcaseMap() {
+  var o = showcaseOrigin();
+  for (var y = 0; y < SHOWCASE_MAP.length; y++) for (var x = 0; x < SHOWCASE_MAP[y].length; x++) {
+    var c = SHOWCASE_MAP[y][x], n = idx(o[0] + x, o[1] + y);
+    if (c === "#") continue;
+    if (c === "g") { tiles[n] = T_GOLD; continue; }
+    if (c === "e") { tiles[n] = T_GEM; continue; }
+    if (c === "l") { tiles[n] = T_LAVA; continue; }
+    if (c === "w") { tiles[n] = T_WATER; continue; }
+    tiles[n] = T_FLOOR; owner[n] = 1;
+    if (SHOW_ROOM[c]) room[n] = SHOW_ROOM[c];
+    else if (c === "b") { room[n] = R_BRIDGE; under[n] = T_WATER; }
+    else if (c === "s") { room[n] = R_SBRIDGE; under[n] = T_LAVA; }
+    else if (c === "H") struct[n] = S_HEART;
+    else if (c === "P") struct[n] = S_PORTAL;
+    else if (c === "D") { trap[n] = 3; doorHp[n] = 320; }
+    else if (c === "V") trap[n] = 1;
+    else if (c === "M") trap[n] = 2;
+  }
+  mapLayout = "showcase"; mapSym = 0;
+}
+function showcaseCfg() {
+  var c = defaultCfg();
+  c.showcase = true; c.label = "Showcase"; c.fog = false; c.startGold = 50000; c.heartHp = 5000; c.imps = 8;
+  c.firstRaid = c.raidInterval = 1e9;
+  return c;
+}
+/* which room each creature starts in, so every room has someone in it */
+var SHOW_HOME = { gnarl: "5", cinderwisp: "6", mothwitch: "4", gravewight: "G", cindermonk: "T", bonewarden: "7", ashdrake: "2", scuttler: "8" };
+function startShowcase() {
+  mode = "skirmish"; run = null; freePlay = false; cfg = showcaseCfg();
+  hideMenu(); newGame(rand());
+  RESEARCH.forEach(function (r) { unlocked[r.id] = 1; }); researchIdx = RESEARCH.length;
+  mana = maxMana; explored.fill(1);
+  var o = showcaseOrigin(), cells = {};
+  for (var y = 0; y < SHOWCASE_MAP.length; y++) for (var x = 0; x < SHOWCASE_MAP[y].length; x++) (cells[SHOWCASE_MAP[y][x]] = cells[SHOWCASE_MAP[y][x]] || []).push(idx(o[0] + x, o[1] + y));
+  Object.keys(UT).filter(function (t) { return UT[t].side === "cr"; }).forEach(function (t, i) {
+    var home = cells[SHOW_HOME[t] || "6"] || cells["6"];
+    for (var k = 0; k < 2; k++) {
+      var n = home[(i * 7 + k * 5) % home.length], e = spawnUnit(t, tcx(n) + (Math.random() - 0.5) * 0.3, tcz(n) + (Math.random() - 0.5) * 0.3, 2 + k);
+      e.hunger = 0; e.tired = 0; e.happy = 1;
+    }
+  });
+  rebuildTrapList(); recount(); updateVision();
+  mapDirty = wallDirty = floorDirty = decorDirty = true;
+  buildStrip(); updateTray(); save();
+  toast("Showcase: every room is built and every creature is here. No enemies will come.", "good");
+}
 function genMap(s) {
   var r = mulberry(s), x, y, i;
   tiles.fill(T_ROCK); owner.fill(0); room.fill(0); struct.fill(0); mark.fill(0);
@@ -829,6 +919,7 @@ function genMap(s) {
   trap.fill(0); trapCd.fill(0); doorHp.fill(0); cellOwner.fill(0); fort.fill(0);
   for (x = 0; x < W; x++) { tiles[idx(x, 0)] = T_BED; tiles[idx(x, H - 1)] = T_BED; }
   for (y = 0; y < H; y++) { tiles[idx(0, y)] = T_BED; tiles[idx(W - 1, y)] = T_BED; }
+  if (cfg.showcase) { showcaseMap(); return; }
   function free(x, y) {
     if (x < 2 || y < 2 || x > W - 3 || y > H - 3) return false;
     if (x >= 23 + DX && y <= 17) return false;
@@ -4421,7 +4512,7 @@ function simStep(dt) {
   syncNests();
   if (rally) { rally.t -= dt; if (rally.t <= 0) { rally = null; toast("Your creatures stand down."); buildStrip(); } }
   if (heart.hp <= 0) endGame(false);
-  else if (!freePlay && (cfg.opp === "rival" || altar.hp <= 0) && (!rheart || rheart.hp <= 0) && !altarAlive && altarBoom < 0.2) endGame(true); /* waits about a second for the altar blast */
+  else if (!freePlay && !cfg.showcase && (cfg.opp === "rival" || altar.hp <= 0) && (!rheart || rheart.hp <= 0) && !altarAlive && altarBoom < 0.2) endGame(true); /* waits about a second for the altar blast */
   else if (!freePlay && cfg.opp === "heroes" && cfg.surviveRaids && waveNo >= cfg.surviveRaids && !pending.length && !ents.some(function (h) { return h.side === "hero" && h.guard < 0 && !h.dead && !h.ko; })) endGame(true);
 }
 
@@ -4865,6 +4956,7 @@ function tutStep() {
 function dirTo(x, z) { var dx = x - heart.x, dz = z - heart.z, a = Math.atan2(-dz, dx), i = ((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8; return ["east", "north-east", "north", "north-west", "west", "south-west", "south", "south-east"][i]; }
 function objective() {
   var ts = tutStep(); if (ts) return "Tutorial " + (tut.step + 1) + " of " + TUT.length + ". " + ts.t + (ts.at ? " (Tap here to look.)" : "");
+  if (cfg.showcase) return "Showcase: every room is built and every creature is here, with no enemies. Look around, or dig and build as you like.";
   var pre = mode === "campaign" && run ? "Depth " + run.depth + " of " + RUN_DEPTHS + ", " + cfg.label + ". " : "";
   var sv = cfg.surviveRaids ? " Or survive " + cfg.surviveRaids + " raids (" + Math.min(waveNo, cfg.surviveRaids) + " so far)." : "";
   return pre + objectiveBase() + sv;
@@ -4878,7 +4970,8 @@ function updateHud() {
   pHeart.classList.toggle("alert", heart.hp < heart.maxhp * 0.5);
   var raiders = 0; ents.forEach(function (e) { if (e.side === "hero" && e.guard < 0 && !e.dead && !e.ko) raiders++; });
   var rvRaid = 0; ents.forEach(function (e) { if (e.side === "rcr" && e.raid && !e.dead) rvRaid++; });
-  if (rv && rheart && rheart.hp > 0 && (altar.hp <= 0 || raidT > rv.atkT) && !raiders && !pending.length) {
+  if (cfg.showcase) { raidLbl.textContent = "Enemies"; raidTEl.textContent = "None"; }
+  else if (rv && rheart && rheart.hp > 0 && (altar.hp <= 0 || raidT > rv.atkT) && !raiders && !pending.length) {
     if (rvRaid) { raidLbl.textContent = "Rival army"; raidTEl.textContent = rvRaid; } else { raidLbl.textContent = "Rival attack"; raidTEl.textContent = fmtTime(rv.atkT); }
   }
   else if (altar.hp <= 0) { raidLbl.textContent = altar.tile >= 0 ? "Raids" : "Rival"; raidTEl.textContent = altar.tile >= 0 ? "Ended" : "Beaten"; }
@@ -5637,7 +5730,7 @@ function shardsHtml(n) { return '<span class="shards"><span class="shard"></span
 function bargainName(id) { var b = BARGAINS.filter(function (x) { return x.id === id; })[0]; return b ? b.name : id; }
 function continueLabel() {
   var d = readJSON(SAVE_KEY);
-  if (d) return d.mode === "campaign" && d.run ? "Campaign, depth " + d.run.depth : "Skirmish";
+  if (d) return d.mode === "campaign" && d.run ? "Campaign, depth " + d.run.depth : d.cfg && d.cfg.showcase ? "Showcase" : "Skirmish";
   var r = readJSON(RUN_KEY);
   return r ? "Campaign, between depths" : "";
 }
@@ -5817,6 +5910,7 @@ var SCREENS = {
       '<button class="mbtn" data-act="skirmish">Skirmish<small>One dungeon, your rules</small></button>' +
       '<button class="mbtn" data-act="tutorial">Tutorial<small>Learn the basics step by step</small></button>' +
       '<button class="mbtn" data-act="viewer">Creature viewer<small>Models and animations</small></button>' +
+      '<button class="mbtn" data-act="showcase">Showcase<small>Every room and creature, no enemies</small></button>' +
       (anySlots() ? '<button class="mbtn" data-act="slots" data-arg="load">Load game<small>' + slotCount() + ' saved</small></button>' : "") +
       '<button class="mbtn" data-act="multiplayer">Multiplayer<small>Planned</small></button>' +
       '<button class="mbtn" data-act="options">Options</button>' +
@@ -5978,6 +6072,7 @@ var ACTS = {
   },
   multiplayer: function () { showScreen("multiplayer"); },
   viewer: function () { hideMenu(); vwOpen(); },
+  showcase: function () { startShowcase(); },
   options: function () { showScreen("options"); },
   help: function () { openHelp(); },
   resume: function () { hideMenu(); },

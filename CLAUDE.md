@@ -133,6 +133,12 @@ These notes hand the project over from a long claude.ai chat, so a new session c
   - `__ed.killAltar()` destroys the altar through the normal win path. (`__ed.win()` ends the game at once, so it skips the blast.)
   - `__ed.where("lava" | "water" | "altar" | "gate", x, z)` finds the nearest such tile.
 
+## Showcase level
+- Main menu > Showcase (`startShowcase`, `showcaseCfg`, `showcaseMap`, `SHOWCASE_MAP`, next to `genMap`): the owner's hand-drawn floor plan with every room built, both bridges, all three traps, the fire in the Ember Shrine and the portal by the Temple.
+- It starts with 2 of every creature (in the rooms `SHOW_HOME` gives them), 8 Scuttlers, everything researched, 50,000 gold and full ember.
+- No enemies: `cfg.showcase` skips the normal map (no hero gate, Sun Altar, garrison or rival), raids never come, and the win check is off. It runs as a skirmish, so it saves and continues like one.
+- To change the layout, edit the `SHOWCASE_MAP` rows (the legend is in the comment above it).
+
 ## Creature viewer
 - Main menu > Creature viewer (`VW`, `vwOpen`, `vwBuild`, `vwTick`, `vwUi`), listed after Tutorial.
 - It shows every type in `UT`, both creatures and heroes:
