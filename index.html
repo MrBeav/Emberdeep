@@ -882,11 +882,12 @@ var SHOWCASE_MAP = [
 ];
 var SHOW_ROOM = { "1": 1, "2": 2, "3": 3, "4": 4, "5": 5, "6": 6, "7": 7, "8": 8, G: R_GRAVE, T: R_TEMPLE };
 /* three copies side by side, so there are 3 of every room; the fire and the portal are only in the middle one */
-var SHOW_COPIES = 3, SHOW_W = SHOW_COPIES * 29 + 3, SHOW_H = 56;
+/* copies of the dungeon side by side (3 gives a 90 x 56 map); the fire and portal stay in the middle copy */
+var SHOW_COPIES = 1, SHOW_PER = 2, SHOW_W = Math.max(DEF_W, SHOW_COPIES * 29 + 3), SHOW_H = DEF_H;
 function showcaseOrigin() { return [(W - SHOWCASE_MAP[0].length * SHOW_COPIES) >> 1, (H - SHOWCASE_MAP.length) >> 1]; }
 function showcaseChar(x, y) {
   var w = SHOWCASE_MAP[0].length, k = Math.floor(x / w), c = SHOWCASE_MAP[y][x % w];
-  if (k !== 1) { if (c === "H" || c === "h") c = "6"; else if (c === "P") c = "p"; }
+  if (k !== SHOW_COPIES >> 1) { if (c === "H" || c === "h") c = "6"; else if (c === "P") c = "p"; }
   return c;
 }
 function showcaseMap() {
@@ -912,7 +913,7 @@ function showcaseMap() {
 }
 function showcaseCfg() {
   var c = defaultCfg();
-  c.showcase = true; c.label = "Showcase"; c.fog = false; c.startGold = 50000; c.heartHp = 5000; c.imps = 12;
+  c.showcase = true; c.label = "Showcase"; c.fog = false; c.startGold = 50000; c.heartHp = 5000; c.imps = 4 * (SHOW_COPIES + 1);
   c.firstRaid = c.raidInterval = 1e9;
   return c;
 }
@@ -924,13 +925,13 @@ function startShowcase() {
   RESEARCH.forEach(function (r) { unlocked[r.id] = 1; }); researchIdx = RESEARCH.length;
   mana = maxMana; explored.fill(1);
   var o = showcaseOrigin(), cw = SHOWCASE_MAP[0].length;
-  /* one of every creature in each copy, in the room SHOW_HOME gives it: 3 of each */
-  for (var k = 0; k < SHOW_COPIES; k++) {
+  /* SHOW_PER of every creature in each copy, in the room SHOW_HOME gives it */
+  for (var k = 0; k < SHOW_COPIES; k++) for (var j = 0; j < SHOW_PER; j++) {
     var cells = {};
     for (var y = 0; y < SHOWCASE_MAP.length; y++) for (var x = k * cw; x < (k + 1) * cw; x++) { var ch = showcaseChar(x, y); (cells[ch] = cells[ch] || []).push(idx(o[0] + x, o[1] + y)); }
     Object.keys(UT).filter(function (t) { return UT[t].side === "cr"; }).forEach(function (t, i) {
-      var home = cells[SHOW_HOME[t] || "6"] || cells["6"], n = home[(i * 7 + k * 5) % home.length];
-      var e = spawnUnit(t, tcx(n) + (Math.random() - 0.5) * 0.3, tcz(n) + (Math.random() - 0.5) * 0.3, 1 + k);
+      var home = cells[SHOW_HOME[t] || "6"] || cells["6"], n = home[(i * 7 + k * 5 + j * 11) % home.length];
+      var e = spawnUnit(t, tcx(n) + (Math.random() - 0.5) * 0.3, tcz(n) + (Math.random() - 0.5) * 0.3, 1 + k + j);
       e.hunger = 0; e.tired = 0; e.happy = 1;
     });
   }
