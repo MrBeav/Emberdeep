@@ -1648,7 +1648,8 @@ function cpBake(root) {
 var SC = {}, SC_FILES = ["nest_gnarl", "nest_cinderwisp", "nest_mothwitch", "nest_bonewarden", "nest_ashdrake", "nest_gravewight", "nest_cindermonk", "nest_straw",
   "firewood", "hide_rack", "coin_sack", "bar_stack", "door", "vent", "mine", "anvil", "brazier", "nest", "lectern", "deck", "deck_stone", "rail", "nugget", "gem",
   "hearth", "rhearth", "altar", "gate", "portal_stones", "trough", "dummy", "fence", "shackles", "hay", "bones", "obelisk", "shards",
-  "grave_a", "grave_b", "grave_c", "crypt", "temple_altar", "temple_pillar", "hen", "piglet", "feed_sacks", "ham_rack"];
+  "grave_a", "grave_b", "grave_c", "crypt", "temple_altar", "temple_pillar", "hen", "piglet", "feed_sacks", "ham_rack",
+  "bookcase_a", "bookcase_b", "bookcase_c", "book_pile", "reading_desk", "reading_stand", "candles"];
 var scLit = new THREE.MeshLambertMaterial({ vertexColors: true }), scGlow = new THREE.MeshBasicMaterial({ vertexColors: true });
 function scMerge(root) {
   var L = { lit: [], glow: [] }, out = {};
@@ -2088,7 +2089,7 @@ function animateCenterpieces(t) {
 var henGone = {}, henPig = {}, henList = [], flameList = [], troughs = [], dummies = [], denBits = [], treasBits = [], shrineBits = [], prisonFence = [], prisonBits = [];
 function buildRoomExtras() {
   var gH = MG.sph || (MG.sph = new THREE.SphereGeometry(1, 22, 16)), wood = lam(0x6a4a2c), woodD = lam(0x4a3420), straw = lam(0xd8b860), burlap = lam(0xa88a5a), grain = lam(0xc8a860), red = lam(0xa02a22), rope = lam(0x8a7050), white = lam(0xe8e0d0);
-  treasBits.forEach(function (b) { /* wall props (Sculta only): Treasury coin sacks and bar stacks, Feastery grain sacks and ham racks */
+  treasBits.forEach(function (b) { /* Sculta-only props (the shared list): Treasury coin sacks and bar stacks, Feastery grain sacks and ham racks, Library bookcases and clutter */
     var g = new THREE.Group(); g.position.set(b[0], 0, b[1]); g.rotation.y = b[3];
     if (scProp(g, b[2])) roomPropG.add(g);
   });
@@ -2146,6 +2147,9 @@ function buildRoomExtras() {
   });
 }
 function edgeDirs(n) { var x = n % W, y = (n / W) | 0, out = []; for (var d = 0; d < 4; d++) { var nx = x + DIRS[d][0], ny = y + DIRS[d][1]; if (!inb(nx, ny) || roomComp[ny * W + nx] !== roomComp[n]) out.push(d); } return out; }
+/* an animated flame at a point given in a Sculta model's own coordinates (x, y, z up; -y is the front), for a model
+   placed at (px, pz) and turned by ry */
+function scFlame(px, pz, ry, sx, sy, sz, size) { var c = Math.cos(ry), sn = Math.sin(ry), gz = -sy; flameList.push([px + sx * c + gz * sn, sz, pz - sx * sn + gz * c, size]); }
 function faceIn(d) { return Math.atan2(-DIRS[d][0], -DIRS[d][1]); }
 var roomPropG = new THREE.Group(); scene.add(roomPropG);
 var roomPropMerged = [];
@@ -2253,11 +2257,19 @@ function rebuildDecor() {
         }
         break;
       case R_LIB:
-        var shelves = 0;
+        /* with the Sculta models: three bookcase variants (sometimes a gap with books heaped on the floor instead), each nudged
+           and turned a touch, and the open floor scattered with desks, reading stands, book piles and candles at random spots */
+        var shelves = 0, libSc = !!SC.bookcase_a, libWall = -1;
         for (var sd = 0; sd < 4 && shelves < 2; sd++) {
           var sxn = x + DIRS[sd][0], syn = y + DIRS[sd][1], smn = syn * W + sxn;
           if (inb(sxn, syn) && roomComp[smn] === roomComp[n]) continue;
           if (inb(sxn, syn) && passable(smn) && hash(x, y, 30 + sd) < 0.35) continue;
+          if (libSc) {
+            var bj = hash(x, y, 44 + sd) - 0.5, bd = DIRS[sd];
+            if (hash(x, y, 40 + sd) < 0.1 && SC.book_pile) treasBits.push([cx + bd[0] * 0.26, cz + bd[1] * 0.26, "book_pile", faceIn(sd) + bj]);
+            else treasBits.push([cx + bd[0] * (0.37 + bj * 0.03) - bd[1] * bj * 0.05, cz + bd[1] * (0.37 + bj * 0.03) + bd[0] * bj * 0.05, ["bookcase_a", "bookcase_b", "bookcase_c"][Math.floor(hash(x, y, 48 + sd) * 2.999)], faceIn(sd) + bj * 0.1]);
+            shelves++; libWall = sd; continue;
+          }
           var along = DIRS[sd][1] !== 0, sx2 = cx + DIRS[sd][0] * 0.36, sz2 = cz + DIRS[sd][1] * 0.36;
           put(imShelf, csh++, sx2, 0, sz2, along ? 0.92 : 0.22, 1.0, along ? 0.22 : 0.92);
           for (var row = 0; row < 3; row++) for (var bk = 0; bk < 4; bk++) {
@@ -2268,7 +2280,21 @@ function rebuildDecor() {
           }
           shelves++;
         }
+        if (shelves && libWall >= 0 && !cpTiles[n] && hash(x, y, 49) < 0.3) { /* now and then a candle or a heap of books in front of the shelves */
+          var fw = DIRS[libWall], fs = (hash(x, y, 50) - 0.5) * 0.4, fx = cx - fw[0] * 0.02 - fw[1] * fs, fz = cz - fw[1] * 0.02 + fw[0] * fs;
+          if (hash(x, y, 51) < 0.5) treasBits.push([fx, fz, "book_pile", rot]);
+          else { treasBits.push([fx, fz, "candles", rot]); scFlame(fx, fz, rot, 0.05, 0.03, 0.305, 0.032); scFlame(fx, fz, rot, -0.06, 0.04, 0.215, 0.03); scFlame(fx, fz, rot, 0, -0.07, 0.145, 0.028); }
+        }
         if (shelves) break;
+        if (libSc) {
+          if (cpTiles[n]) break; /* the Library's centerpiece hardly spills past its own tile */
+          var lh = hash(x, y, 45), lox = (hash(x, y, 46) - 0.5) * 0.36, loz = (hash(x, y, 47) - 0.5) * 0.36;
+          if (lh < 0.14) { treasBits.push([cx + lox * 0.4, cz + loz * 0.4, "reading_desk", rot]); scFlame(cx + lox * 0.4, cz + loz * 0.4, rot, 0.17, 0.07, 0.465, 0.03); }
+          else if (lh < 0.26) treasBits.push([cx + lox, cz + loz, "reading_stand", rot]);
+          else if (lh < 0.46) treasBits.push([cx + lox, cz + loz, "book_pile", rot]);
+          else if (lh < 0.6) { treasBits.push([cx + lox, cz + loz, "candles", rot]); scFlame(cx + lox, cz + loz, rot, 0.05, 0.03, 0.305, 0.032); scFlame(cx + lox, cz + loz, rot, -0.06, 0.04, 0.215, 0.03); scFlame(cx + lox, cz + loz, rot, 0, -0.07, 0.145, 0.028); }
+          break;
+        }
         if ((x * 3 + y) % 4 === 0) {
           put(imLectern, cle++, cx, 0, cz, 0.24, 0.42, 0.18, rot);
           put(imBook, cbo, cx, 0.42, cz, 0.3, 0.04, 0.22, rot); tint(imBook, cbo, 0.36, 0.16, 0.32); cbo++;
