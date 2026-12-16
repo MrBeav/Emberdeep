@@ -174,6 +174,27 @@ div.card { cursor: default; }
 .stats dt { font: 600 12px/1 var(--font-ui); letter-spacing: .09em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
 .stats dd { margin: 0; font: 700 22px/1 var(--font-ui); font-variant-numeric: tabular-nums; }
 #help { z-index: 12; } #confirm { z-index: 13; }
+#viewer { position: fixed; inset: 0; z-index: 12; pointer-events: none; color: var(--fg); font-family: var(--font-ui); }
+#viewer[hidden] { display: none; }
+.vw-stage { position: absolute; inset: 0; pointer-events: auto; touch-action: none; cursor: grab; }
+.vw-stage:active { cursor: grabbing; }
+.vw-top { position: absolute; left: 0; right: 0; top: 0; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: calc(12px + env(safe-area-inset-top)) 16px 28px; background: linear-gradient(rgba(6,4,3,.88), rgba(6,4,3,0)); }
+.vw-top > * { pointer-events: auto; }
+.vw-top h2 { margin: 0; font: 400 34px/1.05 var(--font-display); color: var(--ember); }
+.vw-top p { margin: 4px 0 0; color: var(--muted); font-size: 15px; }
+#vwTech { font-size: 14px; color: #c8b39d; }
+.vw-nav { position: absolute; top: 40%; width: 48px; height: 72px; border-radius: 10px; background: rgba(20,13,10,.7); border: 1px solid var(--line); color: var(--fg); font: 400 40px/1 var(--font-ui); cursor: pointer; pointer-events: auto; }
+.vw-nav.prev { left: 10px; } .vw-nav.next { right: 10px; }
+.vw-panel { position: absolute; left: 0; right: 0; bottom: 0; display: grid; gap: 8px; padding: 28px 12px calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(rgba(6,4,3,0), rgba(6,4,3,.92) 34px); pointer-events: auto; }
+.vw-row { display: flex; gap: 6px; align-items: center; overflow-x: auto; scrollbar-width: none; min-width: 0; }
+.vw-row::-webkit-scrollbar { display: none; }
+.vw-chip { flex: none; height: 44px; padding: 0 14px; border-radius: 7px; background: var(--panel-2); border: 1px solid var(--line); color: var(--muted); font: 600 15px/1 var(--font-ui); cursor: pointer; }
+.vw-chip[aria-pressed="true"] { background: var(--ember); color: var(--ember-deep); border-color: var(--ember); }
+.vw-chip.hero[aria-pressed="true"] { background: var(--hero); border-color: var(--hero); }
+.vw-chip:disabled { opacity: .4; cursor: default; }
+.vw-chip:focus-visible, .vw-nav:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.vw-lbl { flex: none; color: var(--muted); font-size: 13px; padding: 0 4px 0 2px; }
+.vw-sep { flex: none; width: 1px; height: 26px; background: var(--line); margin: 0 4px; }
 #menuOv { z-index: 11; background: radial-gradient(ellipse at 50% 35%, rgba(60,22,8,.45), rgba(6,4,3,.9) 70%); }
 #menuSheet { background: rgba(23,16,13,.94); }
 .menu-title { margin: 0; text-align: center; font: 700 clamp(58px, 13vw, 96px)/0.9 var(--font-display); color: var(--ember); text-shadow: 0 0 34px rgba(255,110,30,.35); }
@@ -396,6 +417,16 @@ body.possessing #dock, body.possessing #handTray, body.possessing .objective { d
     </div>
   </div>
 
+  <div id="viewer" hidden role="dialog" aria-label="Creature viewer">
+    <div class="vw-stage" id="vwStage"></div>
+    <div class="vw-top"><div><h2 id="vwName">Creature viewer</h2><p id="vwInfo"></p><p id="vwTech"></p></div><button class="btn-sec" id="vwClose">Close</button></div>
+    <button class="vw-nav prev" id="vwPrev" aria-label="Previous model">&#8249;</button><button class="vw-nav next" id="vwNext" aria-label="Next model">&#8250;</button>
+    <div class="vw-panel">
+      <div class="vw-row" id="vwList"></div>
+      <div class="vw-row" id="vwOpts"></div>
+      <div class="vw-row" id="vwActs"></div>
+    </div>
+  </div>
   <div id="menuOv" class="overlay" hidden><div class="sheet" id="menuSheet" role="dialog" aria-modal="true" aria-label="Menu"></div></div>
   <div id="loading">Emberdeep</div>
 </div>
@@ -4452,6 +4483,7 @@ function resize() {
   vw = Math.max(1, cv.clientWidth); vh = Math.max(1, cv.clientHeight); aspect = vw / vh;
   renderer.setSize(vw, vh, false); camera.aspect = aspect; camera.updateProjectionMatrix();
   if (GFX.composer) { GFX.composer.setPixelRatio(renderer.getPixelRatio()); GFX.composer.setSize(vw, vh); }
+  if (VW) { VW.cam.aspect = aspect; VW.cam.updateProjectionMatrix(); }
 }
 
 /* =========================================================
@@ -4964,9 +4996,13 @@ cv.addEventListener("contextmenu", function (ev) { ev.preventDefault(); });
 cv.addEventListener("wheel", function (ev) { ev.preventDefault(); cam.distT = clamp(cam.distT * (1 + Math.sign(ev.deltaY) * 0.12), 7, 34); }, { passive: false });
 
 var keys = {};
-function overlayOpen() { return !$("logOv").hidden || !$("help").hidden || !$("confirm").hidden || !$("end").hidden || !$("menuOv").hidden; }
+function overlayOpen() { return (VW && VW.open) || !$("logOv").hidden || !$("help").hidden || !$("confirm").hidden || !$("end").hidden || !$("menuOv").hidden; }
 window.addEventListener("keydown", function (ev) {
   if (ev.ctrlKey || ev.metaKey) return;
+  if (VW && VW.open) {
+    if (ev.key === "Escape") vwClose(); else if (ev.key === "ArrowLeft") vwStep(-1); else if (ev.key === "ArrowRight") vwStep(1); else if (ev.key === " ") { VW.spin = !VW.spin; vwUi(); ev.preventDefault(); }
+    return;
+  }
   if (overlayOpen()) {
     if (ev.key === "Escape") { if (!$("logOv").hidden) closeLog(); else if (!$("help").hidden) closeHelp(); else if (!$("confirm").hidden) $("confirm").hidden = true; else if (screenName === "pause") hideMenu(); }
     return;
@@ -5389,6 +5425,7 @@ function setUltra(on) {
   if (on) buildComposer();
 }
 function gfxRender(dt) {
+  if (VW && VW.open) { vwTick(dt); renderer.render(VW.scene, VW.cam); return; }
   if (GFX.ultra) {
     /* keep the shadow box centred on what the camera looks at, sized to the zoom */
     var r = cam.dist * 0.9 + 6, sc = sun.shadow.camera;
@@ -5490,6 +5527,135 @@ function segHtml(group, cur, items, act) {
 }
 function field(label, html) { return '<div class="field"><span>' + label + "</span>" + html + "</div>"; }
 function statsHtml(list) { return '<dl class="stats">' + list.map(function (s) { return "<div><dt>" + s[0] + "</dt><dd>" + s[1] + "</dd></div>"; }).join("") + "</dl>"; }
+/* =========================================================
+   Creature viewer (main menu). Shows every unit with the sculpted (GLB) or built-in model,
+   plays each animation, and lists triangle and draw-call counts. Drag to turn, pinch or
+   wheel to zoom, double-tap to reset. It draws its own small scene with the main renderer,
+   so it adds no second WebGL context.
+   ========================================================= */
+var VW = { open: false, list: [], i: 0, style: "model", act: "idle", spin: true, obj: null, yaw: 0.5, pitch: 0.18, dist: 3, distT: 3, fit: 1, cy: 0.5, hold: 0, ptrs: {}, pinch: 0, lastTap: 0, fallback: false };
+VW.scene = new THREE.Scene(); VW.scene.background = new THREE.Color(0x0d0907);
+VW.cam = new THREE.PerspectiveCamera(35, 1, 0.02, 60);
+VW.scene.add(new THREE.HemisphereLight(0xe6d2bc, 0x1a120e, 0.75));
+(function () {
+  var key = new THREE.DirectionalLight(0xffe2c0, 0.95); key.position.set(-2, 3, 2.5); VW.scene.add(key);
+  var rim = new THREE.DirectionalLight(0x9fc8ff, 0.55); rim.position.set(2, 2, -3); VW.scene.add(rim);
+  var fire = new THREE.PointLight(0xff7a2f, 0.8, 4, 1.6); fire.position.set(0.8, 0.4, 1); VW.scene.add(fire);
+  var ft = mkTex(256, function (c, s) { var g = c.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2); g.addColorStop(0, "#5a3a26"); g.addColorStop(0.6, "#2a1a12"); g.addColorStop(1, "rgba(13,9,7,1)"); c.fillStyle = g; c.fillRect(0, 0, s, s); });
+  var floor = VW.floor = new THREE.Mesh(new THREE.CircleGeometry(1.6, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: ft })); VW.scene.add(floor);
+  var ring = VW.ring = new THREE.Mesh(gTorus, bas(0xff7a2f, true)); ring.rotation.x = Math.PI / 2; ring.scale.set(0.62, 0.62, 0.2); ring.position.y = 0.005; VW.scene.add(ring);
+})();
+var VW_ACTS = [["idle", "Idle"], ["walk", "Walk"], ["attack", "Attack"], ["special", "Special"], ["work", "Work"], ["dig", "Dig"], ["claim", "Claim"], ["fortify", "Fortify"], ["lie", "Death / sleep"]];
+var VW_ONCE = { attack: 1, special: 1, lie: 1 };
+function vwTypes() { var a = []; for (var k in UT) a.push(k); return a; }
+function vwHasModel(t) { return !!MODELS.chars[t]; }
+function vwBuild() {
+  var t = VW.list[VW.i], M = MODELS.chars[t], g = null;
+  VW.fallback = false;
+  if (VW.style === "model") {
+    if (M) { try { g = M.cr ? buildCreatureModel(M) : buildFromModel(t); } catch (e) { g = null; } }
+    if (!g) VW.fallback = true;
+  }
+  if (!g) g = makeUnit(t);
+  g.scale.setScalar(UT[t].scale || 1);
+  if (g.userData.carry) g.userData.carry.visible = false;
+  if (VW.obj) VW.scene.remove(VW.obj);
+  VW.obj = g; VW.scene.add(g); g.rotation.y = 0;
+  /* frame it: height from the bounding box, ignoring the flat shadow disc */
+  g.updateMatrixWorld(true);
+  var box = new THREE.Box3().setFromObject(g), h = Math.max(0.2, box.max.y), w = Math.max(box.max.x - box.min.x, box.max.z - box.min.z, 0.2);
+  VW.fit = Math.max(h, w * 0.8); VW.cy = h * 0.5; VW.distT = VW.dist = vwFitDist();
+  var rs = Math.max(0.35, w * 0.75); VW.ring.scale.set(rs, rs, 0.2 * VW.fit); VW.floor.scale.setScalar(rs * 2);
+  if (g.userData.acts && !g.userData.acts[VW.act]) VW.act = "idle";
+  if (!g.userData.acts && ["idle", "walk", "attack", "work"].indexOf(VW.act) < 0) VW.act = "idle";
+  VW.hold = 0; vwPlay(); vwUi();
+}
+/* pull back on narrow (portrait phone) screens so the model fits the width as well */
+function vwFitDist() { return VW.fit * 3.4 * Math.max(1, 0.95 / (VW.cam.aspect || 1)); }
+function vwPlay() { var ud = VW.obj && VW.obj.userData; if (ud && ud.acts) { ud.cur = ""; for (var k in ud.acts) ud.acts[k].stop(); playAct(ud, VW.act); } VW.hold = 0; VW.t = 0; }
+function vwUi() {
+  var t = VW.list[VW.i], U = UT[t], ud = VW.obj ? VW.obj.userData : {}, tc = VW.obj ? triCount(VW.obj) : { tris: 0, draws: 0 };
+  $("vwName").textContent = U.name;
+  var role = U.side === "hero" ? "Hero" : U.side === "imp" ? "Worker" : "Creature";
+  $("vwInfo").textContent = role + " · " + U.hp + " health · " + U.dmg + " damage · speed " + U.speed + (U.range ? " · range " + U.range : "");
+  var src = VW.style === "model" && !VW.fallback ? (MODELS.chars[t].cfg.file + ".glb, sculpted") : "Built-in classic model" + (VW.fallback ? (MODELS.loaded < MODELS.total ? " (sculpted model still loading)" : " (no sculpted model)") : "");
+  $("vwTech").textContent = src + " · " + Math.round(tc.tris).toLocaleString() + " triangles · " + tc.draws + " draw calls";
+  $("vwList").innerHTML = VW.list.map(function (k, i) { return '<button class="vw-chip' + (UT[k].side === "hero" ? " hero" : "") + '" data-vw="pick" data-i="' + i + '" aria-pressed="' + (i === VW.i) + '">' + UT[k].name + "</button>"; }).join("");
+  $("vwOpts").innerHTML = '<span class="vw-lbl">Model</span>' +
+    '<button class="vw-chip" data-vw="style" data-v="model" aria-pressed="' + (VW.style === "model") + '"' + (vwHasModel(t) ? "" : " disabled") + '>Sculpted</button>' +
+    '<button class="vw-chip" data-vw="style" data-v="classic" aria-pressed="' + (VW.style === "classic") + '">Classic</button><span class="vw-sep"></span>' +
+    '<button class="vw-chip" data-vw="spin" aria-pressed="' + VW.spin + '">Auto-turn</button>' +
+    '<button class="vw-chip" data-vw="reset" aria-pressed="false">Reset view</button>';
+  var acts = ud.acts ? VW_ACTS.filter(function (a) { return ud.acts[a[0]]; }) : VW_ACTS.filter(function (a) { return ["idle", "walk", "attack", "work"].indexOf(a[0]) >= 0; });
+  $("vwActs").innerHTML = '<span class="vw-lbl">Animation</span>' + acts.map(function (a) {
+    var lbl = a[0] === "special" && MODELS.chars[t] && MODELS.chars[t].cfg.special ? MODELS.chars[t].cfg.special.replace(/([a-z])([A-Z])/g, "$1 $2") : a[1];
+    return '<button class="vw-chip" data-vw="act" data-v="' + a[0] + '" aria-pressed="' + (VW.act === a[0]) + '">' + lbl + "</button>";
+  }).join("");
+  var on = $("vwList").querySelector('[aria-pressed="true"]'); if (on && on.scrollIntoView) try { on.scrollIntoView({ block: "nearest", inline: "nearest" }); } catch (e) {}
+}
+function vwStep(d) { VW.i = (VW.i + d + VW.list.length) % VW.list.length; vwBuild(); }
+function vwOpen() {
+  VW.list = vwTypes(); VW.open = true; $("viewer").hidden = false; tooltipEl.hidden = true;
+  resize(); vwBuild();
+  try { $("vwClose").focus({ preventScroll: true }); } catch (e) {}
+}
+function vwClose() { VW.open = false; $("viewer").hidden = true; if (VW.obj) { VW.scene.remove(VW.obj); VW.obj = null; } showScreen("main"); }
+function vwTick(dt) {
+  var g = VW.obj; if (!g) return;
+  /* a sculpted model that finished loading after the viewer opened replaces the fallback */
+  if (VW.fallback && VW.style === "model" && vwHasModel(VW.list[VW.i])) { vwBuild(); g = VW.obj; }
+  VW.t = (VW.t || 0) + dt;
+  var ud = g.userData;
+  if (VW.spin && !Object.keys(VW.ptrs).length) g.rotation.y += dt * 0.5;
+  if (ud.mixer) {
+    ud.mixer.update(dt);
+    var a = ud.acts[VW.act];
+    if (a && VW_ONCE[VW.act] && !a.isRunning()) { VW.hold += dt; if (VW.hold > 0.9) vwPlay(); }
+  } else {
+    /* classic models: the same procedural motion the game uses */
+    var tt = VW.t, mv = VW.act === "walk", dr = ud.drakeWings;
+    g.position.y = mv ? Math.abs(Math.sin(tt * 8)) * 0.03 : 0;
+    if (ud.weapon) ud.weapon.rotation.x = VW.act === "attack" ? (dr ? -Math.sin((tt * 1.6 % 1) * Math.PI) * 0.5 : Math.sin((tt * 1.6 % 1) * Math.PI) * 1.3) : VW.act === "work" ? 0.4 + Math.sin(tt * 4.4) * 0.9 : dr ? 0 : 0.15 + (mv ? Math.sin(tt * 8) * 0.2 : 0);
+    if (ud.orbit) ud.orbit.rotation.y = tt * 3;
+    if (ud.wl) { var fl = dr ? Math.sin(tt * (mv ? 9 : 3)) * 0.5 : Math.sin(tt * (mv ? 14 : 4)) * 0.5; if (dr) { ud.wl.rotation.z = 0.2 + fl; ud.wr.rotation.z = -0.2 - fl; } else { ud.wl.rotation.y = -0.4 - fl; ud.wr.rotation.y = 0.4 + fl; } }
+  }
+  VW.dist += (VW.distT - VW.dist) * Math.min(1, dt * 10);
+  var cp = Math.cos(VW.pitch), c = VW.cam;
+  c.position.set(Math.sin(VW.yaw) * cp * VW.dist, VW.cy + Math.sin(VW.pitch) * VW.dist, Math.cos(VW.yaw) * cp * VW.dist);
+  c.lookAt(0, VW.cy - VW.fit * 0.22, 0);
+}
+(function () {
+  var st = $("vwStage");
+  function pts() { var a = []; for (var k in VW.ptrs) a.push(VW.ptrs[k]); return a; }
+  st.addEventListener("pointerdown", function (e) {
+    try { st.setPointerCapture(e.pointerId); } catch (er) {}
+    VW.ptrs[e.pointerId] = { x: e.clientX, y: e.clientY };
+    var p = pts(); if (p.length === 2) VW.pinch = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y);
+    var now = performance.now(); if (p.length === 1 && now - VW.lastTap < 300) { VW.yaw = 0.5; VW.pitch = 0.18; VW.distT = vwFitDist(); if (VW.obj) VW.obj.rotation.y = 0; } VW.lastTap = now;
+  });
+  st.addEventListener("pointermove", function (e) {
+    var o = VW.ptrs[e.pointerId]; if (!o) return;
+    var p = pts();
+    if (p.length === 1) { VW.yaw -= (e.clientX - o.x) * 0.008; VW.pitch = clamp(VW.pitch + (e.clientY - o.y) * 0.006, -0.25, 1.3); }
+    o.x = e.clientX; o.y = e.clientY;
+    if (p.length === 2) { var d = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y); if (VW.pinch > 0) VW.distT = clamp(VW.distT * VW.pinch / d, VW.fit * 1.2, VW.fit * 8); VW.pinch = d; }
+  });
+  function up(e) { delete VW.ptrs[e.pointerId]; if (pts().length < 2) VW.pinch = 0; }
+  st.addEventListener("pointerup", up); st.addEventListener("pointercancel", up);
+  st.addEventListener("wheel", function (e) { e.preventDefault(); VW.distT = clamp(VW.distT * (e.deltaY > 0 ? 1.12 : 0.89), VW.fit * 1.2, VW.fit * 8); }, { passive: false });
+  $("vwClose").addEventListener("click", vwClose);
+  $("vwPrev").addEventListener("click", function () { vwStep(-1); });
+  $("vwNext").addEventListener("click", function () { vwStep(1); });
+  $("viewer").addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-vw]"); if (!b || b.disabled) return;
+    var k = b.getAttribute("data-vw"), v = b.getAttribute("data-v");
+    if (k === "pick") { VW.i = +b.getAttribute("data-i"); vwBuild(); }
+    else if (k === "style") { VW.style = v; vwBuild(); }
+    else if (k === "act") { VW.act = v; vwPlay(); vwUi(); }
+    else if (k === "spin") { VW.spin = !VW.spin; vwUi(); }
+    else if (k === "reset") { VW.yaw = 0.5; VW.pitch = 0.18; VW.distT = vwFitDist(); if (VW.obj) VW.obj.rotation.y = 0; }
+  });
+})();
 var SCREENS = {
   main: function () {
     var cl = continueLabel();
@@ -5498,6 +5664,7 @@ var SCREENS = {
       '<button class="mbtn' + (cl ? "" : " primary") + '" data-act="campaign">Campaign<small>Roguelite runs</small></button>' +
       '<button class="mbtn" data-act="skirmish">Skirmish<small>One dungeon, your rules</small></button>' +
       '<button class="mbtn" data-act="tutorial">Tutorial<small>Learn the basics step by step</small></button>' +
+      '<button class="mbtn" data-act="viewer">Creature viewer<small>Models and animations</small></button>' +
       (anySlots() ? '<button class="mbtn" data-act="slots" data-arg="load">Load game<small>' + slotCount() + ' saved</small></button>' : "") +
       '<button class="mbtn" data-act="multiplayer">Multiplayer<small>Planned</small></button>' +
       '<button class="mbtn" data-act="options">Options</button>' +
@@ -5658,6 +5825,7 @@ var ACTS = {
     hideMenu(); newGame(777); toast("Follow the steps in the objective box. Tap it to move the view to where you need to look.", "good");
   },
   multiplayer: function () { showScreen("multiplayer"); },
+  viewer: function () { hideMenu(); vwOpen(); },
   options: function () { showScreen("options"); },
   help: function () { openHelp(); },
   resume: function () { hideMenu(); },

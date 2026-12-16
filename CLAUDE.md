@@ -115,6 +115,18 @@ These notes hand the project over from a long claude.ai chat, so a new session c
   - `__ed.killAltar()` destroys the altar through the normal win path. (`__ed.win()` ends the game at once, so it skips the blast.)
   - `__ed.where("lava" | "water" | "altar" | "gate", x, z)` finds the nearest such tile.
 
+## Creature viewer
+- Main menu > Creature viewer (`VW`, `vwOpen`, `vwBuild`, `vwTick`, `vwUi`), listed after Tutorial.
+- It shows every type in `UT`, both creatures and heroes:
+  - Sculpted (GLB) or Classic (`BUILD`), whatever the Options setting is.
+  - Every animation clip the model has. One-shot clips replay on a loop.
+  - Triangle and draw-call counts.
+- Controls:
+  - Drag to turn, pinch or wheel to zoom, double-tap to reset.
+  - The arrow buttons or the arrow keys step through the models, and Escape closes it.
+- It renders its own small `VW.scene` with the main renderer (`gfxRender` hands over while it is open), so there's no second WebGL context.
+- New unit types show up automatically. New clip keys need adding to `VW_ACTS`.
+
 ## Testing
 - Serve the repo with `python3 -m http.server 8765`, then:
   - `node tools/test/smoke.js`: plays a skirmish with every creature, saves `smoke.png`, and exits 1 if there are page errors.
