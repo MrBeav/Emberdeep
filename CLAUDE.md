@@ -114,6 +114,7 @@ These notes hand the project over from a long claude.ai chat, so a new session c
 - Small rooms (under 8 tiles) no longer get the marker post with a coloured diamond (`imCenter`, `imEmblem`); the owner asked for it to go.
 - Room-by-room upgrades (the owner's current plan, one room at a time):
   - **Treasury** (done): the centerpiece is a coin hoard with an open chest, gold bars and a goblet. Its `hoard` group scales from 0.3 to 1 with the room's fill (`cpComp` passes the room's tiles; the `hoard` anim in `animateCenterpieces`). Wall tiles get `coin_sack` and `bar_stack` props (`treasBits`). The Showcase starts with its Treasury full.
+  - **Den** (done): every creature type has its own nest model (`nest_<type>.glb`, `buildNest` falls back to `nest_straw`), and `scApply` swaps nests already placed. Nests on the centerpiece tile are hidden (`cpTiles`, reset in `rebuildFloors`). The camp has a roasting spit. Wall tiles get `firewood` and `hide_rack` props (denBits type 0). Showcase creatures spawn with `claimNest` so the Den fills up.
 - `node tools/test/rooms.js outdir [dist]` tours the Showcase and screenshots every room (`__ed.rooms()` lists them).
 - `node tools/test/props.js outdir` screenshots every one of them in a real game, including bridges on Waterways and Lava fields.
 

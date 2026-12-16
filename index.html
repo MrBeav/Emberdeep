@@ -932,7 +932,7 @@ function startShowcase() {
     Object.keys(UT).filter(function (t) { return UT[t].side === "cr"; }).forEach(function (t, i) {
       var home = cells[SHOW_HOME[t] || "6"] || cells["6"], n = home[(i * 7 + k * 5 + j * 11) % home.length];
       var e = spawnUnit(t, tcx(n) + (Math.random() - 0.5) * 0.3, tcz(n) + (Math.random() - 0.5) * 0.3, 1 + k + j);
-      e.hunger = 0; e.tired = 0; e.happy = 1;
+      e.hunger = 0; e.tired = 0; e.happy = 1; e.claimNest = true; /* so each one builds its nest in the Den */
     });
   }
   rebuildTrapList(); recount(); updateVision();
@@ -1482,7 +1482,7 @@ CP_FILES[R_LIB] = "library"; CP_FILES[R_TREAS] = "treasury"; CP_FILES[R_LAIR] = 
 CP_FILES[R_TRAIN] = "training"; CP_FILES[R_WORK] = "workshop"; CP_FILES[R_PRISON] = "prison"; CP_FILES[R_SHRINE] = "shrine";
 CP_LIGHT[R_LIB] = [0xb98cff, 1.1, 1.8, 1.4]; CP_LIGHT[R_TREAS] = [0xffc14a, 0, 1.4, 1.6]; CP_LIGHT[R_LAIR] = [0xff8a2a, 1.1, 1.6, 0.8];
 CP_LIGHT[R_WORK] = [0xff7a2f, 1.0, 1.5, 0.6]; CP_LIGHT[R_SHRINE] = [0xff6a1a, 1.3, 2.0, 1.2];
-var cpComp = null; /* the tiles of the room whose centerpiece is being built */
+var cpComp = null, cpTiles = {}; /* the tiles of the room whose centerpiece is being built */
 var CP_ANIM = { hoard: ["hoard"], spin: ["spiny", 0.8], spinr: ["spiny", -0.5], spinz: ["spinz", 1], bob: ["bob"], flick: ["flick", 0], flick2: ["flick", 1] };
 var WEAPON_PARTS = ["1H_Sword_Offhand", "Badge_Shield", "Rectangle_Shield", "Round_Shield", "Spike_Shield", "1H_Sword", "2H_Sword", "Spellbook", "Spellbook_open", "1H_Wand", "2H_Staff",
   "Knife_Offhand", "1H_Crossbow", "2H_Crossbow", "Knife", "Throwable", "1H_Axe_Offhand", "Barbarian_Round_Shield", "1H_Axe", "2H_Axe", "Mug"];
@@ -1643,7 +1643,8 @@ function cpBake(root) {
    - structures (both fires, the Sun Altar, the heroes' gate, portal stones): scStatic hides the old parts and adds the model.
    - room props (buildRoomExtras, rebuildRoomProps): scProp adds the model; bakeRoomProps merges them all into two draw calls.
    Until a file loads, the built-in shapes are used. */
-var SC = {}, SC_FILES = ["coin_sack", "bar_stack", "door", "vent", "mine", "anvil", "brazier", "nest", "lectern", "deck", "deck_stone", "rail", "nugget", "gem",
+var SC = {}, SC_FILES = ["nest_gnarl", "nest_cinderwisp", "nest_mothwitch", "nest_bonewarden", "nest_ashdrake", "nest_gravewight", "nest_cindermonk", "nest_straw",
+  "firewood", "hide_rack", "coin_sack", "bar_stack", "door", "vent", "mine", "anvil", "brazier", "nest", "lectern", "deck", "deck_stone", "rail", "nugget", "gem",
   "hearth", "rhearth", "altar", "gate", "portal_stones", "trough", "dummy", "fence", "shackles", "hay", "bones", "obelisk", "shards",
   "grave_a", "grave_b", "grave_c", "crypt", "temple_altar", "temple_pillar"];
 var scLit = new THREE.MeshLambertMaterial({ vertexColors: true }), scGlow = new THREE.MeshBasicMaterial({ vertexColors: true });
@@ -1694,6 +1695,10 @@ function scApply(k) {
   if (k === "altar") scStatic(altarG, k, altarG.userData.base, new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x4a4436 }));
   if (k === "gate") scStatic(gateG, k, gateG.userData.base, new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x2a2620 }));
   if (k === "portal_stones") portals.forEach(scPortal);
+  if (k.indexOf("nest_") === 0) for (var nk in nests) { /* swap nests built before this model loaded */
+    var ne = entById[nests[nk].id], og = nests[nk].g; if (!ne || og.userData.sc === (SC["nest_" + ne.type] ? "nest_" + ne.type : "nest_straw")) continue;
+    var ng = buildNest(ne.type); ng.position.copy(og.position); ng.rotation.copy(og.rotation); ng.visible = og.visible; scene.remove(og); scene.add(ng); nests[nk].g = ng;
+  }
   floorDirty = decorDirty = true;
 }
 function loadScModels(loader) {
@@ -1963,7 +1968,7 @@ function rebuildFloors() {
   }
   fin(imFloor, cf); fin(imEmber, ce); fin(imLava, cl); fin(imWater, cw); fin(imDeck, cdk); fin(imDeckS, cdks); fin(imRail, crl); fin(imRoomFloor, crf); fin(imTrim, ctr); for (var rfk in roomFloorMeshes) fin(roomFloorMeshes[rfk], rfCount[rfk] || 0);
   fogMul = 1; var cc2 = 0;
-  clearCenterpieces();
+  clearCenterpieces(); cpTiles = {};
   for (var i = 0; i < compTiles.length && cc2 < 64; i++) {
     var lst = compTiles[i]; if (lst.length < MIN_ROOM) continue;
     var sx = 0, sz = 0; lst.forEach(function (t) { sx += tcx(t); sz += tcz(t); });
@@ -1971,10 +1976,11 @@ function rebuildFloors() {
     var best = lst[0], bd = 1e9; lst.forEach(function (t) { var dd = Math.hypot(tcx(t) - sx, tcz(t) - sz); if (dd < bd) { bd = dd; best = t; } });
     var col = ROOMS[room[best]].col, tier = roomTier(best);
     cpComp = lst;
-    if (tier >= 2) buildCenterpiece(room[best], tier, tcx(best), tcz(best));
+    if (tier >= 2) { buildCenterpiece(room[best], tier, tcx(best), tcz(best)); cpTiles[best] = 1; }
     /* smaller rooms used to get a marker post with a coloured diamond (imCenter, imEmblem); the owner asked for it to go */
   }
   fin(imCenter, cc2); fin(imEmblem, cc2);
+  for (var nk in nests) nests[nk].g.visible = !cpTiles[nk]; /* a nest on a centerpiece's tile would sit inside it */
 }
 var centerG = new THREE.Group(), centerAnims = [], centerLights = [];
 scene.add(centerG);
@@ -2093,6 +2099,7 @@ function buildRoomExtras() {
   var hay = lam(0xc8a050), hayD = lam(0xa07c38), bone = lam(0xe6dfcc), iron = lam(0x3a3a3e), ironL = lam(0x5a5a60), obs = lam(0x221a1c), emb = bas(0xff7a2a), stoneS = lam(0x4a4244);
   denBits.forEach(function (b) {
     var g = new THREE.Group(); g.position.set(b[0], 0, b[1]); g.rotation.y = b[3];
+    if (b[2] === 0 && scProp(g, b[4])) { roomPropG.add(g); return; } /* wall props: firewood or a hide rack */
     if (scProp(g, b[2] === 0 ? "hay" : "bones")) { roomPropG.add(g); return; }
     if (b[2] === 0) { P(g, gH, hay, 0.24, 0.1, 0.2, 0, 0.02, 0); P(g, gH, hayD, 0.16, 0.08, 0.14, 0.08, 0.06, 0.04); for (var k = 0; k < 6; k++) P(g, gCyl, hay, 0.006, 0.18, 0.006, (k - 2.5) * 0.06, 0.1, 0.1, 1.3, k, 0); }
     else { P(g, gCyl, bone, 0.015, 0.16, 0.015, 0, 0.015, 0, Math.PI / 2, 0.4, 0); P(g, gH, bone, 0.025, 0.02, 0.025, 0.07, 0.015, 0.03); P(g, gH, bone, 0.025, 0.02, 0.025, -0.07, 0.015, -0.03); }
@@ -2216,7 +2223,7 @@ function rebuildDecor() {
         break;
       case R_LAIR:
         var le = edgeDirs(n);
-        if (le.length && (x * 2 + y) % 3 === 0) denBits.push([cx + DIRS[le[0]][0] * 0.3, cz + DIRS[le[0]][1] * 0.3, 0, rot]);
+        if (le.length && (x * 2 + y) % 3 === 0) denBits.push([cx + DIRS[le[0]][0] * 0.3, cz + DIRS[le[0]][1] * 0.3, 0, faceIn(le[0]), hash(x, y, 84) < 0.5 ? "firewood" : "hide_rack"]);
         else if (!le.length && hash(x, y, 75) < 0.18) denBits.push([cx + (hash(x, y, 76) - 0.5) * 0.5, cz + (hash(x, y, 77) - 0.5) * 0.5, 1, rot]);
         break;
       case R_HATCH:
@@ -3380,6 +3387,8 @@ function releaseJob(e) { if (e.job >= 0 && reserved[e.job] === e.id) reserved[e.
 function releaseWork(e) { if (e.work >= 0 && workRes[e.work] === e.id) workRes[e.work] = 0; e.work = -1; }
 var nests = {};
 function buildNest(type) {
+  var sk = SC["nest_" + type] ? "nest_" + type : "nest_straw";
+  if (SC[sk]) { var sg = new THREE.Group(); scAdd(sg, SC[sk]); sg.userData.sc = sk; return sg; } /* Sculta nests, one per creature type */
   var g = new THREE.Group(), gH = MG.sph || (MG.sph = new THREE.SphereGeometry(1, 22, 16)), stone = lam(0x6a625a), stoneD = lam(0x4a443e), bone = lam(0xe6dfcc), r = Math.random;
   if (type === "gnarl") {
     for (var i = 0; i < 9; i++) { var a = i / 9 * TAU; P(g, gH, i % 2 ? stone : stoneD, 0.09, 0.07, 0.08, Math.cos(a) * 0.34, 0.03, Math.sin(a) * 0.34, r(), a, 0); }
@@ -3432,7 +3441,7 @@ function buildNest(type) {
 function setNest(n, e) {
   var cur = nests[n];
   if (cur && (!e || cur.id !== e.id)) { scene.remove(cur.g); delete nests[n]; cur = null; }
-  if (e && !cur) { var g = buildNest(e.type); g.position.set(tcx(n), 0, tcz(n)); g.rotation.y = Math.floor(hash(n, 3, 5) * 4) * Math.PI / 2; scene.add(g); nests[n] = { id: e.id, g: g }; burst(tcx(n), 0.3, tcz(n), 6, 0xd8c8a0, 1); }
+  if (e && !cur) { var g = buildNest(e.type); g.position.set(tcx(n), 0, tcz(n)); g.rotation.y = Math.floor(hash(n, 3, 5) * 4) * Math.PI / 2; g.visible = !cpTiles[n]; scene.add(g); nests[n] = { id: e.id, g: g }; burst(tcx(n), 0.3, tcz(n), 6, 0xd8c8a0, 1); }
 }
 function syncNests() {
   for (var k in nests) { var n = +k, b = entById[nests[k].id]; if (!b || b.dead || b.bed !== n || bedOwner[n] !== b.id || room[n] !== R_LAIR) setNest(n, null); }

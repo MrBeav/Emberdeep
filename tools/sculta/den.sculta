@@ -8,4 +8,9 @@ core = cone(0.07, 0, 0.3, segs=6, z0=0.04) | move(0.01,0,0) | mat("den_core", co
 _post = cyl(0.035, 0.9, segs=6, z0=0) 
 _skull = sphere(0.08, segs=10) | scale(1,1.15,1) | cut(sphere(0.022, segs=6), at=[(-0.03,0.075,0.01),(0.03,0.075,0.01)]) | move(0,0,0.96)
 _horns = [tube([(s*0.06,0,0.99),(s*0.14,0,1.05),(s*0.17,0.02,1.15)], r=0.018) for s in [-1, 1]] | union()
-totem = union([_post, _skull, _horns]) | flat() | move(0.4,0.4,0) | mat("den_bone", color=(0.88,0.84,0.74)) | group("grand")
+totem = union([_post, _skull, _horns]) | flat() | move(0.3,0.3,0) | mat("den_bone", color=(0.88,0.84,0.74)) | group("grand")
+# A roasting spit across the fire: two forked posts, a bar and a haunch of meat.
+_fork = [cyl(0.022, 0.42, segs=6, z0=0), tube([(0,0,0.4),(-0.05,0,0.5)], r=0.016), tube([(0,0,0.4),(0.05,0,0.5)], r=0.016)] | union()
+spit_posts = [_fork | move(0, y, 0) for y in [-0.28, 0.28]] | union() | mat("den_wood", color=(0.36,0.24,0.14))
+spit_bar = cyl(0.012, 0.66, segs=5, axis=y, at=(0, 0, 0.46)) | mat("den_iron", color=(0.3,0.3,0.32), metallic=0.7)
+meat = [sphere(0.1, segs=8, rings=6) | scale(0.8, 1.2, 0.75), cyl(0.02, 0.16, segs=5, axis=y, at=(0, 0.16, 0))] | union() | move(0, 0.02, 0.46) | flat() | mat("den_meat", color=(0.55,0.27,0.15))
