@@ -2,7 +2,7 @@
 
 A 3D dungeon-building and management game for the browser. Everything in it is original: creatures, heroes, names and art. It plays with mouse and keyboard or touch, and runs on Android phones in Chrome.
 
-**Play:** https://castone1990-hue.github.io/Emberdeep/ (once GitHub Pages is turned on).
+**Play:** https://mrbeav.github.io/Emberdeep/ (once GitHub Pages is turned on).
 
 ## The twist: ember and lanterns
 Every tile your Scuttlers claim catches ember. Ember pays for your spells. On ember your creatures hit 25% harder, move faster and heal, and heroes slowly burn. Lanternbearer heroes douse ember as they walk, and doused rooms stop working until you reclaim them.
