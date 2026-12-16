@@ -79,9 +79,6 @@ button:focus-visible, .card:focus-visible { outline: 2px solid var(--gold); outl
 .toast.warn { border-color: var(--danger); color: #ffe0d8; }
 .toast.good { border-color: var(--gold); }
 .toast.out { opacity: 0; transform: translateY(-6px); }
-.devjump { border: 1px dashed var(--line); border-radius: 8px; padding: 10px; margin: 10px 0; }
-.devjump .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.devjump .mbtn { min-width: 64px; padding: 8px 10px; }
 .logbadge { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; border-radius: 9px; background: var(--ember); color: var(--ember-deep); font: 800 11px/18px var(--font-ui); text-align: center; padding: 0 4px; }
 .logsheet { max-width: 520px; }
 .loglist { max-height: min(60vh, 480px); overflow-y: auto; display: flex; flex-direction: column; gap: 4px; margin: 10px 0 14px; }
@@ -1545,7 +1542,7 @@ function buildCreatureModel(M) {
   if (acts.attack) acts.attack.timeScale = Math.max(1, len.attack * 0.45 / 0.3);
   if (acts.special) acts.special.timeScale = Math.max(1, len.special / 1.2);
   if (C.carry) g.userData.carry = P(g, gSph, goldMat, 0.1, 0.09, 0.1, C.carry[0], C.carry[1], C.carry[2]);
-  g.userData.model = true; g.userData.cr = true; g.userData.src = M; g.userData.mixer = mixer; g.userData.acts = acts; g.userData.cur = "";
+  g.userData.model = true; g.userData.cr = true; g.userData.src = M; g.userData.mixer = mixer; g.userData.acts = acts; g.userData.len = len; g.userData.cur = "";
   if (acts.idle) { acts.idle.play(); g.userData.cur = "idle"; }
   return g;
 }
@@ -3302,6 +3299,27 @@ function findFoe(e, radius) {
   }
   return stTile >= 0 ? st : null;
 }
+/* hero moves: the extra clips in HERO_FILES, tied to moments in a fight. key = the clip (x_key on the model), dur = seconds
+   it shows, cd = seconds before that move can come again. A running move is not cut off by a different one. */
+function heroMove(e, key, dur, cd) {
+  e.mvc = e.mvc || {};
+  if ((e.mvc[key] || 0) > elapsed || (e.mvAnim > 0 && e.mvKey !== key)) return false;
+  e.mvKey = key; e.mvAnim = dur; e.mvDur = dur; e.mvc[key] = elapsed + (cd || 0);
+  return true;
+}
+function heroFight(e, f, d, u) {
+  var dmg = u.dmg * lvlMul(e.level);
+  if (e.type === "lantern" && !f.struct && d > 1.8 && d < 4.5 && heroMove(e, "ThrowFlask", 0.9, 9)) {
+    e.heading = Math.atan2(f.x - e.x, f.z - e.z); spawnProj(e, f, dmg * 1.6, 0xffb050, 0);
+  } else if (e.type === "sunblade" && d > 2.2) heroMove(e, "Charge", 0.3, 0);
+  else if (e.type === "paladin" && !f.struct) {
+    var near = foesNear(e, e.x, e.z, 1.8);
+    if (near.length >= 2 && heroMove(e, "Whirlwind", 1.4, 10)) {
+      near.forEach(function (o) { hit(e, o, dmg * 0.6); });
+      burst(e.x, 0.5, e.z, 16, 0xfff2b0, 2.2); if (!foreign(e) || visNow(e)) floater(e.x, 1.8, e.z, "Whirlwind", "#ffe7a0");
+    }
+  } else if (e.type === "fletcher" && !f.struct && d < 1.1 && (e.mvc && (e.mvc.SkirmishRoll || 0) > elapsed)) heroMove(e, "DrawKnife", 0.8, 8);
+}
 function startFight(e, f) {
   releaseWork(e); if (e.side === "imp") releaseJob(e);
   e.st = "fight"; e.target = f; e.path = []; e.pathT = 0; e.goal = null; e.think = 1;
@@ -3313,6 +3331,8 @@ function doAttack(e, f) {
   if (e === possessed) dmg *= 1.2;
   e.atkAnim = 0.35; if (Math.random() < 0.3) voice(e, "attack");
   if (e.side === "hero" && !(e.abAnim > 0) && Math.random() < 0.2) e.abAnim = 1.2; /* a hero model's special move, now and then (looks only) */
+  if (e.type === "sunblade" && !f.struct && Math.random() < 0.25 && heroMove(e, "ShieldBash", 0.6, 5)) f.stunT = Math.max(f.stunT || 0, 0.6);
+  if (e.type === "fletcher") e.reloadT = 0.5;
   if (u.range > 0) spawnProj(e, f, dmg, u.proj, e.type === "ashdrake" ? 2 : e.type === "fletcher" ? 1 : 0);
   else hit(e, f, dmg);
 }
@@ -3321,6 +3341,8 @@ function hit(src, f, dmg) {
   if (src && UT[src.type] && UT[src.type].drain && !src.dead) src.hp = Math.min(src.maxhp, src.hp + dmg * UT[src.type].drain);
   if (src && src.side === "cr" && src.happy > 0.75) dmg *= 1.1;
   if (f.guardT > 0 && f.guardT > elapsed - 1e9) { dmg *= 0.5; }
+  if (f.type === "lantern" && src && !src.struct && Math.random() < 0.15 && heroMove(f, "Dodge", 0.6, 4)) { if (!foreign(f) || visNow(f)) floater(f.x, 1.2, f.z, "Dodged", "#cfe4ff"); return; }
+  if (f.type === "sunblade" && dmg >= 15 && heroMove(f, "DefendStance", 0.9, 6)) f.guardT = Math.max(f.guardT || 0, 2);
   f.hp -= dmg; f.flash = 0.15;
   if (f.struct) snd("thud", f.x, f.z); else snd(src && !src.struct && UT[src.type].range > 0 ? "impact" : "swing", f.x, f.z);
   if (f.struct) { burst(f.x, 1, f.z, 6, f.kind === "heart" ? 0xff5a2a : 0xffe7a0, 2); if (Math.hypot(f.x - cam.tx, f.z - cam.tz) < 12) camShake = Math.min(0.25, camShake + 0.05); return; }
@@ -3380,11 +3402,14 @@ function fightUpdate(e, dt) {
   var range = u.range > 0 ? u.range : (f.struct ? 1.5 : 0.95);
   var d = Math.hypot(f.x - e.x, f.z - e.z);
   if (d <= range + 0.4 && ABIL[e.type] && e.abCd <= 0) { e.heading = Math.atan2(f.x - e.x, f.z - e.z); useAbility(e, f, d); }
+  if (e.side === "hero" && e !== possessed) heroFight(e, f, d, u);
   if (d <= range) {
     e.path = []; e.heading = Math.atan2(f.x - e.x, f.z - e.z);
     if (u.range > 2 && !f.struct && d < 1.4 && !(UT[f.type].range > 0) && e !== possessed) {
       var ax = e.x - (f.x - e.x) / (d || 1), az = e.z - (f.z - e.z) / (d || 1), an = ti({ x: ax, z: az });
-      if (passable(an)) stepToward(e, ax, az, dt, speedOf(e) * 0.8, 0.05);
+      /* a Fletcher rolls clear now and then, moving faster while it rolls */
+      if (e.type === "fletcher") heroMove(e, "SkirmishRoll", 0.7, 6);
+      if (passable(an)) stepToward(e, ax, az, dt, speedOf(e) * (e.mvKey === "SkirmishRoll" && e.mvAnim > 0 ? 2 : 0.8), 0.05);
     }
     if (e.cd <= 0) { e.cd = u.cd / (e.hasteT > 0 ? 1.4 : 1); doAttack(e, f); }
   } else {
@@ -3397,7 +3422,8 @@ function fightUpdate(e, dt) {
       e.path = pathFrom(g);
     }
     if ((e.side === "hero" || e.raid) && e.path.length && doorBlocks(e, e.path[0])) { e.st = "hdoor"; e.job = e.path[0]; e.target = null; return; }
-    if (e.path.length) moveAlong(e, dt, speedOf(e)); else stepToward(e, f.x, f.z, dt, speedOf(e), range * 0.85);
+    var csp = speedOf(e) * (e.mvKey === "Charge" && e.mvAnim > 0 ? 1.25 : 1);
+    if (e.path.length) moveAlong(e, dt, csp); else stepToward(e, f.x, f.z, dt, csp, range * 0.85);
   }
   e.think -= dt;
   if (e.think <= 0) {
@@ -4029,6 +4055,16 @@ function updateRCr(e, dt) {
 }
 function updateHero(e, dt) {
   var u = UT[e.type], n = ti(e);
+  if (e.mvAnim > 0) e.mvAnim -= dt;
+  if (e.reloadT > 0 && (e.reloadT -= dt) <= 0) heroMove(e, "Reload", 0.8, 0);
+  if (!e.cried && e.side === "hero") {
+    e.cried = true;
+    /* a Dawn Paladin's war cry on arrival quickens the heroes around him; a Chantress praises the light */
+    if (e.type === "paladin" && heroMove(e, "WarCry", 1.4, 0)) {
+      ents.forEach(function (o) { if (!o.dead && o.side === "hero" && Math.hypot(o.x - e.x, o.z - e.z) <= 4) o.hasteT = Math.max(o.hasteT || 0, 6); });
+      burst(e.x, 1, e.z, 14, 0xfff2b0, 1.8); if (!foreign(e) || visNow(e)) floater(e.x, 1.8, e.z, "War cry", "#ffe7a0");
+    } else if (e.type === "chantress") heroMove(e, "PraiseLight", 1.2, 0);
+  }
   if (owner[n] === 1 && e.side === "hero") {
     if (u.douse && struct[n] !== S_HEART && !shrineProtected(n)) {
       douseP[n] += dt;
@@ -4042,6 +4078,10 @@ function updateHero(e, dt) {
     e.healCd -= dt;
     if (e.healCd <= 0) {
       e.healCd = 3; var healed = false;
+      /* Sun ward: a badly hurt hero nearby takes half damage for a few seconds */
+      var wd = null;
+      for (var wi = 0; wi < ents.length; wi++) { var wo = ents[wi]; if (!wo.dead && !wo.ko && wo.side === "hero" && !(wo.guardT > 0) && wo.hp < wo.maxhp * 0.45 && Math.hypot(wo.x - e.x, wo.z - e.z) <= 3.2) { wd = wo; break; } }
+      if (wd && heroMove(e, "SunWard", 1.2, 14)) { wd.guardT = 3; burst(wd.x, 0.8, wd.z, 8, 0xfff2b0, 1.2); }
       for (var i = 0; i < ents.length; i++) {
         var o = ents[i];
         if (o.dead || o.ko || o.side !== "hero" || o.hp >= o.maxhp) continue;
@@ -5316,7 +5356,9 @@ function updateEntityMeshes(dt, t) {
         if (e.abAnim > 0 && !paused) e.abAnim -= dt * Math.min(speed, 2);
         if (e.hlAnim > 0 && !paused) e.hlAnim -= dt * Math.min(speed, 2);
         var job = !moving && ud.acts[e.st] && (e.st === "dig" || e.st === "claim" || e.st === "fortify") ? e.st : "";
-        playAct(ud, (e.ko || e.st === "sleep") ? "lie" : job ? job : e.hlAnim > 0 && ud.acts.heal ? "heal" : e.abAnim > 0 && ud.acts.special ? "special" : e.atkAnim > 0 ? "attack" : (e.st === "train" || e.st === "hdig" || e.st === "hdoor") ? "work" : moving ? "walk" : "idle");
+        var mk = e.mvAnim > 0 && ud.acts["x_" + e.mvKey] ? "x_" + e.mvKey : "";
+        if (mk && ud.cur !== mk && ud.acts[mk].loop === THREE.LoopOnce) ud.acts[mk].timeScale = Math.max(1, ud.len[mk] / e.mvDur);
+        playAct(ud, (e.ko || e.st === "sleep") ? "lie" : job ? job : mk ? mk : e.hlAnim > 0 && ud.acts.heal ? "heal" : e.abAnim > 0 && ud.acts.special ? "special" : e.atkAnim > 0 ? "attack" : (e.st === "train" || e.st === "hdig" || e.st === "hdoor") ? "work" : moving ? "walk" : "idle");
       } else
       playAct(ud, (e.ko || e.st === "sleep") ? "lie" : e.atkAnim > 0 ? "attack" : (e.st === "hdig" || e.st === "hdoor" || e.st === "train") ? "work" : moving ? "walk" : "idle");
       ud.mixer.update(paused || overlayOpen() ? 0 : dt * Math.min(speed, 2));
@@ -5388,7 +5430,6 @@ function defaultCfg() {
     burnMul: 1, lanternGold: 0, gnarlBoom: false, surviveRaids: 0, partyLantern: false, unlock: [], label: "", fog: true, terrain: "caverns", opp: "heroes", rvGold: 1200, rvIncome: 1.5, rvFirst: 420, rvInterval: 260, rvSpawn: 55, rvCap: 12, rvLvl: 1, rvHeartHp: 2000 };
 }
 function roomCost(r) { return Math.round(ROOMS[r].cost * cfg.roomMul); }
-var DEV_JUMP = true; /* testing only: remove with the devjump action and .devjump style */
 var RUN_DEPTHS = 10, endWin = false, freePlay = false, DEPTH_OPP = ["heroes", "heroes", "rival", "heroes", "rival", "both", "heroes", "rival", "both", "heroes"];
 function depthTerrain(d) { return d <= 4 ? "caverns" : d <= 6 ? "water" : d === 7 ? "flooded" : "lava"; }
 var TERRAIN_NAMES = { caverns: "Caverns", water: "Waterways", flooded: "Flooded keep", lava: "Lava fields" };
@@ -5793,7 +5834,6 @@ var SCREENS = {
   campaign: function () {
     var inRun = !!readJSON(RUN_KEY) || (function () { var d = readJSON(SAVE_KEY); return !!(d && d.mode === "campaign"); })();
     var h = '<div class="sheet-head"><div><h2>Campaign</h2><p>A run is ' + RUN_DEPTHS + " depths. Depths 1 to 4 are open caverns. From depth 5 water cuts through the rock, depth 7 is a keep surrounded by water, and the last depths are lava fields. Research bridges to cross them. Clear each depth by burning its Sun Altar or surviving 4 raids. Then pick a bargain and choose your next depth. Your best creatures and some gold come with you. The last depth is the Grand Cathedral, and only burning its altar will do.</p></div>" + shardsHtml(meta.shards) + "</div>";
-    if (DEV_JUMP) h += '<div class="devjump"><b>Testing: jump to depth</b><div class="tags">' + DEPTH_OPP.map(function (o, i) { return '<button class="mbtn" data-act="devjump" data-arg="' + (i + 1) + '">' + (i + 1) + "<small>" + (o === "heroes" ? "Heroes" : o === "rival" ? "Rival" : "Both") + "</small></button>"; }).join("") + "</div></div>";
     h += '<div class="menu-list wide">' + (inRun ? '<button class="mbtn primary" data-act="continue">Continue run</button>' : "") +
       '<button class="mbtn' + (inRun ? "" : " primary") + '" data-act="newrun">' + (inRun ? "Abandon it and start a new run" : "Start a run") + "</button></div>";
     h += '<h3>Keeper upgrades</h3><p class="dim-p">These last forever. You earn embershards for every depth you clear, even when the run ends badly.</p><div class="ups">';
@@ -5956,7 +5996,6 @@ var ACTS = {
     showScreen("main");
   },
   newrun: function () { startRun(); },
-  devjump: function (d) { removeKey(SAVE_KEY); run = { depth: +d, node: "cavern", bargains: [], carry: [], gold: 400 * (+d - 1), shards: 0, kills: 0, stage: null }; removeKey(RUN_KEY); beginDepth(); },
   buy: function (id) {
     var u = UPGRADES.filter(function (x) { return x.id === id; })[0], l = upLvl(id);
     if (!u || l >= u.max || meta.shards < u.cost[l]) return;

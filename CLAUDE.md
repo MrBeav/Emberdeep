@@ -24,7 +24,6 @@ These notes hand the project over from a long claude.ai chat, so a new session c
   - Room ambience and creature voices only play when zoomed right in (`cam.dist <= ZOOM_SND`).
 - **The interface (UI) restyle is deferred** until the features are done.
 - **Unused model files stay** on disk. The owner said to leave them.
-- **`DEV_JUMP`** (testing buttons that jump to any campaign depth) is temporary. Remove it, the `devjump` markup and the `.devjump` CSS when the owner asks.
 - Commit and push finished work to `main`, because the owner tests from the Pages link. Commit messages end with a `Co-Authored-By: Claude` line.
 
 ## How the code is laid out (search for these names)
@@ -81,8 +80,14 @@ These notes hand the project over from a long claude.ai chat, so a new session c
 
 **Heroes**
 - Heroes use rigged, animated models made from the owner's hero sheets: `assets/models/heroes/*.glb` (Lanternbearer, Sunblade, Fletcher, Chantress, DawnPaladin; 3.2k–5.2k triangles, 2 draw calls, one 1024 JPEG, about 650–820 KB each). They are wired in through `HERO_FILES`, `loadHeroModels`, `pickHeroModels` and the same `buildCreatureModel` as the creatures (`M.hero` is true).
-  - Clips: Idle, Walk, Attack, Death, a special (`cfg.special`: plays now and then in a fight, and when a Lanternbearer or Paladin douses a tile), `heal` (Chantress, `e.hlAnim`), and extras (`cfg.extra`, shown as `x_` acts in the Creature viewer only).
-  - The Paladin's axe is fused to his tabard, so the axe is on a Spine bone and his attacks are whole-body moves. Don't add arm swings.
+  - Clips: Idle, Walk, Attack, Death, a special (`cfg.special`: plays now and then in a fight, and when a Lanternbearer or Paladin douses a tile), `heal` (Chantress, `e.hlAnim`), and extras (`cfg.extra`, `x_` acts on the model).
+  - The extras play in matches through `heroMove(e, key, dur, cd)` (sets `e.mvKey`/`e.mvAnim`, with a cooldown per move) and `heroFight`. Some have small real effects:
+    - Sunblade: Charge while closing in (1.25x speed), Shield Bash (25% of hits, stuns 0.6 s), Defend Stance when hit for 15+ (half damage for 2 s).
+    - Fletcher: Skirmish Roll when backing off a melee foe (2x speed while rolling), Reload after each shot, Draw Knife when a foe is still on top of him.
+    - Lanternbearer: Throw Flask at 1.8–4.5 tiles (1.6x damage projectile, every 9 s), Dodge (15% of hits do nothing).
+    - Dawn Paladin: War Cry on arrival (heroes within 4 tiles get haste for 6 s), Whirlwind when 2+ foes are within 1.8 (0.6x damage to each, every 10 s).
+    - Chantress: Praise Light on arrival, Sun Ward on a hero below 45% health (half damage for 3 s, every 14 s).
+  - The Paladin's Sun Axe is its own small mesh (about 330 triangles, coloured from a free corner of his atlas) on an Axe bone under RightHand. The head TripoSR fused to his feet is pressed flat behind the boots. Both arms move as a mirror pair (`grip` in hero_anim.py), so his hands stay on the haft.
   - Options > Hero models: Sculpted (the default) or KayKit, which goes back to the KayKit character GLBs (`CHAR_FILES`). Only the chosen set is downloaded. `swapModels` swaps live (it compares `userData.src` with `MODELS.chars[type]`); `__ed.heroModels("kaykit")` does the same from the console.
 - `assets/models/heroes_hd/*.glb`: high-poly (150k–225k triangles), unrigged TripoSR models of the five heroes, made from the owner's hero sheets. They appear only in the Creature viewer (the "High poly" model button, `HERO_HD` and `hdLoad`), each loaded the first time it is picked. Matches use the low-poly rigged versions above.
 - The Bonewarden no longer uses `Skeleton_Warrior.glb`. The file is still on disk.
@@ -148,7 +153,6 @@ These notes hand the project over from a long claude.ai chat, so a new session c
 - Run the smoke test before every push.
 
 ## Open ideas and pending work
-- Remove the `DEV_JUMP` testing UI when asked.
 - Restyle the UI later.
 - The owner may supply free model packs or Blender models. Put them in `assets/models/` and wire them in through `CHAR_FILES` or `PROP_FILES`. Keep them light.
 - If the phone struggles, add a lighting-quality option. The torch pool is the next suspect.
