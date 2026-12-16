@@ -1314,6 +1314,21 @@ var CHAR_FILES = {
   chantress: { file: "Mage", keep: ["2H_Staff"], attack: "Spellcast_Shoot" },
   paladin: { file: "Barbarian", keep: ["2H_Axe"], attack: "2H_Melee_Attack_Chop" }
 };
+/* Rigged and animated creature models (assets/models/creatures, about 4.5k triangles and one draw call each).
+   s = the same metres-to-world scale the built-in BUILD model uses, sh = its shadow size.
+   Clips: walk, attack, work (training), lie (sleep and knocked out: the end of Death), special (ABIL move).
+   Options > Creature models > Classic switches back to the built-in BUILD models. */
+var CREATURE_FILES = {
+  scuttler: { file: "Scuttler", s: 0.5, sh: 0.5, walk: "Walk", special: null, dig: "Mine", claim: "Claim", fortify: "Fortify", carry: [0, 0.27, -0.12] },
+  gnarl: { file: "Gnarl", s: 0.36, sh: 0.85, walk: "Walk", special: "GroundSlam" },
+  cinderwisp: { file: "Cinderwisp", s: 0.46, sh: 0.45, walk: "Move", special: "FireBurst" },
+  mothwitch: { file: "Mothwitch", s: 0.44, sh: 0.55, walk: "Walk", special: "SleepDust" },
+  gravewight: { file: "Gravewight", s: 0.4, sh: 0.55, walk: "Move", special: "SoulDrain" },
+  cindermonk: { file: "Cindermonk", s: 0.42, sh: 0.5, walk: "Walk", special: "Kindle" },
+  bonewarden: { file: "Bonewarden", s: 0.4, sh: 0.6, walk: "Walk", special: "BoneGuard" },
+  ashdrake: { file: "Ashdrake", s: 0.42, sh: 0.9, walk: "Walk", special: "FireBreath" }
+};
+function creatureModelsOn() { return opts.creatures !== "classic"; }
 var MODEL_BASE = "assets/models/";
 function loadModels() {
   if (!THREE.GLTFLoader || location.protocol === "about:") return;
@@ -1339,6 +1354,7 @@ function loadModels() {
     }, undefined, function () { MODELS.loaded++; });
   });
   if (!THREE.SkeletonUtils) return;
+  loadCreatureModels(loader);
   Object.keys(CHAR_FILES).forEach(function (type) {
     var C = CHAR_FILES[type]; MODELS.total++;
     loader.load(MODEL_BASE + "chars/" + C.file + ".glb", function (g) {
@@ -1352,9 +1368,62 @@ function loadModels() {
     }, undefined, function () { MODELS.loaded++; });
   });
 }
+var crLoading = false;
+function loadCreatureModels(loader) {
+  if (crLoading || !creatureModelsOn() || !THREE.GLTFLoader || !THREE.SkeletonUtils || location.protocol === "about:") return;
+  crLoading = true;
+  try { loader = loader || new THREE.GLTFLoader(); } catch (e) { return; }
+  Object.keys(CREATURE_FILES).forEach(function (type) {
+    var C = CREATURE_FILES[type]; MODELS.total++;
+    loader.load(MODEL_BASE + "creatures/" + C.file + ".glb", function (g) {
+      try {
+        /* cheaper lit material for phones; r128 needs skinning: true on skinned materials */
+        g.scene.traverse(function (o) {
+          if (!o.isMesh) return;
+          var old = o.material;
+          /* the game renders with linear output and its colours are plain hex values, so read the texture the same
+             way (no sRGB decode); otherwise these painted textures come out near-black under dungeon lighting */
+          if (old.map) { old.map.encoding = THREE.LinearEncoding; old.map.needsUpdate = true; }
+          o.material = new THREE.MeshLambertMaterial({ map: old.map || null, emissiveMap: old.map || null, emissive: 0x4a4238, skinning: !!o.isSkinnedMesh });
+          o.material.color.setScalar(1.45); /* a touch brighter, to sit with the flat-coloured units */
+          if (old.dispose) old.dispose();
+        });
+        MODELS.chars[type] = { scene: g.scene, anims: g.animations, scale: C.s, hide: {}, cfg: C, cr: true };
+        swapModels();
+      } catch (e) {}
+      MODELS.loaded++;
+    }, undefined, function () { MODELS.loaded++; });
+  });
+}
+function buildCreatureModel(M) {
+  var C = M.cfg, g = baseG(C.sh);
+  var inner = THREE.SkeletonUtils.clone(M.scene);
+  inner.scale.setScalar(M.scale);
+  inner.traverse(function (o) { if (o.isMesh) o.frustumCulled = false; });
+  g.add(inner);
+  var mixer = new THREE.AnimationMixer(inner), acts = {}, len = {};
+  function add(key, name, once, copy) {
+    var c = name && clipOf(M, name); if (!c) return;
+    var a = mixer.clipAction(copy ? c.clone() : c);
+    if (once) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; }
+    acts[key] = a; len[key] = c.duration;
+  }
+  add("idle", "Idle"); add("walk", C.walk);
+  add("attack", "Attack", true); add("work", "Attack", false, true);
+  add("lie", "Death", true); add("special", C.special, true);
+  add("dig", C.dig); add("claim", C.claim); add("fortify", C.fortify);
+  /* game attacks last about 0.35 s: speed the clip up so the blow lands inside that window */
+  if (acts.attack) acts.attack.timeScale = Math.max(1, len.attack * 0.45 / 0.3);
+  if (acts.special) acts.special.timeScale = Math.max(1, len.special / 1.2);
+  if (C.carry) g.userData.carry = P(g, gSph, goldMat, 0.1, 0.09, 0.1, C.carry[0], C.carry[1], C.carry[2]);
+  g.userData.model = true; g.userData.cr = true; g.userData.mixer = mixer; g.userData.acts = acts; g.userData.cur = "";
+  if (acts.idle) { acts.idle.play(); g.userData.cur = "idle"; }
+  return g;
+}
 function clipOf(M, name) { return THREE.AnimationClip.findByName(M.anims, name); }
 function buildFromModel(type) {
   var M = MODELS.chars[type]; if (!M) return null;
+  if (M.cr) { if (!creatureModelsOn()) return null; try { return buildCreatureModel(M); } catch (e) { return null; } }
   try {
     var g = new THREE.Group();
     P(g, gPlane, shadowMat, 0.7, 1, 0.7, 0, 0.014, 0);
@@ -1378,8 +1447,13 @@ function buildFromModel(type) {
 }
 function swapModels() {
   ents.forEach(function (e) {
-    if (e.dead || !MODELS.chars[e.type] || (e.mesh && e.mesh.userData.model)) return;
-    var nm = buildFromModel(e.type); if (!nm) return;
+    if (e.dead || !e.mesh) return;
+    var M = MODELS.chars[e.type], has = !!e.mesh.userData.model, nm;
+    if (M && M.cr && has && !creatureModelsOn()) nm = makeUnit(e.type); /* back to the built-in model */
+    else if (!M || has) return;
+    else nm = buildFromModel(e.type);
+    if (!nm) return;
+    nm.scale.copy(e.mesh.scale);
     nm.position.copy(e.mesh.position); nm.rotation.y = e.mesh.rotation.y; nm.visible = e.mesh.visible;
     scene.remove(e.mesh); scene.add(nm); e.mesh = nm;
     if (e.converted) P(e.mesh, gTorus, bas(0xff7a2f, true), 0.32, 0.32, 0.32, 0, 0.04, 0, Math.PI / 2);
@@ -3045,7 +3119,7 @@ function useAbility(e, f, d) {
     for (i = 1; i <= 5; i++) burst(e.x + hx * i * 0.55, 0.5, e.z + hz * i * 0.55, 5, i % 2 ? A.col : 0xffc04a, 1.8); }
   else if (e.type === "gravewight") { if (f.struct || d > 1.6) return false; hit(e, f, dmg * 2); e.hp = Math.min(e.maxhp, e.hp + dmg * 1.4); beam(f.x, f.z, A.col, 0.8); burst(e.x, 0.8, e.z, 12, A.col, 1.4, -0.4); }
   else if (e.type === "cindermonk") { var al = ents.filter(function (o) { return !o.dead && !o.held && !isEnemy(e, o) && o.side !== "imp" && o.side !== "rimp" && o.hp < o.maxhp * 0.8 && Math.hypot(o.x - e.x, o.z - e.z) < 2.6; }); if (!al.length) return false; al.forEach(function (o) { o.hp = Math.min(o.maxhp, o.hp + 60); burst(o.x, 0.6, o.z, 6, A.col, 1, -0.6); }); burst(e.x, 0.3, e.z, 20, A.col, 2.4); }
-  e.abCd = A.cd * (0.85 + Math.random() * 0.3); e.atkAnim = 0.45; voice(e, "attack"); if (Math.hypot(e.x - cam.tx, e.z - cam.tz) < 12) camShake = Math.min(0.2, camShake + 0.08); abilUses[e.type] = (abilUses[e.type] || 0) + 1;
+  e.abCd = A.cd * (0.85 + Math.random() * 0.3); e.atkAnim = 0.45; e.abAnim = 1.2; voice(e, "attack"); if (Math.hypot(e.x - cam.tx, e.z - cam.tz) < 12) camShake = Math.min(0.2, camShake + 0.08); abilUses[e.type] = (abilUses[e.type] || 0) + 1;
   if (!foreign(e) || visNow(e)) floater(e.x, 1.4 * (u.scale || 1), e.z, A.name, foreign(e) ? "#7fe8dc" : "#ffcf8a");
   snd("impact", e.x, e.z);
   return true;
@@ -4987,6 +5061,11 @@ function updateEntityMeshes(dt, t) {
     m.scale.set(sc * sxz, sc * sy, sc * sxz);
     if (ud.mixer) {
       m.rotation.z = 0;
+      if (ud.cr) {
+        if (e.abAnim > 0 && !paused) e.abAnim -= dt * Math.min(speed, 2);
+        var job = !moving && ud.acts[e.st] && (e.st === "dig" || e.st === "claim" || e.st === "fortify") ? e.st : "";
+        playAct(ud, (e.ko || e.st === "sleep") ? "lie" : job ? job : e.abAnim > 0 && ud.acts.special ? "special" : e.atkAnim > 0 ? "attack" : e.st === "train" ? "work" : moving ? "walk" : "idle");
+      } else
       playAct(ud, (e.ko || e.st === "sleep") ? "lie" : e.atkAnim > 0 ? "attack" : (e.st === "hdig" || e.st === "hdoor" || e.st === "train") ? "work" : moving ? "walk" : "idle");
       ud.mixer.update(paused || overlayOpen() ? 0 : dt * Math.min(speed, 2));
     }
@@ -5106,7 +5185,7 @@ function freshMeta() { return { shards: 0, up: {}, runs: 0, best: 0, wins: 0 }; 
 var meta = Object.assign(freshMeta(), readJSON(META_KEY) || {});
 function saveMeta() { writeJSON(META_KEY, meta); }
 function upLvl(id) { return meta.up[id] || 0; }
-var opts = Object.assign({ quality: "high", particles: "full", hints: true, speed: 1, sk: null, vol: 0.8, sfxVol: 0.85, musVol: 0.6 }, readJSON(OPT_KEY) || {});
+var opts = Object.assign({ creatures: "sculpted", quality: "high", particles: "full", hints: true, speed: 1, sk: null, vol: 0.8, sfxVol: 0.85, musVol: 0.6 }, readJSON(OPT_KEY) || {});
 opts.sk = Object.assign({ diff: "normal", gold: "normal", map: "normal", win: "altar", seed: "" }, opts.sk || {});
 function saveOpts() { writeJSON(OPT_KEY, opts); }
 function applyOpts() {
@@ -5271,6 +5350,7 @@ var SCREENS = {
       field("Music", segHtml("musVol", opts.musVol, [[0, "Off"], [0.3, "Low"], [0.6, "Medium"], [1, "High"]], "opt")) +
       field("Sound effects", segHtml("sfxVol", opts.sfxVol, [[0, "Off"], [0.4, "Low"], [0.85, "Medium"], [1, "High"]], "opt")) +
       field("Graphics", segHtml("quality", opts.quality, [["low", "Low"], ["medium", "Medium"], ["high", "High"]], "opt")) +
+      field("Creature models", segHtml("creatures", opts.creatures, [["sculpted", "Sculpted"], ["classic", "Classic"]], "opt")) +
       field("Particles", segHtml("particles", opts.particles, [["full", "Full"], ["low", "Reduced"]], "opt")) +
       field("Control hints", segHtml("hints", opts.hints ? "on" : "off", [["on", "Shown"], ["off", "Hidden"]], "opt")) +
       field("Starting speed", segHtml("speed", opts.speed, [[1, "&times;1"], [2, "&times;2"], [3, "&times;3"]], "opt")) +
@@ -5408,6 +5488,7 @@ var ACTS = {
     opts[k] = k === "hints" ? v === "on" : (k === "speed" || /vol$|Vol$/.test(k)) ? +v : v;
     applyVolumes();
     saveOpts(); applyOpts(); showScreen("options");
+    if (k === "creatures") { loadCreatureModels(); swapModels(); }
   },
   reset: function () {
     if (!pendingReset) { pendingReset = true; showScreen("options"); pendingReset = true; return; }
@@ -5576,7 +5657,7 @@ function boot(data) {
   last = performance.now();
   requestAnimationFrame(frame);
 }
-window.__ed = { makeUnit: makeUnit, triCount: triCount, loose: function () { var t = 0, c = 0; for (var n = 0; n < N; n++) if (looseGold[n] > 0) { t += looseGold[n]; c++; } return Math.round(t) + " on " + c + " tiles"; }, totalGold: function () { return Math.round(totalGold()); }, rdbg: function () { var a = []; for (var n = 0; n < N; n++) if (rmark[n]) a.push((n % W) + "," + ((n / W) | 0) + ":" + tiles[n] + (fort[n] ? "f" : "")); return { pp: rv && rv.portalPath, marks: a.slice(0, 30), tile441: tiles[3 * W + 44], tile442: tiles[2 * W + 44], own442: owner[2 * W + 44] }; }, rport: function () { return rportalTile >= 0 ? { owner: owner[rportalTile], x: tcx(rportalTile), z: tcz(rportalTile) } : null; }, win: function () { altar.hp = 0; if (rheart) rheart.hp = 0; }, keepPath: function () { var hx = rheart.tile % W, hy = (rheart.tile / W) | 0, gate = (hy - 8) * W + hx; if (cfg.opp !== "rival") gate = hy * W + hx + 8; var g = bfsFrom(gate, function (c) { return adj4(c, rheart.tile); }, 400); var len = 0; while (g >= 0 && bprev[g] >= 0) { len++; g = bprev[g]; } return { gateFloor: tiles[gate] === T_FLOOR, door: trap[gate] === 3, steps: len }; }, abil: function () { return abilUses; }, rv: function () { return rv && { gold: Math.round(rv.gold), terr: rv.terr, atk: Math.round(rv.atkT), hp: Math.round(rheart.hp), x: rheart.x, z: rheart.z, forts: (function () { var a = 0; for (var n = 0; n < N; n++) if (rfort[n]) a++; return a; })(), doors: (function () { var a = 0; for (var n = 0; n < N; n++) if (trap[n] === 3 && owner[n] === 3) a++; return a; })(), lair: (function () { var a = 0, b = 0; for (var n = 0; n < N; n++) if (owner[n] === 3 && room[n] === R_LAIR) { a++; if (complete(n)) b++; } return a + '/' + b; })() }; }, BUILD: BUILD, THREE: THREE, nests: function () { return Object.keys(nests).length; }, buildNest: buildNest,
+window.__ed = { makeUnit: makeUnit, triCount: triCount, creatureModels: function (v) { if (v) { opts.creatures = v; loadCreatureModels(); swapModels(); } return opts.creatures; }, loose: function () { var t = 0, c = 0; for (var n = 0; n < N; n++) if (looseGold[n] > 0) { t += looseGold[n]; c++; } return Math.round(t) + " on " + c + " tiles"; }, totalGold: function () { return Math.round(totalGold()); }, rdbg: function () { var a = []; for (var n = 0; n < N; n++) if (rmark[n]) a.push((n % W) + "," + ((n / W) | 0) + ":" + tiles[n] + (fort[n] ? "f" : "")); return { pp: rv && rv.portalPath, marks: a.slice(0, 30), tile441: tiles[3 * W + 44], tile442: tiles[2 * W + 44], own442: owner[2 * W + 44] }; }, rport: function () { return rportalTile >= 0 ? { owner: owner[rportalTile], x: tcx(rportalTile), z: tcz(rportalTile) } : null; }, win: function () { altar.hp = 0; if (rheart) rheart.hp = 0; }, keepPath: function () { var hx = rheart.tile % W, hy = (rheart.tile / W) | 0, gate = (hy - 8) * W + hx; if (cfg.opp !== "rival") gate = hy * W + hx + 8; var g = bfsFrom(gate, function (c) { return adj4(c, rheart.tile); }, 400); var len = 0; while (g >= 0 && bprev[g] >= 0) { len++; g = bprev[g]; } return { gateFloor: tiles[gate] === T_FLOOR, door: trap[gate] === 3, steps: len }; }, abil: function () { return abilUses; }, rv: function () { return rv && { gold: Math.round(rv.gold), terr: rv.terr, atk: Math.round(rv.atkT), hp: Math.round(rheart.hp), x: rheart.x, z: rheart.z, forts: (function () { var a = 0; for (var n = 0; n < N; n++) if (rfort[n]) a++; return a; })(), doors: (function () { var a = 0; for (var n = 0; n < N; n++) if (trap[n] === 3 && owner[n] === 3) a++; return a; })(), lair: (function () { var a = 0, b = 0; for (var n = 0; n < N; n++) if (owner[n] === 3 && room[n] === R_LAIR) { a++; if (complete(n)) b++; } return a + '/' + b; })() }; }, BUILD: BUILD, THREE: THREE, nests: function () { return Object.keys(nests).length; }, buildNest: buildNest,
   run: function (sec) { var steps = Math.round(sec / 0.05); for (var i = 0; i < steps && !gameOver; i++) simStep(0.05); },
   markRect: function (x0, y0, x1, y1) { for (var y = y0; y <= y1; y++) for (var x = x0; x <= x1; x++) if (impDiggable(tiles[idx(x, y)])) mark[idx(x, y)] = 1; wallDirty = true; },
   buildRect: function (r, x0, y0, x1, y1) { var c = 0; for (var y = y0; y <= y1; y++) for (var x = x0; x <= x1; x++) { var n = idx(x, y); if (tiles[n] === T_FLOOR && owner[n] === 1 && !room[n] && !struct[n] && spendGold(ROOMS[r].cost)) { room[n] = r; c++; } } mapDirty = true; recount(); return c; },

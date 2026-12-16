@@ -72,6 +72,13 @@ These notes hand the project over from a long claude.ai chat, so a new session c
   - `drakeWings`: a flag.
 - `makeUnit(type)` builds each type once and runs `bake()`, which merges every part that shares a material into one mesh (each animated group separately). It then clones that template for every unit, so all units share geometry. Spawning goes through `buildFromModel(type) || makeUnit(type)`.
 
+**Sculpted (rigged) creature models**
+- `assets/models/creatures/*.glb`: one per creature, about 4.5k triangles, one 512 JPEG albedo, skinned, with named clips (Idle, Walk or Move, Attack, Death, the special move; the Scuttler also has Mine, Claim and Fortify).
+- They are wired in through `CREATURE_FILES`, `loadCreatureModels` and `buildCreatureModel`, and play through the same `playAct` mixer as the heroes. Each is about 2 draw calls.
+- Options > Creature models: Sculpted (the default) or Classic, which goes back to the `BUILD` models. `swapModels` switches both ways live, and `__ed.creatureModels("classic")` does the same from the console.
+- Textures must stay `LinearEncoding`, because the renderer outputs linear and sRGB textures come out near-black.
+- Backup of the game from before these models: branch `backup/pre-ai-creature-models-2026-12-16`.
+
 **Heroes**
 - Heroes use KayKit character GLBs (`CHAR_FILES`) with real animations.
 - The Bonewarden no longer uses `Skeleton_Warrior.glb`. The file is still on disk.
