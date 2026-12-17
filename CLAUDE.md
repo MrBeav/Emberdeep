@@ -6,8 +6,8 @@ These notes hand the project over from a long claude.ai chat, so a new session c
 - Emberdeep is an original 3D dungeon-management game in the spirit of Dungeon Keeper 1 and 2. You dig, claim tiles, build rooms, attract creatures and fight raiding heroes.
 - It runs in the browser: `index.html` (one file, about 5,600 lines, no build step) plus models in `assets/models/`.
 - It uses Three.js **r128** UMD from cdnjs. GLTFLoader and SkeletonUtils come from jsdelivr `three@0.128.0`.
-- Play link (GitHub Pages): https://castone1990-hue.github.io/Emberdeep/
-- Repo: https://github.com/castone1990-hue/Emberdeep. The old name, `dungeon-dominion-3d`, redirects.
+- Play link (GitHub Pages): https://mrbeav.github.io/Emberdeep/
+- Repo: https://github.com/MrBeav/Emberdeep. The old addresses (`castone1990-hue/Emberdeep`, and before that `dungeon-dominion-3d`) redirect.
 - The owner plays on an **Android phone in Chrome**, and only uses the repo and the Pages link. Everything must work with touch as well as mouse and keyboard.
 
 ## Rules the owner has set
