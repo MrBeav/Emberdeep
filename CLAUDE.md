@@ -214,7 +214,7 @@ These notes hand the project over from a long claude.ai chat, so a new session c
 
 ## UI overhaul
 - Backup of the game from before the overhaul: branch `backup/pre-ui-overhaul-2026-12-17`.
-- The owner's plan: Phase 1 layout for the phone (done), Phase 2 a carved stone, iron and ember look (the owner's choice; CSS and SVG only, no heavy images, no `backdrop-filter`), Phase 3 creature and room info cards and alerts with a "go there" tap, Phase 4 menus.
+- The owner's plan: Phase 1 layout for the phone (done), Phase 2 a carved stone, iron and ember look (done; CSS and SVG only, no heavy images, no `backdrop-filter`), Phase 3 creature and room info cards and alerts with a "go there" tap, Phase 4 menus.
 - **Phase 1 (done):**
   - `.top` is a grid (`res`, `obj`, `left`, `right` areas). On a phone in portrait the resources are one bar across the top, with the objective under it.
   - The objective (`objectiveBox`) is a one-line banner on small screens. Tap it to open it (`setObjOpen`, `objTap`). A new objective opens it for 8 s, and tapping the map closes it.
@@ -223,6 +223,14 @@ These notes hand the project over from a long claude.ai chat, so a new session c
   - On a phone in portrait the tools and tabs form one 8-button action bar, with tab icons from `IC.tab*`. On a phone in landscape they form a two-column rail on the left, with the cards in a 2-wide grid beside it.
   - Locked rooms, spells and traps are small padlock chips at the end of the row (`.strip[data-tab]`).
   - Toasts sit above the dock.
+- **Phase 2 (done): carved stone, iron and ember.** The look is one CSS block, starting at the `Phase 2 look` comment, just before the `@media (hover: none)` rule. It uses these variables:
+  - `--slab` and `--slab-dk`: stone gradients over the `--grain` SVG noise tile.
+  - `--rivets`: four corner rivets, used on the dock, sheets and menu.
+  - `--rim`: the iron border colour.
+  - `--bevel`, `--drop` and `--carve`: raised and sunken edge shadows.
+  - `--ember-hot` and `--ember-shine`: the glowing look for whatever is active or pressed.
+  - Round buttons are iron studs. Tabs are carved slots. Cards are stone tablets with the icon in a round socket. Meters are grooves with a glowing ember fill. The dock has an ember seam along its top (`#dock::before`). The objective label and titles use the display font.
+  - Responsive layout stays in the media queries that come after this block, so keep colours here and layout there.
 
 ## Open ideas and pending work
 - The owner may supply free model packs or Blender models. Put them in `assets/models/` and wire them in through `CHAR_FILES` or `PROP_FILES`. Keep them light.

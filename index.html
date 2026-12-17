@@ -295,6 +295,88 @@ body.possessing #dock, body.possessing #handTray, body.possessing .objective { d
 #joy { position: absolute; z-index: 5; left: max(24px, env(safe-area-inset-left, 0px)); bottom: calc(24px + env(safe-area-inset-bottom, 0px)); width: 132px; height: 132px; border-radius: 50%; background: rgba(20,13,10,.55); border: 2px solid var(--line); touch-action: none; }
 #joyKnob { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; background: var(--ember); opacity: .85; }
 #phAttack { position: absolute; z-index: 5; right: max(24px, env(safe-area-inset-right, 0px)); bottom: calc(36px + env(safe-area-inset-bottom, 0px)); width: 96px; height: 96px; border-radius: 50%; background: var(--ember); color: var(--ember-deep); border: 0; font: 700 16px/1 var(--font-ui); letter-spacing: .05em; text-transform: uppercase; touch-action: none; }
+/* ===== Phase 2 look: carved stone, iron and ember. CSS gradients and one tiny SVG grain only: no images, no backdrop-filter. ===== */
+:root {
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .9 0 0 0 0 .8 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+  --slab: var(--grain), linear-gradient(180deg, #2e2621 0%, #221b17 50%, #18130f 100%);
+  --slab-dk: var(--grain), linear-gradient(180deg, #1c1613 0%, #141010 100%);
+  --rivet: #b0a294 0, #6d6157 1.3px, #191411 2.6px, transparent 3.2px;
+  --rivets: radial-gradient(circle at 8px 8px, var(--rivet)), radial-gradient(circle at calc(100% - 8px) 8px, var(--rivet)), radial-gradient(circle at 8px calc(100% - 8px), var(--rivet)), radial-gradient(circle at calc(100% - 8px) calc(100% - 8px), var(--rivet));
+  --rim: #5c4f45;
+  --bevel: inset 0 1px 0 rgba(255, 232, 205, .11), inset 0 -2px 0 rgba(0, 0, 0, .45);
+  --drop: 0 0 0 1px #070505, 0 4px 10px rgba(0, 0, 0, .55);
+  --carve: inset 0 2px 4px rgba(0, 0, 0, .7), inset 0 -1px 0 rgba(255, 232, 205, .06);
+  --ember-hot: radial-gradient(ellipse at 50% 125%, #ffe0a0 0%, #ff9a45 38%, #e0581a 70%, #9c3008 100%);
+  --ember-shine: 0 0 14px rgba(255, 122, 47, .5), inset 0 1px 0 rgba(255, 244, 210, .65), inset 0 -2px 0 rgba(90, 25, 0, .55);
+}
+/* Panels: stone slabs with an iron rim. */
+.pill, .objective, #dock, #curTool, #handTray, #possessHud, .toast, #tooltip, .sheet, #menuSheet {
+  background: var(--slab); border-color: var(--rim); box-shadow: var(--bevel), var(--drop);
+}
+#dock, .sheet, #menuSheet { background: var(--rivets), var(--slab); border-width: 2px; }
+.sheet, #menuSheet { border-style: solid; }
+#dock { position: relative; padding: 10px; }
+/* A thin glowing ember seam along the top of the dock. */
+#dock::before { content: ""; position: absolute; left: 18px; right: 18px; top: -2px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, transparent, rgba(255, 122, 47, .85) 30%, #ffc27a 50%, rgba(255, 122, 47, .85) 70%, transparent); box-shadow: 0 0 8px rgba(255, 122, 47, .6); pointer-events: none; }
+.objective .lbl { font: 700 17px/1 var(--font-display); letter-spacing: .02em; text-transform: none; color: var(--ember); text-shadow: 0 0 8px rgba(255, 122, 47, .45); }
+.toast { border-left: 3px solid var(--ember); }
+.toast.warn { border-left-color: var(--danger); background: var(--grain), linear-gradient(180deg, #3a1b16, #221210); }
+.toast.good { border-left-color: var(--gold); }
+#tooltip { border-width: 1px; }
+/* Meters are carved grooves holding a glowing ember bar. */
+.meter, .prog { background: #0c0807; box-shadow: var(--carve); border-radius: 4px; }
+.meter i, .prog i { background: linear-gradient(90deg, #a82f08, #ff7a2f 60%, #ffc27a); box-shadow: 0 0 6px rgba(255, 122, 47, .6); border-radius: 4px; }
+.pill.alert { border-color: var(--danger); box-shadow: var(--bevel), var(--drop), 0 0 10px rgba(255, 107, 95, .45); }
+.coin { background: radial-gradient(circle at 35% 30%, #ffe7a0, #f2b544 45%, #9c6a12); box-shadow: 0 0 4px rgba(242, 181, 68, .5); }
+/* Round buttons are iron studs. */
+.rbtn {
+  background: radial-gradient(circle at 35% 28%, #615750, #2c2521 58%, #17120f); border-color: #6e6259;
+  box-shadow: 0 0 0 1px #070505, 0 3px 6px rgba(0, 0, 0, .6), inset 0 1px 0 rgba(255, 255, 255, .14); text-shadow: 0 1px 1px #000;
+}
+.rbtn:active { box-shadow: 0 0 0 1px #070505, inset 0 2px 4px rgba(0, 0, 0, .6); }
+.rbtn[aria-pressed="true"] { background: var(--ember-hot); border-color: #ffb070; box-shadow: var(--ember-shine), 0 0 0 1px #070505; text-shadow: none; }
+.logbadge { background: var(--ember-hot); box-shadow: 0 0 8px rgba(255, 122, 47, .7); }
+/* The minimap sits in an iron frame. */
+#minimap { border: 2px solid var(--rim); border-radius: 6px; box-shadow: 0 0 0 1px #070505, 0 4px 10px rgba(0, 0, 0, .6), 0 0 0 4px rgba(28, 22, 18, .85), 0 0 0 5px #070505; }
+/* Tools are small stone blocks; tabs are carved slots. */
+.tool { background: var(--slab); border-color: var(--rim); box-shadow: var(--bevel), 0 0 0 1px #070505; text-shadow: 0 1px 1px #000; }
+.tool:active { box-shadow: var(--carve); }
+.tool[aria-pressed="true"] { background: var(--ember-hot); border-color: #ffb070; box-shadow: var(--ember-shine), 0 0 0 1px #070505; text-shadow: none; }
+.tab { background: var(--slab-dk); border-color: rgba(0, 0, 0, .6); box-shadow: var(--carve); color: #b09a85; text-shadow: 0 1px 0 #000; }
+.tab[aria-selected="true"] { color: #ffb27a; border-color: var(--ember); background: var(--slab-dk); box-shadow: var(--carve), 0 0 10px rgba(255, 122, 47, .35), inset 0 0 12px rgba(255, 122, 47, .18); text-shadow: 0 0 8px rgba(255, 122, 47, .7); }
+#dock.closed .tab[aria-selected="true"] { color: #b09a85; border-color: rgba(0, 0, 0, .6); background: var(--slab-dk); box-shadow: var(--carve); text-shadow: 0 1px 0 #000; }
+kbd { background: #0f0b09; border-color: #3a2f28; box-shadow: var(--carve); }
+.tool[aria-pressed="true"] kbd { background: rgba(60, 20, 0, .18); border-color: rgba(27, 13, 5, .4); box-shadow: none; color: var(--ember-deep); }
+/* Cards are carved stone tablets with the icon set in a round socket. */
+.card { background: var(--slab); border-color: var(--rim); box-shadow: var(--bevel), 0 0 0 1px #070505, 0 3px 6px rgba(0, 0, 0, .45); }
+.card-ico { width: 30px; height: 30px; align-items: center; justify-content: center; border-radius: 50%; background: radial-gradient(circle at 50% 40%, #1a1310, #0b0807); box-shadow: var(--carve), 0 0 0 1px rgba(255, 232, 205, .07); }
+.card-ico svg { width: 18px; height: 18px; }
+.card-name { text-shadow: 0 1px 1px #000; }
+.card[aria-pressed="true"] { border-color: var(--ember); background: linear-gradient(180deg, rgba(255, 122, 47, .22), transparent 55%), var(--slab); box-shadow: inset 0 0 0 1px var(--ember), 0 0 14px rgba(255, 122, 47, .4), 0 0 0 1px #070505; }
+.card[aria-pressed="true"] .card-ico { box-shadow: var(--carve), 0 0 0 1px var(--ember), 0 0 10px rgba(255, 122, 47, .5); }
+.card.locked { opacity: .5; filter: saturate(.3); }
+.strip .card.locked .card-ico { background: none; box-shadow: none; width: 16px; height: 16px; }
+#curTool { border-color: var(--ember); box-shadow: var(--bevel), var(--drop), 0 0 12px rgba(255, 122, 47, .35); }
+#pausedBadge { background: var(--ember-hot); box-shadow: var(--ember-shine), 0 0 0 1px #070505; }
+#possessHud { border-color: var(--ember); }
+#possessHud button, .tutbtn { background: var(--ember-hot); box-shadow: var(--ember-shine); }
+/* Sheets and menus. */
+.sheet h2 { text-shadow: 0 0 18px rgba(255, 110, 30, .35), 0 2px 0 #000; }
+.menu-title { background: linear-gradient(180deg, #ffe0a0 0%, #ff8a3a 45%, #c2410c 100%); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; filter: drop-shadow(0 0 16px rgba(255, 110, 30, .45)) drop-shadow(0 2px 0 #000); }
+.btn-main, .up button, .seg button[aria-pressed="true"], .vw-chip[aria-pressed="true"] { background: var(--ember-hot); border-color: #ffb070; box-shadow: var(--ember-shine), 0 0 0 1px #070505; }
+.btn-sec, .seg button, .vw-chip, .field input, .vw-nav { background: var(--slab); border-color: var(--rim); box-shadow: var(--bevel), 0 0 0 1px #070505; }
+.field input { background: var(--slab-dk); box-shadow: var(--carve); }
+.mbtn { background: var(--slab); border-color: var(--rim); box-shadow: var(--bevel), 0 0 0 1px #070505, 0 3px 6px rgba(0, 0, 0, .4); text-shadow: 0 1px 1px #000; }
+.mbtn:hover, .mbtn:focus-visible { border-color: var(--ember); box-shadow: var(--bevel), 0 0 0 1px #070505, 0 0 12px rgba(255, 122, 47, .35); }
+.mbtn.primary { background: var(--ember-hot); border-color: #ffb070; box-shadow: var(--ember-shine), 0 0 0 1px #070505; text-shadow: none; }
+.choice, .up, .stats div, .twist, .logrow { background: var(--slab-dk); border-color: rgba(0, 0, 0, .55); box-shadow: var(--carve); }
+button.choice:hover { border-color: var(--ember); box-shadow: var(--carve), inset 0 0 0 1px var(--ember), 0 0 12px rgba(255, 122, 47, .3); }
+.up button:disabled { background: var(--slab-dk); box-shadow: var(--carve); border-color: rgba(0, 0, 0, .55); }
+.up button.del { background: var(--slab); box-shadow: var(--bevel); }
+.pips i { background: #0c0807; box-shadow: var(--carve); }
+.pips i.on, .trail i.now { background: var(--ember-hot); box-shadow: 0 0 6px rgba(255, 122, 47, .6); }
+#joy { background: radial-gradient(circle, rgba(30, 24, 20, .7), rgba(14, 11, 9, .7)); border-color: var(--rim); box-shadow: var(--carve), 0 0 0 1px #070505; }
+#joyKnob, #phAttack { background: var(--ember-hot); box-shadow: var(--ember-shine); }
 @media (hover: none) { kbd { display: none; } }
 @media (max-width: 640px) {
   .pill { font-size: 14px; padding: 5px 8px; gap: 5px; }
@@ -335,9 +417,10 @@ body.possessing #dock, body.possessing #handTray, body.possessing .objective { d
 @media (max-width: 640px) and (orientation: portrait) {
   .top { grid-template-areas: "res res" "obj obj" "left right"; }
   .top > .objective { justify-self: stretch; }
-  .res { max-width: none; flex-wrap: nowrap; gap: 0; background: var(--glass); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-  .res .pill { flex: 1 1 auto; justify-content: center; background: transparent; border: 0; border-radius: 0; padding: 7px 5px; min-width: 0; }
-  .res .pill + .pill { border-left: 1px solid var(--line); }
+  .res { max-width: none; flex-wrap: nowrap; gap: 0; background: var(--slab); border: 2px solid var(--rim); border-radius: 8px; overflow: hidden; box-shadow: var(--bevel), var(--drop); }
+  .res .pill { flex: 1 1 auto; justify-content: center; background: transparent; border: 0; border-radius: 0; padding: 7px 5px; min-width: 0; box-shadow: none; }
+  .res .pill + .pill { border-left: 1px solid rgba(0,0,0,.7); box-shadow: inset 1px 0 0 rgba(255,232,205,.07); }
+  .res .pill.alert { box-shadow: inset 0 -2px 0 var(--danger), inset 0 0 12px rgba(255,107,95,.3); }
   .res .pill > i { display: none; }
   .res .pill.full b { color: var(--gold); }
   .res .meter { width: 36px; }
@@ -347,11 +430,9 @@ body.possessing #dock, body.possessing #handTray, body.possessing .objective { d
   .tools, .tabs { display: contents; }
   .tool, .tab { height: 52px; min-width: 0; padding: 0 2px; flex-direction: column; justify-content: center; gap: 4px; font: 600 11px/1 var(--font-ui); letter-spacing: 0; text-transform: none; }
   .tool .tl { display: block; }
-  .tab { border: 1px solid var(--line); background: rgba(255,255,255,.02); }
   .tab svg { width: 19px; height: 19px; }
   .tool svg { width: 19px; height: 19px; }
   .tabs .tab:first-child { margin-left: 3px; }
-  #dock:not(.closed) .tab[aria-selected="true"] { color: var(--ember); border-color: var(--ember); background: var(--panel-2); }
 }
 /* Phone, landscape: the dock becomes a rail on the left (tools and tabs in two columns), and the cards open beside it. */
 @media (max-height: 520px) and (orientation: landscape) {
@@ -362,7 +443,6 @@ body.possessing #dock, body.possessing #handTray, body.possessing .objective { d
   .tool { width: 38px; min-width: 38px; padding: 0; }
   .tool .tl { display: none; }
   .tab { width: 104px; justify-content: flex-start; padding: 0 9px; font-size: 12px; }
-  #dock:not(.closed) .tab[aria-selected="true"] { color: var(--ember); border-color: var(--ember); }
   #dock .strip { order: 1; display: grid; grid-template-columns: repeat(2, 112px); grid-auto-rows: min-content; align-content: start; max-height: 148px; overflow-x: hidden; overflow-y: auto; scroll-snap-type: y proximity; }
   .strip[data-tab] .card.locked { width: 112px; }
   #toasts { max-width: 380px; }
