@@ -22,7 +22,7 @@ These notes hand the project over from a long claude.ai chat, so a new session c
   - The coin sound is removed completely (`case "coin": break;` in `snd`).
   - Digging and rock-break sounds are kept quiet.
   - Room ambience and creature voices only play when zoomed right in (`cam.dist <= ZOOM_SND`).
-- **The interface (UI) restyle is deferred** until the features are done.
+- **The interface (UI) overhaul has started** (December 2026), in phases. See "UI overhaul" below.
 - **Unused model files stay** on disk. The owner said to leave them.
 - Commit and push finished work to `main`, because the owner tests from the Pages link. Commit messages end with a `Co-Authored-By: Claude` line.
 
@@ -212,7 +212,18 @@ These notes hand the project over from a long claude.ai chat, so a new session c
 - Both need Playwright with Chromium. Set `THREE_DIR` to a local three.js r128 checkout if the machine can't reach the CDN.
 - Run the smoke test before every push.
 
+## UI overhaul
+- Backup of the game from before the overhaul: branch `backup/pre-ui-overhaul-2026-12-17`.
+- The owner's plan: Phase 1 layout for the phone (done), Phase 2 a carved stone, iron and ember look (the owner's choice; CSS and SVG only, no heavy images, no `backdrop-filter`), Phase 3 creature and room info cards and alerts with a "go there" tap, Phase 4 menus.
+- **Phase 1 (done):**
+  - `.top` is a grid (`res`, `obj`, `left`, `right` areas). On a phone in portrait the resources are one bar across the top, with the objective under it.
+  - The objective (`objectiveBox`) is a one-line banner on small screens. Tap it to open it (`setObjOpen`, `objTap`). A new objective opens it for 8 s, and tapping the map closes it.
+  - The dock's cards and hint are a drawer above the tools and tabs (`dockOpen`, `setDock`, `#dock.closed`). Tapping a tab opens it, and tapping the same tab closes it. On small screens (`compactUI()`: up to 900 px wide or 640 px tall) it starts closed, and it closes when you pick a card or tap the map.
+  - While the drawer is closed, a chosen room, trap or spell shows in the `#curTool` chip (`updateCurTool`). Its x puts it away, and tapping it opens the cards again.
+  - On a phone in portrait the tools and tabs form one 8-button action bar, with tab icons from `IC.tab*`. On a phone in landscape they form a two-column rail on the left, with the cards in a 2-wide grid beside it.
+  - Locked rooms, spells and traps are small padlock chips at the end of the row (`.strip[data-tab]`).
+  - Toasts sit above the dock.
+
 ## Open ideas and pending work
-- Restyle the UI later.
 - The owner may supply free model packs or Blender models. Put them in `assets/models/` and wire them in through `CHAR_FILES` or `PROP_FILES`. Keep them light.
 - If the phone struggles, add a lighting-quality option. The torch pool is the next suspect.

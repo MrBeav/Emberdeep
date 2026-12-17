@@ -47,10 +47,14 @@ button:focus-visible, .card:focus-visible { outline: 2px solid var(--gold); outl
   padding-left: max(16px, env(safe-area-inset-left, 0px));
   padding-right: max(16px, env(safe-area-inset-right, 0px));
 }
-#hud button, #minimap, #dock { pointer-events: auto; }
+#hud button, #minimap, #dock, #curTool, .objective { pointer-events: auto; }
 
-.top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; min-width: 0; }
-.top-left { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1 1 auto; align-items: flex-start; }
+/* Top area: a grid so the resource bar, the objective banner and the button column can be rearranged per screen shape. */
+.top { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto 1fr; grid-template-areas: "res right" "obj right" "left right"; column-gap: 10px; row-gap: 6px; align-items: start; min-width: 0; }
+.top > .res { grid-area: res; }
+.top > .objective { grid-area: obj; justify-self: start; }
+.top-left { grid-area: left; display: flex; flex-direction: column; gap: 6px; min-width: 0; align-items: flex-start; }
+.top-right { grid-area: right; }
 .res { display: flex; flex-wrap: wrap; gap: 6px; }
 .pill {
   display: flex; align-items: center; gap: 6px; padding: 6px 10px; background: var(--glass); border: 1px solid var(--line);
@@ -70,6 +74,8 @@ button:focus-visible, .card:focus-visible { outline: 2px solid var(--gold); outl
   padding: 7px 10px; font: 500 14px/1.3 var(--font-ui); text-wrap: pretty;
 }
 .objective .lbl { display: block; color: var(--ember); margin-bottom: 2px; }
+.objective { cursor: pointer; }
+.objective:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 #pausedBadge { background: var(--ember); color: var(--ember-deep); border-radius: 7px; padding: 6px 12px; font: 700 14px/1 var(--font-ui); letter-spacing: .12em; text-transform: uppercase; }
 #toasts { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; max-width: 430px; }
 .toast {
@@ -99,6 +105,17 @@ button:focus-visible, .card:focus-visible { outline: 2px solid var(--gold); outl
 #minimap { width: 168px; height: 168px; border-radius: 8px; border: 1px solid var(--line); background: #000; cursor: crosshair; touch-action: none; display: block; }
 
 .bottom { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; }
+#toasts:empty { display: none; }
+#curTool { display: flex; align-items: stretch; background: var(--glass); border: 1px solid var(--ember); border-radius: 22px; overflow: hidden; max-width: 100%; }
+#curTool[hidden] { display: none; }
+#curTool button { background: transparent; border: 0; color: var(--fg); cursor: pointer; font-family: var(--font-ui); }
+.ct-body { display: flex; align-items: center; gap: 7px; padding: 6px 4px 6px 12px; min-height: 40px; min-width: 0; }
+.ct-ico { display: flex; color: var(--ember); } .ct-ico svg { width: 18px; height: 18px; }
+.ct-name { font: 700 15px/1 var(--font-ui); white-space: nowrap; }
+.ct-cost { font: 500 13px/1 var(--font-ui); color: var(--muted); display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+.ct-cost .coin { width: 9px; height: 9px; }
+#curTool.poor .ct-cost { color: var(--danger); }
+.ct-x { width: 42px; font: 400 24px/1 var(--font-ui) !important; color: var(--muted) !important; border-left: 1px solid var(--line) !important; }
 #handTray { display: flex; align-items: center; gap: 6px; background: var(--glass); border: 1px solid var(--line); border-radius: 22px; padding: 5px 10px 5px 6px; font: 600 14px/1 var(--font-ui); }
 #handTray .chip { width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font: 700 13px/1 var(--font-ui); color: #120a06; }
 #dock {
@@ -106,6 +123,13 @@ button:focus-visible, .card:focus-visible { outline: 2px solid var(--gold); outl
   padding: 8px; display: flex; flex-direction: column; gap: 8px;
 }
 .dock-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+/* The cards and hint form a drawer above the tool and tab bar. Tapping a tab opens it; tapping the same tab or the map closes it. */
+#dock .strip { order: -2; } #dock .hint { order: -1; }
+#dock.closed .strip, #dock.closed .hint { display: none; }
+#dock.closed { width: auto; }
+#dock.closed .tab[aria-selected="true"] { color: var(--muted); border-color: transparent; background: transparent; }
+.tab { display: flex; align-items: center; gap: 6px; }
+.tab svg { width: 16px; height: 16px; flex: none; }
 .tools, .tabs { display: flex; gap: 4px; flex-wrap: wrap; }
 .tool {
   height: 44px; min-width: 44px; padding: 0 11px; display: flex; align-items: center; justify-content: center; gap: 6px;
@@ -129,6 +153,20 @@ kbd { font: 600 11px/1 var(--font-ui); color: var(--muted); border: 1px solid va
 div.card { cursor: default; }
 .card[aria-pressed="true"] { border-color: var(--ember); box-shadow: inset 0 0 0 1px var(--ember); }
 .card.locked { opacity: 0.55; }
+/* Locked rooms, spells and traps shrink to small chips at the end of the row, so the cards you can use come first. */
+.strip[data-tab="rooms"] .card.locked, .strip[data-tab="spells"] .card.locked, .strip[data-tab="traps"] .card.locked {
+  order: 1; width: auto; min-height: 0; flex-direction: row; align-items: center; gap: 6px; padding: 7px 10px; align-self: flex-start;
+}
+.strip .card.locked .card-ico, .strip .card.locked .card-ico svg { width: 16px; height: 16px; }
+.strip[data-tab="rooms"] .card.locked .card-sub, .strip[data-tab="spells"] .card.locked .card-sub, .strip[data-tab="traps"] .card.locked .card-sub,
+.strip[data-tab="rooms"] .card.locked .card-meta, .strip[data-tab="spells"] .card.locked .card-meta, .strip[data-tab="traps"] .card.locked .card-meta,
+.strip .card.locked kbd { display: none; }
+.strip[data-tab="rooms"] .card.locked .card-name, .strip[data-tab="spells"] .card.locked .card-name, .strip[data-tab="traps"] .card.locked .card-name { font-size: 13px; white-space: nowrap; }
+.strip[data-tab="rooms"] .card.locked::after, .strip[data-tab="spells"] .card.locked::after, .strip[data-tab="traps"] .card.locked::after {
+  content: ""; width: 10px; height: 12px; flex: none; background: var(--muted);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 12'%3E%3Cpath d='M2 5V3.5a3 3 0 0 1 6 0V5h1v7H1V5zm1.5 0h3V3.5a1.5 1.5 0 0 0-3 0z'/%3E%3C/svg%3E") center/contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 12'%3E%3Cpath d='M2 5V3.5a3 3 0 0 1 6 0V5h1v7H1V5zm1.5 0h3V3.5a1.5 1.5 0 0 0-3 0z'/%3E%3C/svg%3E") center/contain no-repeat;
+}
 .card.poor .cost { color: var(--danger); }
 .card-ico { width: 24px; height: 24px; display: flex; color: var(--ember); }
 .card-ico svg { width: 24px; height: 24px; }
@@ -260,6 +298,8 @@ body.possessing #dock, body.possessing #handTray, body.possessing .objective { d
 @media (hover: none) { kbd { display: none; } }
 @media (max-width: 640px) {
   .pill { font-size: 14px; padding: 5px 8px; gap: 5px; }
+  #toasts { max-width: 100%; }
+  .toast { font-size: 14px; }
   .meter { width: 48px; }
   .lbl.opt { display: none; }
   .res { max-width: 250px; }
@@ -275,13 +315,57 @@ body.possessing #dock, body.possessing #handTray, body.possessing .objective { d
 }
 @media (max-height: 520px) and (orientation: landscape) {
   #minimap { width: 92px; height: 92px; }
-  .objective, .hint, .card-meta, .card kbd { display: none; }
+  .hint, .card-meta, .card kbd { display: none; }
+  .objective { max-width: 380px; }
   .lbl.opt { display: none; }
   .card { min-height: 0; padding: 6px 8px; width: 112px; }
   .card-ico, .card-ico svg { width: 18px; height: 18px; }
   .tool, .tab { height: 38px; }
   #dock { padding: 6px; gap: 6px; max-width: 640px; }
   .rbtn { width: 36px; height: 36px; }
+}
+/* Small screens: the objective is a one-line banner until tapped. */
+@media (max-width: 900px), (max-height: 640px) {
+  .objective:not(.open) { display: flex; align-items: baseline; gap: 8px; max-width: 100%; padding: 6px 10px; }
+  .objective:not(.open) .lbl { display: inline; margin: 0; flex: none; }
+  .objective:not(.open) #objective { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .objective:not(.open)::after { content: "\25BE"; color: var(--muted); flex: none; font-size: 12px; }
+}
+/* Phone, portrait: one resource bar across the top, the objective under it, and a bottom action bar of eight buttons. */
+@media (max-width: 640px) and (orientation: portrait) {
+  .top { grid-template-areas: "res res" "obj obj" "left right"; }
+  .top > .objective { justify-self: stretch; }
+  .res { max-width: none; flex-wrap: nowrap; gap: 0; background: var(--glass); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .res .pill { flex: 1 1 auto; justify-content: center; background: transparent; border: 0; border-radius: 0; padding: 7px 5px; min-width: 0; }
+  .res .pill + .pill { border-left: 1px solid var(--line); }
+  .res .pill > i { display: none; }
+  .res .pill.full b { color: var(--gold); }
+  .res .meter { width: 36px; }
+  #raidLbl { font-size: 10px; letter-spacing: .05em; }
+  #dock { padding: 6px; gap: 6px; }
+  .dock-head { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; }
+  .tools, .tabs { display: contents; }
+  .tool, .tab { height: 52px; min-width: 0; padding: 0 2px; flex-direction: column; justify-content: center; gap: 4px; font: 600 11px/1 var(--font-ui); letter-spacing: 0; text-transform: none; }
+  .tool .tl { display: block; }
+  .tab { border: 1px solid var(--line); background: rgba(255,255,255,.02); }
+  .tab svg { width: 19px; height: 19px; }
+  .tool svg { width: 19px; height: 19px; }
+  .tabs .tab:first-child { margin-left: 3px; }
+  #dock:not(.closed) .tab[aria-selected="true"] { color: var(--ember); border-color: var(--ember); background: var(--panel-2); }
+}
+/* Phone, landscape: the dock becomes a rail on the left (tools and tabs in two columns), and the cards open beside it. */
+@media (max-height: 520px) and (orientation: landscape) {
+  #dock { width: auto; flex-direction: row; align-items: flex-end; max-width: none; }
+  .dock-head { flex-wrap: nowrap; align-items: flex-start; gap: 4px; }
+  .tools, .tabs { flex-direction: column; flex-wrap: nowrap; }
+  .tool, .tab { height: 34px; }
+  .tool { width: 38px; min-width: 38px; padding: 0; }
+  .tool .tl { display: none; }
+  .tab { width: 104px; justify-content: flex-start; padding: 0 9px; font-size: 12px; }
+  #dock:not(.closed) .tab[aria-selected="true"] { color: var(--ember); border-color: var(--ember); }
+  #dock .strip { order: 1; display: grid; grid-template-columns: repeat(2, 112px); grid-auto-rows: min-content; align-content: start; max-height: 148px; overflow-x: hidden; overflow-y: auto; scroll-snap-type: y proximity; }
+  .strip[data-tab] .card.locked { width: 112px; }
+  #toasts { max-width: 380px; }
 }
 @media (prefers-reduced-motion: reduce) { .toast { animation: none; transition: none; } .meter i { transition: none; } }
 </style>
@@ -294,7 +378,6 @@ body.possessing #dock, body.possessing #handTray, body.possessing .objective { d
   <div id="floaters"></div>
   <div id="hud">
     <div class="top">
-      <div class="top-left">
         <div class="res">
           <div class="pill" id="pGold" title="Gold"><span class="coin"></span><b id="gold">0</b><i id="goldCap"></i></div>
           <div class="pill" id="pMana" title="Ember, spent on spells">
@@ -305,10 +388,10 @@ body.possessing #dock, body.possessing #handTray, body.possessing .objective { d
           <div class="pill" id="pHeart" title="Dungeon fire"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="color:var(--ember)"><path d="M12 3 19 12 12 21 5 12z"/></svg><span class="lbl opt">Fire</span><span class="meter"><i id="heartFill"></i></span></div>
           <div class="pill" id="pRaid"><span class="lbl" id="raidLbl">Raid in</span><b id="raidT">0:00</b></div>
         </div>
-        <div class="objective" id="objectiveBox"><span class="lbl">Objective</span><span id="objective"></span></div>
+        <div class="objective" id="objectiveBox" role="button" tabindex="0" aria-expanded="false"><span class="lbl">Objective</span><span id="objective"></span></div>
+      <div class="top-left">
         <div id="pausedBadge" hidden>Paused</div>
         <div id="possessHud" hidden><span>Possessing <b id="phName"></b></span><span class="meter"><i id="phHp"></i></span><span class="dim" id="phHelp"></span><button id="phRelease">Release</button></div>
-        <div id="toasts" aria-live="polite"></div>
       </div>
       <div class="top-right">
         <div class="row">
@@ -340,7 +423,9 @@ body.possessing #dock, body.possessing #handTray, body.possessing .objective { d
       </div>
     </div>
     <div class="bottom">
+      <div id="toasts" aria-live="polite"></div>
       <div id="handTray" hidden></div>
+      <div id="curTool" hidden><button class="ct-body" id="ctBody" aria-label="Show the cards for this tool"><span class="ct-ico" id="ctIco"></span><span class="ct-name" id="ctName"></span><span class="ct-cost" id="ctCost"></span></button><button class="ct-x" id="ctX" aria-label="Put it away">&times;</button></div>
       <div id="dock">
         <div class="dock-head">
           <div class="tools" id="tools"></div>
@@ -5077,6 +5162,10 @@ var IC = {
   sbridge: svg('<path d="M3 13h18v3H3zM5 16v4M19 16v4M7 13a5 5 0 0 1 10 0"/>'),
   possess: svg('<circle cx="12" cy="12" r="3"/><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z"/>'),
   research: svg('<path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2h12.4a1.5 1.5 0 0 0 1.3-2L14 9V3"/>'),
+  tabRooms: svg('<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>'),
+  tabSpells: svg('<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/>'),
+  tabTraps: svg('<path d="M3 20h18M5 20l2.5-8L10 20M10 20l2-10 2 10M14 20l2.5-8L19 20"/>'),
+  tabCreatures: svg('<path d="M6 20c0-6 2-11 4-15M12 20c0-6 0-11 0-15M18 20c0-6-2-11-4-15"/>'),
   pay: svg('<circle cx="12" cy="12" r="8"/><path d="M12 8v8M9.5 10.5c0-1 1-1.5 2.5-1.5s2.5.6 2.5 1.6c0 2.4-5 1.4-5 3.8 0 1 1 1.6 2.5 1.6s2.5-.5 2.5-1.5"/>')
 };
 function dot(col, letter) { return '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="' + col + '"/><text x="12" y="16.2" text-anchor="middle" font-size="11" font-weight="700" font-family="Barlow Semi Condensed, sans-serif" fill="#140c08">' + letter + "</text></svg>"; }
@@ -5095,9 +5184,36 @@ TOOLS.forEach(function (t) {
   b.addEventListener("click", function () { setTool(t.id); });
   toolsEl.appendChild(b);
 });
+var TAB_IC = { rooms: "tabRooms", spells: "tabSpells", traps: "tabTraps", creatures: "tabCreatures" };
 Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (b) {
-  b.addEventListener("click", function () { setTab(b.dataset.tab); });
+  b.innerHTML = IC[TAB_IC[b.dataset.tab]] + "<span>" + b.textContent + "</span>";
+  b.addEventListener("click", function () {
+    if (dockOpen && tab === b.dataset.tab) { setDock(false); snd("click"); return; }
+    setTab(b.dataset.tab); setDock(true);
+  });
 });
+/* The dock's cards fold away on small screens (phones), so the map stays visible. */
+var dockEl = $("dock"), dockOpen = true, compactMq = window.matchMedia ? window.matchMedia("(max-width: 900px), (max-height: 640px)") : null;
+function compactUI() { return !!(compactMq && compactMq.matches); }
+function setDock(open) {
+  dockOpen = !!open; dockEl.classList.toggle("closed", !dockOpen);
+  Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (b) { b.setAttribute("aria-expanded", dockOpen && b.dataset.tab === tab ? "true" : "false"); });
+  updateCurTool();
+}
+function toolTab(t) { return t.indexOf("room:") === 0 ? "rooms" : t.indexOf("trap:") === 0 ? "traps" : t.indexOf("spell:") === 0 ? "spells" : null; }
+var ctEl = $("curTool"), ctIco = $("ctIco"), ctName = $("ctName"), ctCost = $("ctCost");
+function updateCurTool() {
+  var tt = toolTab(tool || "");
+  if (!tt || dockOpen) { ctEl.hidden = true; return; }
+  var ico, name, cost, poor;
+  if (tt === "rooms") { var R = ROOMS[+tool.slice(5)], rc = roomCost(+tool.slice(5)); ico = IC[R.icon]; name = R.name; cost = '<span class="coin"></span>' + rc + " a tile"; poor = totalGold() < rc; }
+  else if (tt === "traps") { var T = TRAPS[+tool.slice(5)]; ico = IC[T.icon]; name = T.name; cost = '<span class="coin"></span>' + T.cost + " each"; poor = totalGold() < T.cost; }
+  else { var S = SPELLS[tool.slice(6)], sc = S.cost(); ico = IC[S.icon]; name = S.name; cost = sc + " ember"; poor = mana < sc; }
+  setText(ctIco, ico); setText(ctName, name); setText(ctCost, cost);
+  ctEl.classList.toggle("poor", poor); ctEl.hidden = false;
+}
+$("ctBody").addEventListener("click", function () { var tt = toolTab(tool || ""); if (tt) { snd("click"); setTab(tt); setDock(true); } });
+$("ctX").addEventListener("click", function () { setTool("hand"); });
 function setTab(t) {
   tab = t;
   Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (b) { b.setAttribute("aria-selected", b.dataset.tab === t ? "true" : "false"); });
@@ -5109,13 +5225,13 @@ function addCard(o) {
   b.className = "card";
   b.innerHTML = '<span class="card-ico">' + o.icon + '</span><span class="card-name"></span><span class="card-sub"></span><span class="card-meta"></span>' + (o.key ? "<kbd>" + o.key + "</kbd>" : "");
   o.el = b; o.nameEl = b.querySelector(".card-name"); o.subEl = b.querySelector(".card-sub"); o.metaEl = b.querySelector(".card-meta");
-  if (o.act) b.addEventListener("click", function () { snd("click"); o.act(); updateCards(); });
+  if (o.act) b.addEventListener("click", function () { snd("click"); o.act(); updateCards(); if (compactUI() && !b.classList.contains("locked")) setDock(false); });
   stripEl.appendChild(b); cards.push(o); o.update();
 }
 function setText(el, html) { if (el._h !== html) { el._h = html; el.innerHTML = html; } }
 function buildStrip() {
   if (!uiOk("strip")) return;
-  stripEl.innerHTML = ""; cards = [];
+  stripEl.innerHTML = ""; cards = []; stripEl.dataset.tab = tab;
   var k = 1;
   if (tab === "rooms") {
     [1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 9, 10].filter(function (r) { return r === R_BRIDGE ? mapWater : r === R_SBRIDGE ? mapLava : true; }).forEach(function (r) { var key = k++; (function (r, key) {
@@ -5199,7 +5315,7 @@ function buildStrip() {
     } });
   }
 }
-function updateCards() { for (var i = 0; i < cards.length; i++) cards[i].update(); }
+function updateCards() { for (var i = 0; i < cards.length; i++) cards[i].update(); if (!ctEl.hidden || (!dockOpen && toolTab(tool || ""))) updateCurTool(); }
 function countType(t) {
   var r = { total: 0, busy: 0, fight: 0 };
   ents.forEach(function (e) {
@@ -5253,7 +5369,7 @@ function setTool(t) {
   if (t !== tool) snd("click");
   tool = t; endPaint();
   Array.prototype.forEach.call(toolsEl.children, function (b) { b.setAttribute("aria-pressed", b.dataset.tool === t ? "true" : "false"); });
-  updateCards(); updateHint();
+  updateCards(); updateHint(); updateCurTool();
 }
 function updateHint() {
   if (!uiOk("hint")) return;
@@ -5286,7 +5402,7 @@ function objectiveBase() {
   return "Burn the Sun Altar in the fortress to the " + dirTo(altar.x, altar.z) + ". Claim a path to it, then cast War Horn near the altar.";
 }
 var TUT = [
-  { t: "Welcome to Emberdeep. Pick the Dig tool (pickaxe), then drag across the rock between your ember and the purple portal (tap here to look). Your Scuttlers will dig it out.", done: function () { for (var n = 0; n < N; n++) if (mark[n]) return true; return owner[portalTile] === 1; }, at: function () { return [tcx(portalTile), tcz(portalTile)]; } },
+  { t: "Welcome to Emberdeep. Pick the Dig tool (pickaxe), then drag across the rock between your ember and the purple portal. Your Scuttlers will dig it out.", done: function () { for (var n = 0; n < N; n++) if (mark[n]) return true; return owner[portalTile] === 1; }, at: function () { return [tcx(portalTile), tcz(portalTile)]; } },
   { t: "Scuttlers dig marked rock and claim floor next to your ember. Keep marking a tunnel until they claim the portal. Creatures come through it.", done: function () { return owner[portalTile] === 1; }, at: function () { return [tcx(portalTile), tcz(portalTile)]; } },
   { t: "Open Rooms, choose Den and paint at least 4 joined tiles on your ember floor. Each den tile is a sleeping spot, and each creature builds its own nest there.", done: function () { return roomCount[R_LAIR] >= 4; }, at: function () { return [heart.x, heart.z]; } },
   { t: "Creatures need food. Paint a Feastery of at least 4 joined tiles.", done: function () { return roomCount[R_HATCH] >= 4; }, at: function () { return [heart.x, heart.z]; } },
@@ -5311,7 +5427,7 @@ function objective() {
 }
 function updateHud() {
   if (possessed) $("phHp").style.width = (Math.max(0, possessed.hp) / possessed.maxhp * 100).toFixed(1) + "%";
-  goldEl.textContent = fmt(totalGold()); goldCapEl.textContent = "/ " + fmt(goldCap());
+  goldEl.textContent = fmt(totalGold()); goldCapEl.textContent = "/ " + fmt(goldCap()); $("pGold").classList.toggle("full", totalGold() >= goldCap());
   manaEl.textContent = fmt(mana); manaMaxEl.textContent = "/ " + fmt(maxMana);
   crEl.textContent = countSide(CR) + " / " + roomCount[R_LAIR];
   heartFill.style.width = (Math.max(0, heart.hp) / heart.maxhp * 100).toFixed(1) + "%";
@@ -5327,9 +5443,11 @@ function updateHud() {
   else if (raidT > 5000) { raidLbl.textContent = "Raids"; raidTEl.textContent = "Later"; }
   else { raidLbl.textContent = "Raid in"; raidTEl.textContent = fmtTime(raidT); }
   pRaid.classList.toggle("alert", raiders > 0 || pending.length > 0 || raidT < 20);
-  var o = objective(); if (objEl.textContent !== o) objEl.textContent = o;
-  var tclick = !!(tut && tut.step < TUT.length && TUT[tut.step].at); $("objectiveBox").style.cursor = tclick ? "pointer" : ""; $("objectiveBox").style.pointerEvents = tclick ? "auto" : "";
+  var o = objective(); if (objEl.textContent !== o) { objEl.textContent = o; if (compactUI()) { setObjOpen(true); clearTimeout(objT); objT = setTimeout(function () { setObjOpen(false); }, 8000); } }
 }
+/* The objective banner: one line on small screens, the whole text when tapped. A new objective opens it for a few seconds. */
+var objBox = $("objectiveBox"), objT = 0;
+function setObjOpen(v) { objBox.classList.toggle("open", !!v); objBox.setAttribute("aria-expanded", v ? "true" : "false"); }
 
 /* minimap */
 var mm = $("minimap"), mctx = mm.getContext("2d"), MMS = mm.width / W;
@@ -5513,6 +5631,8 @@ cv.addEventListener("pointerdown", function (ev) {
   try { cv.focus({ preventScroll: true }); } catch (e) {}
   var type = ev.pointerType === "mouse" ? "mouse" : "touch";
   if (type !== lastType) { lastType = type; updateHint(); }
+  if (dockOpen && compactUI()) setDock(false);
+  if (objBox.classList.contains("open") && compactUI()) setObjOpen(false);
   try { cv.setPointerCapture(ev.pointerId); } catch (e) {}
   ptrs[ev.pointerId] = { x: ev.clientX, y: ev.clientY, sx: ev.clientX, sy: ev.clientY, moved: false, type: type };
   var count = Object.keys(ptrs).length, lp = local(ev);
@@ -5578,7 +5698,7 @@ window.addEventListener("keydown", function (ev) {
   var c = ev.code;
   keys[c] = true;
   if (c === "KeyL") { openLog(); return; }
-  if (c === "Tab") { ev.preventDefault(); var order = ["rooms", "spells", "traps", "creatures"]; setTab(order[(order.indexOf(tab) + (ev.shiftKey ? 3 : 1)) % 4]); return; }
+  if (c === "Tab") { ev.preventDefault(); var order = ["rooms", "spells", "traps", "creatures"]; setTab(order[(order.indexOf(tab) + (ev.shiftKey ? 3 : 1)) % 4]); setDock(true); return; }
   if (possessed && (c === "Space" || c === "Enter")) { ev.preventDefault(); pAttack = true; return; }
   if (possessed && c === "Escape") { stopPossess(); return; }
   if (c === "Space") { ev.preventDefault(); togglePause(); return; }
@@ -5645,7 +5765,14 @@ var wasPaused = false;
 function openHelp() { wasPaused = paused; if (!paused) togglePause(); $("help").hidden = false; $("helpClose").focus(); }
 function closeHelp() { $("help").hidden = true; try { localStorage.setItem(HELP_KEY, "1"); } catch (e) {} if (paused && !wasPaused) togglePause(); }
 $("btnHelp").addEventListener("click", openHelp);
-$("objectiveBox").addEventListener("click", function () { var ts = tut && tut.step < TUT.length ? TUT[tut.step] : null; if (ts && ts.at) { var p = ts.at(); focusOn(p[0], p[1]); } });
+function objTap() {
+  clearTimeout(objT);
+  var ts = tut && tut.step < TUT.length ? TUT[tut.step] : null;
+  if (ts && ts.at) { var p = ts.at(); focusOn(p[0], p[1]); setObjOpen(true); return; }
+  setObjOpen(!objBox.classList.contains("open"));
+}
+$("objectiveBox").addEventListener("click", objTap);
+$("objectiveBox").addEventListener("keydown", function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); objTap(); } });
 $("btnLog").addEventListener("click", openLog); $("logClose").addEventListener("click", closeLog);
 $("logOv").addEventListener("click", function (ev) { if (ev.target.id === "logOv") closeLog(); });
 
@@ -7160,7 +7287,7 @@ function boot(data) {
   if (booted) return; booted = true;
   var resumed = !!(data && data.tiles && load(data));
   if (!resumed) toAttract();
-  setTab("rooms"); updateHint();
+  setTab("rooms"); setDock(!compactUI()); updateHint();
   resize(); applyOpts();
   loadModels();
   if (!resumed) showScreen("main");
