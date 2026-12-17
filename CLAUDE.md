@@ -94,8 +94,10 @@ These notes hand the project over from a long claude.ai chat, so a new session c
 
 **Sculpted (rigged) creature models**
 - `assets/models/creatures/*.glb`: one per creature, about 4.5k triangles, one 1024 JPEG albedo (rebaked from the 184k-polygon sources with crease shading and sharpening, by `tools/bake_sharp.py` and `tools/glbimg.py`), skinned, with named clips (Idle, Walk or Move, Attack, Death, the special move; the Scuttler also has Mine, Claim and Fortify).
+- **Scuttler: the owner's Goblin Miner** (December 2026, a test). `creatures/GoblinMiner.glb` replaces `Scuttler.glb` (still on disk), made from the owner's 56 MB, 1.07M-triangle GLB with gltf-transform: weld, simplify to 5.5k triangles, the normal and roughness maps dropped, one 1024 JPEG albedo, scaled to the Scuttler's 0.95 height with its feet at 0 (`s: 1`), then quantized. It has **no rig or clips**, so `buildCreatureModel` leaves `mixer` and `acts` null (`still`) and the game gives it the classic models' procedural bob and tilt. Its texture is already bright, so `cfg.lit` gives `sculptMat` a smaller boost. A rigged version (Idle, Walk, Mine, Claim, Fortify, Attack, Death) can drop in with the same file name and clip names.
 - They are wired in through `CREATURE_FILES`, `loadCreatureModels` and `buildCreatureModel`, and play through the same `playAct` mixer as the heroes. Each is about 2 draw calls.
-- Options > Creature models: Sculpted (the default) or Classic, which goes back to the `BUILD` models. `swapModels` switches both ways live, and `__ed.creatureModels("classic")` does the same from the console.
+- The owner renamed the "Sculpted" label to **New** (Options and the Creature viewer). The option value is still `"sculpted"` in code and saves.
+- Options > Creature models: New (the default) or Classic, which goes back to the `BUILD` models. `swapModels` switches both ways live, and `__ed.creatureModels("classic")` does the same from the console.
 - Textures must stay `LinearEncoding`, because the renderer outputs linear and sRGB textures come out near-black.
 - Backup of the game from before these models: branch `backup/pre-ai-creature-models-2026-12-16`.
 
@@ -110,7 +112,7 @@ These notes hand the project over from a long claude.ai chat, so a new session c
     - Chantress: Praise Light on arrival, Sun Ward on a hero below 45% health (half damage for 3 s, every 14 s).
   - The Paladin's Sun Axe is its own small mesh (about 330 triangles, coloured from a free corner of his atlas) on an Axe bone under RightHand. The head TripoSR fused to his feet is pressed flat behind the boots. Both arms move as a mirror pair (`grip` in hero_anim.py), so his hands stay on the haft.
   - Options > Hero models: Sculpted (the default) or KayKit, which goes back to the KayKit character GLBs (`CHAR_FILES`). Only the chosen set is downloaded. `swapModels` swaps live (it compares `userData.src` with `MODELS.chars[type]`); `__ed.heroModels("kaykit")` does the same from the console.
-- `assets/models/heroes_hd/*.glb`: high-poly (150k–225k triangles), unrigged TripoSR models of the five heroes, made from the owner's hero sheets. They appear only in the Creature viewer (the "High poly" model button, `HERO_HD` and `hdLoad`), each loaded the first time it is picked. Matches use the low-poly rigged versions above.
+- The high-poly hero models (`heroes_hd`, the viewer's "High poly" button) were removed in December 2026 at the owner's request.
 - The Bonewarden no longer uses `Skeleton_Warrior.glb`. The file is still on disk.
 
 **Mesh size**
@@ -229,7 +231,7 @@ These notes hand the project over from a long claude.ai chat, so a new session c
 ## Creature viewer
 - Main menu > Creature viewer (`VW`, `vwOpen`, `vwBuild`, `vwTick`, `vwUi`), listed after Tutorial.
 - It shows every type in `UT`, both creatures and heroes:
-  - Sculpted (GLB) or Classic (`BUILD`), whatever the Options setting is.
+  - New (GLB) or Classic (`BUILD`), whatever the Options setting is.
   - Every animation clip the model has. One-shot clips replay on a loop.
   - Triangle and draw-call counts.
 - Controls:

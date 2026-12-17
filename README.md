@@ -177,7 +177,7 @@ Play with a friend, each on your own device. There's nothing to install and no a
 - **Creature viewer:** spin and zoom every creature and hero model and play each of its animations, including their special moves.
 
 ## Options
-Volume, music and sound effects; graphics quality (Low, Medium, High, Ultra); creature models (Sculpted or Classic); hero models (Sculpted or KayKit); particles (Full or Reduced); control hints; and starting speed (x1, x2, x3). The game also shows your campaign progress.
+Volume, music and sound effects; graphics quality (Low, Medium, High, Ultra); creature models (New or Classic); hero models (New or KayKit); particles (Full or Reduced); control hints; and starting speed (x1, x2, x3). The game also shows your campaign progress.
 
 ## Controls
 | Mouse and keyboard | Touch |
@@ -201,7 +201,7 @@ The game autosaves every 15 seconds and when you leave the page. **Continue** on
 **Smoke test:** with the server running on port 8765, run `node tools/test/smoke.js`.
 
 ## Credits
-- The creature and hero models in `assets/models/creatures/`, `heroes/` and `heroes_hd/` are original, made for Emberdeep.
+- The creature and hero models in `assets/models/creatures/` and `heroes/` are original, made for Emberdeep.
 - The room centerpieces, props, traps, doors, bridges and structures in `assets/models/sculta/` are original, made with the [Sculta](https://github.com/wrong-nebula/sculta) modelling engine. Their source scripts are in `tools/sculta/`.
 - Dungeon props and the classic character models by Kay Lousberg (KayKit Dungeon Remastered, Adventurers and Skeletons packs), released under CC0.
 
