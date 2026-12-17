@@ -35,7 +35,7 @@ These notes hand the project over from a long claude.ai chat, so a new session c
   - `ABIL` and `useAbility`: special moves.
   - `TUT`: tutorial steps.
 - **Map:**
-  - `genMap` builds a 56×56 map.
+  - `genMap` builds a 72×72 map (56×56 before December 2026).
   - Layouts are classic, lake, ridge, tunnels and goldrush (`cfg.layout`).
   - `mapSym` and `symTile` mirror or rotate a finished map. Never place things at fixed coordinates; use `symTile` or positions relative to the heart.
 - **Fog:**
@@ -180,7 +180,9 @@ These notes hand the project over from a long claude.ai chat, so a new session c
 - To change the layout, edit the `SHOWCASE_MAP` rows (the legend is in the comment above it).
 
 ## Map size
-- The map size is set once when the page loads: `MAPSZ` reads `emberdeep-mapsize` ("WxH") from sessionStorage, or uses `DEF_W` x `DEF_H` (56 x 56). The fog texture and shader take `W` and `H`, so the map need not be square (`genMap` keeps only symmetries that fit a non-square map).
+- The map size is set once when the page loads: `MAPSZ` reads `emberdeep-mapsize` ("WxH") from sessionStorage, or uses `DEF_W` x `DEF_H` (72 x 72).
+- The owner asked for bigger maps in December 2026, so the default went from 56 x 56 to 72 x 72. Placements scale with the size: `DX`/`DY` (W - 40, H - 40) for the player's start and the hero fortress, the rival at `RX = W - 12` with `RY` at 12, H/2 or H - 15 (rival) or H - 12 (both), the middle gem pair, the number of Tunnels-layout tunnels and the Lake's size. The Showcase keeps 56 x 56 (`SHOW_W`, `SHOW_H`). Saves without a size load at 56 x 56. An online save made at 56 x 56 can't be resumed, because hosting always reloads at the default size.
+- To keep the bigger map light, rock blocks with solid rock on all four sides draw only their top (`imRockTop`, `gTopW`, 72 triangles instead of 384). A 72 x 72 skirmish draws about 0.84 million triangles, against 1.34 million at 56 x 56 before. `__ed.heavy()` lists the meshes that draw the most triangles. The fog texture and shader take `W` and `H`, so the map need not be square (`genMap` keeps only symmetries that fit a non-square map).
 - `resizeTo(w, h, auto)` stores the new size and an action in `emberdeep-auto`, then reloads the page; `boot` runs the action after the main menu shows ("showcase", "skirmish", "newrun", "depth", "tutorial", "continue", "slot:<id>"). Each start path calls it first and returns if it reloaded, so a wider map (like the showcase, or a future 8-player map) and the default size can switch back and forth.
 - Saves store `w` and `h`, and Continue or loading a slot reloads at that size first.
 - Big maps need merged props to stay light on the phone. `bakeRoomProps` merges the room props (`roomPropG`) per material after each decor rebuild, and `cpBake` merges the sculpted centrepiece meshes.

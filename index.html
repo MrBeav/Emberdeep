@@ -618,10 +618,10 @@ viewEl.appendChild(cv);
 /* =========================================================
    Constants and tables
    ========================================================= */
-/* Map size. 56 x 56 for every normal game. A level that needs another size (the wide Showcase, later big multiplayer
+/* Map size. 72 x 72 for every normal game (56 x 56 before December 2026; older saves keep their size). A level that needs another size (the wide Showcase, later big multiplayer
    maps) asks for it with resizeTo(), which reloads the page at that size and then carries on with an "auto" action;
    every array, mesh pool and the fog texture are sized from W and H at start-up. Saves record their size. */
-var MAP_KEY = "emberdeep-mapsize", AUTO_KEY = "emberdeep-auto", DEF_W = 56, DEF_H = 56;
+var MAP_KEY = "emberdeep-mapsize", AUTO_KEY = "emberdeep-auto", DEF_W = 72, DEF_H = 72; /* was 56 x 56 until December 2026 */
 var MAPSZ = (function () {
   try { var v = sessionStorage.getItem(MAP_KEY), m = /^(\d+)x(\d+)$/.exec(v || ""); sessionStorage.removeItem(MAP_KEY); if (m) return [+m[1], +m[2]]; } catch (e) {}
   return [DEF_W, DEF_H];
@@ -1054,7 +1054,7 @@ var SHOWCASE_MAP = [
 var SHOW_ROOM = { "1": 1, "2": 2, "3": 3, "4": 4, "5": 5, "6": 6, "7": 7, "8": 8, G: R_GRAVE, T: R_TEMPLE };
 /* three copies side by side, so there are 3 of every room; the fire and the portal are only in the middle one */
 /* copies of the dungeon side by side (3 gives a 90 x 56 map); the fire and portal stay in the middle copy */
-var SHOW_COPIES = 1, SHOW_PER = 2, SHOW_W = Math.max(DEF_W, SHOW_COPIES * 29 + 3), SHOW_H = DEF_H;
+var SHOW_COPIES = 1, SHOW_PER = 2, SHOW_W = Math.max(56, SHOW_COPIES * 29 + 3), SHOW_H = 56; /* the Showcase keeps its own fixed size */
 function showcaseOrigin() { return [(W - SHOWCASE_MAP[0].length * SHOW_COPIES) >> 1, (H - SHOWCASE_MAP.length) >> 1]; }
 function showcaseChar(x, y) {
   var w = SHOWCASE_MAP[0].length, k = Math.floor(x / w), c = SHOWCASE_MAP[y][x % w];
@@ -1116,7 +1116,7 @@ function genMap(s) {
   var r = mulberry(s), x, y, i;
   tiles.fill(T_ROCK); owner.fill(0); room.fill(0); struct.fill(0); mark.fill(0);
   claimP.fill(0); digP.fill(0); tgold.fill(0); douseP.fill(0); reserved.fill(0); workRes.fill(0); bedOwner.fill(0); under.fill(0);
-  var TER = cfg.terrain || "caverns", PX = 8, PY = 20 + DY, OPP = cfg.opp || "heroes", RX = 44, RY = OPP === "rival" ? [12, 28, 41][Math.floor(r() * 3)] : 44;
+  var TER = cfg.terrain || "caverns", PX = 8, PY = 20 + DY, OPP = cfg.opp || "heroes", RX = W - 12, RY = OPP === "rival" ? [12, Math.round(H / 2), H - 15][Math.floor(r() * 3)] : H - 12; /* the rival sits on the right, wherever the map edge is */
   rmark.fill(0); rres.fill(0); rbp = null; rfort.fill(0);
   if (TER === "flooded") { PX = 13; PY = 43 + DY - 16; }
   trap.fill(0); trapCd.fill(0); doorHp.fill(0); cellOwner.fill(0); fort.fill(0);
@@ -1146,7 +1146,7 @@ function genMap(s) {
   walk(12, 27 + DY, 6, T_GOLD); walk(4, 26 + DY, 5, T_GOLD); walk(13, 22 + DY, 5, T_GOLD);
   var g1x = 13 + Math.floor(r() * 3), g1y = 31 + DY + Math.floor(r() * 4);
   tiles[idx(g1x, g1y)] = T_GEM; tiles[idx(g1x + 1, g1y)] = T_GEM;
-  var g2x = 17 + Math.floor(r() * 8), g2y = 18 + Math.floor(r() * 10);
+  var g2x = 17 + (DX >> 1) + Math.floor(r() * 8), g2y = 18 + (DY >> 1) + Math.floor(r() * 10);
   tiles[idx(g2x, g2y)] = T_GEM; tiles[idx(g2x, g2y + 1)] = T_GEM;
   var g3x = W - 16 + Math.floor(r() * 8), g3y = H - 14 + Math.floor(r() * 6);
   tiles[idx(g3x, g3y)] = T_GEM; tiles[idx(g3x + 1, g3y)] = T_GEM;
@@ -1161,7 +1161,7 @@ function genMap(s) {
   var MX = W / 2, MY = H / 2;
   if (LAY === "lake") {
     for (y = 2; y < H - 2; y++) for (x = 2; x < W - 2; x++) {
-      var ex = (x - MX) / 10, ey = (y - MY) / 8, d0 = ex * ex + ey * ey + (r() - 0.5) * 0.18;
+      var ex = (x - MX) / (10 * W / 56), ey = (y - MY) / (8 * H / 56), d0 = ex * ex + ey * ey + (r() - 0.5) * 0.18;
       if (d0 > 1 || !free(x, y)) continue;
       if (Math.abs(x - y) <= 1 || Math.abs(x + y - W) <= 1) continue;
       tiles[idx(x, y)] = d0 < 0.08 ? T_GOLD : T_WATER;
@@ -1175,7 +1175,7 @@ function genMap(s) {
       tiles[idx(x, y)] = T_BED;
     }
   } else if (LAY === "tunnels") {
-    for (i = 0; i < 9; i++) {
+    for (i = 0; i < Math.round(9 * AREA / 1.96); i++) {
       var tx2 = 4 + Math.floor(r() * (W - 8)), ty2 = 4 + Math.floor(r() * (H - 8)), dir = Math.floor(r() * 4);
       for (var st2 = 0; st2 < 26; st2++) {
         if (free(tx2, ty2) && tiles[idx(tx2, ty2)] !== T_GEM) { tiles[idx(tx2, ty2)] = T_FLOOR; owner[idx(tx2, ty2)] = 0; }
@@ -1519,6 +1519,9 @@ var capeMat = new THREE.MeshLambertMaterial({ color: 0xf4efe0, side: THREE.Doubl
 
 var gBox = new THREE.BoxGeometry(1, 1, 1); gBox.translate(0, 0.5, 0);
 var gBoxW = new THREE.BoxGeometry(1, 1, 1, 6, 5, 6); gBoxW.translate(0, 0.5, 0);
+/* only the top of a rock block, for blocks with solid rock on all four sides: their walls can never be seen, and they are
+   most of a big map (72 instead of 384 triangles each) */
+var gTopW = new THREE.PlaneGeometry(1, 1, 6, 6); gTopW.rotateX(-Math.PI / 2);
 /* Wall warp: a smooth world-space field nudges wall vertices so faces are hand-cut and uneven,
    while any two walls sharing a point move it identically, so they still join cleanly. */
 var WARP_AMP = 0.06;
@@ -1571,7 +1574,7 @@ var fogMul = 1;
 function tint(m, i, r, g, b) { tmpC.setRGB(r * fogMul, g * fogMul, b * fogMul); m.setColorAt(i, tmpC); }
 function fin(m, c) { m.count = c; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
 
-var imRubble = inst(gIco, rockMat, N * 3, true), imFort = inst(gBoxW, fortMat, N * 8, true), imNuggetDim = inst(gOct, lam(0x7a5a18), N * 3, false), imFog = inst(gBox, new THREE.MeshBasicMaterial({ color: 0xffffff }), N, true), imRock = inst(gBoxW, rockWallMat, N, true), imBrick = inst(gBox, fortMat, N, true), imBed = inst(gBox, bedMat, N, false);
+var imRubble = inst(gIco, rockMat, N * 3, true), imFort = inst(gBoxW, fortMat, N * 8, true), imNuggetDim = inst(gOct, lam(0x7a5a18), N * 3, false), imFog = inst(gBox, new THREE.MeshBasicMaterial({ color: 0xffffff }), N, true), imRock = inst(gBoxW, rockWallMat, N, true), imRockTop = inst(gTopW, rockWallMat, N, true), imBrick = inst(gBox, fortMat, N, true), imBed = inst(gBox, bedMat, N, false);
 var roomFloorTex = mkTex(128, function (c, s) {
   var r = mulberry(61);
   c.fillStyle = "#d8cfc2"; c.fillRect(0, 0, s, s);
@@ -2048,7 +2051,7 @@ function computeSight() {
 }
 function rebuildWalls() {
   computeSight(); var cfh = 0;
-  var cr = 0, cb = 0, cbed = 0, cn = 0, cg = 0, cm = 0, cfo = 0, cnd = 0, cfr = 0, crb = 0, ccap = 0, cown = 0, k;
+  var cr = 0, crt = 0, cb = 0, cbed = 0, cn = 0, cg = 0, cm = 0, cfo = 0, cnd = 0, cfr = 0, crb = 0, ccap = 0, cown = 0, k;
   function wallCap(x, y, n, h, who, col) {
     put(imCap, ccap, x + 0.5, h, y + 0.5, 1, 0.07, 1); var cv = 0.92; if (mark[n]) tint(imCap, ccap, 1.6, 1.1, 0.6); else tint(imCap, ccap, cv, cv, cv); ccap++;
     for (var d = 0; d < 4; d++) {
@@ -2090,14 +2093,17 @@ function rebuildWalls() {
           else if (owner[fm] === ME) { put(imOwn, cown, cx + fdx * 0.53, h + 0.04, cz + fdz * 0.53, fal ? 1.12 : 0.07, 0.02, fal ? 0.07 : 1.12); tint(imOwn, cown, 1.0, 0.48, 0.18); cown++; }
         }
       }
-      put(imRock, cr, cx, 0, cz, 1.06, h, 1.06);
+      var inner = digP[n] <= 0 && x > 0 && y > 0 && x < W - 1 && y < H - 1;
+      for (var id = 0; id < 4 && inner; id++) { var im = n + [1, -1, W, -W][id], it = tiles[im]; if (it === T_FLOOR || liquid(it) || digP[im] > 0) inner = false; }
+      var rM = inner ? imRockTop : imRock, rI = inner ? crt : cr;
+      if (inner) put(imRockTop, crt, cx, h, cz, 1.06, 1, 1.06); else put(imRock, cr, cx, 0, cz, 1.06, h, 1.06);
       var w = 1, r0, g0, b0;
       if (t === T_GOLD) { r0 = 0.62 * w; g0 = 0.5 * w; b0 = 0.34 * w; }
       else if (t === T_GEM) { r0 = 0.46 * w; g0 = 0.38 * w; b0 = 0.6 * w; }
       else if (isH) { r0 = 0.38 * w; g0 = 0.37 * w; b0 = 0.4 * w; }
       else { r0 = 0.45 * w; g0 = 0.39 * w; b0 = 0.35 * w; }
       if (mk) { r0 = r0 * 0.6 + 0.42; g0 = g0 * 0.6 + 0.24; b0 = b0 * 0.6 + 0.08; }
-      var fmS = fogMul; fogMul = 1; tint(imRock, cr, r0, g0, b0); fogMul = fmS; cr++;
+      var fmS = fogMul; fogMul = 1; tint(rM, rI, r0, g0, b0); fogMul = fmS; if (inner) crt++; else cr++;
       for (var rb = 0; rb < 3; rb++) {
         if (hash(x, y, 120 + rb) < 0.25) continue;
         var rs = 0.12 + hash(x, y, 130 + rb) * 0.14;
@@ -2117,7 +2123,7 @@ function rebuildWalls() {
     }
     if (mk) put(imMark, cm++, cx, h + 0.012, cz, 1, 1, 1);
   }
-  fin(imCap, ccap); fin(imOwn, cown); fogMul = 1; fin(imFog, cfo); fin(imFogHalf, cfh); fin(imNuggetDim, cnd); fin(imFort, cfr); fin(imRubble, crb); fin(imRock, cr); fin(imBrick, cb); fin(imBed, cbed); fin(imNugget, cn); fin(imGem, cg); fin(imMark, cm);
+  fin(imCap, ccap); fin(imOwn, cown); fogMul = 1; fin(imFog, cfo); fin(imFogHalf, cfh); fin(imNuggetDim, cnd); fin(imFort, cfr); fin(imRubble, crb); fin(imRock, cr); fin(imRockTop, crt); fin(imBrick, cb); fin(imBed, cbed); fin(imNugget, cn); fin(imGem, cg); fin(imMark, cm);
 }
 function rebuildFloors() {
   computeSight();
@@ -7027,7 +7033,7 @@ var ACTS = {
   },
   loadSlot: function (a) {
     var sl = readJSON(SLOT_KEY + a);
-    if (sl && sl.data && resizeTo(sl.data.w || DEF_W, sl.data.h || DEF_H, "slot:" + a)) return;
+    if (sl && sl.data && resizeTo(sl.data.w || 56, sl.data.h || 56, "slot:" + a)) return;
     if (!sl || !load(sl.data)) { toast("That save couldn't be loaded.", "warn"); return; }
     gameOver = false; save(); hideMenu(); toast("Loaded slot " + a + ".", "good");
   },
@@ -7065,7 +7071,7 @@ var ACTS = {
   },
   continue: function () {
     var d = readJSON(SAVE_KEY);
-    if (d && d.tiles && resizeTo(d.w || DEF_W, d.h || DEF_H, "continue")) return;
+    if (d && d.tiles && resizeTo(d.w || 56, d.h || 56, "continue")) return;
     if (d && load(d)) { hideMenu(); return; }
     var r = readJSON(RUN_KEY);
     if (r) { run = r; mode = "campaign"; gameOver = true; showScreen(r.stage === "map" ? "map" : "cleared"); return; }
@@ -7763,7 +7769,10 @@ function boot(data) {
   last = performance.now();
   requestAnimationFrame(frame);
 }
-window.__ed = { cfgOf: function () { return { mode: mode, opp: cfg.opp, vs: !!cfg.vs, bot: !!cfg.bot, skill: cfg.botSkill }; }, over: function () { return gameOver ? (endWin ? "win" : "lose") + " at " + Math.round(elapsed) : ""; }, bot: function () {
+window.__ed = { heavy: function () { /* the meshes that draw the most triangles, for tuning */
+    var o = []; scene.traverse(function (m) { if (!m.isMesh || !m.visible) return; var t = (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3, c = m.isInstancedMesh ? m.count : 1; o.push([m.name || m.geometry.type, Math.round(t), c, Math.round(t * c)]); });
+    return o.sort(function (a, b) { return b[3] - a[3]; }).slice(0, 15);
+  }, cfgOf: function () { return { mode: mode, opp: cfg.opp, vs: !!cfg.vs, bot: !!cfg.bot, skill: cfg.botSkill }; }, over: function () { return gameOver ? (endWin ? "win" : "lose") + " at " + Math.round(elapsed) : ""; }, bot: function () {
     if (!K || !cfg.bot) return "no bot";
     var k0 = KI; useK(2);
     var rc = {}; for (var r = 1; r < 13; r++) if (roomTotal[r]) rc[ROOMS[r].name] = roomTotal[r] + (roomCount[r] !== roomTotal[r] ? "(" + roomCount[r] + " live)" : "");
