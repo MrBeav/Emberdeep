@@ -18,8 +18,9 @@ bpy.ops.object.modifier_apply(modifier='dec')
 print('tris', tris, '->', sum(len(p.vertices) - 2 for p in me.data.polygons))
 # ---- old clips: keep Meshy's walk, drop the rest
 keep = None
+HEROES = ('lantern', 'sunblade', 'fletcher', 'chantress', 'paladin')
 for a in list(bpy.data.actions):
-    if a.name.lower().startswith('walking'): keep = a
+    if a.name.lower().startswith('walking') and KIND not in HEROES: keep = a
     else: bpy.data.actions.remove(a)
 if ao.animation_data:
     for t in list(ao.animation_data.nla_tracks): ao.animation_data.nla_tracks.remove(t)
@@ -333,6 +334,110 @@ def fortify(t):
     a = abs(S(t * TAU)); c = abs(C(t * TAU))
     return {'spine': [('x', -10)], 'armL.1': [('x', -80 - 15 * a), ('z', -10)], 'armR.1': [('x', -80 - 15 * c), ('z', -10)], 'arm*.2': [('x', -30 + 25 * a)],
             'neck': [('x', 6)], 'leg*.0': [('x', -10)], 'leg*.1': [('x', 12)]}
+# ---------------- heroes (the owner's Meshy-rigged hero models, December 2026). Each holds its weapon in the game
+# (CR_GEAR in index.html): Lanternbearer knife + lantern, Sunblade sword + shield, Fletcher crossbow, Chantress staff, Paladin two-handed axe.
+def h_hold(k):   # weapon carry pose, the base of idle and walk
+    return {'lantern': {'armL.1': [('x', -50)], 'armL.2': [('x', -45)], 'armR.1': [('x', -12)], 'armR.2': [('x', -35)]},
+            'sunblade': {'armL.1': [('x', -30), ('z', 25)], 'armL.2': [('x', -50)], 'armR.1': [('x', -18)], 'armR.2': [('x', -40)]},
+            'fletcher': {'armR.1': [('x', -30), ('z', 10)], 'armR.2': [('x', -65)], 'armL.1': [('x', -35), ('z', 30)], 'armL.2': [('x', -70)]},
+            'chantress': {'armR.1': [('x', -22), ('y', -12)], 'armR.2': [('x', -45)], 'armL.1': [('x', -8)], 'armL.2': [('x', -20)]},
+            'paladin': {'armR.1': [('x', -30), ('z', 25)], 'armR.2': [('x', -75)], 'armL.1': [('x', -38), ('z', 38)], 'armL.2': [('x', -85)]}}[k]
+def h_idle(t):
+    b = S(t * TAU); look = pulse(t, 0.1, 0.45) - pulse(t, 0.55, 0.9)
+    extra = {'lantern': {'armL.3': [('x', 8 * b)], 'neck': [('z', 25 * look)]},          # lifts the lantern, peers about
+             'sunblade': {'hips': [('y', 3 * b)], 'neck': [('z', 12 * look)]},
+             'fletcher': {'neck': [('z', 30 * look)], 'spine': [('z', 8 * look)]},     # scans for targets
+             'chantress': {'armL.1': [('x', -20 * pulse(t, 0.3, 0.8))], 'armL.2': [('x', -40 * pulse(t, 0.3, 0.8))], 'neck': [('x', 5 * b)]},
+             'paladin': {'hips': [('y', 4 * b)], 'spine': [('x', 3 * b)], 'neck': [('z', 10 * look)]}}[KIND]
+    return mix(breathe(t, 3), h_hold(KIND), extra)
+def h_walk(t, st=26, lean=-6, swing=True):
+    a = S(t * TAU); c = C(t * TAU)
+    w = {'hips': [('z', 6 * a)], 'spine': [('x', lean), ('z', -5 * a)], 'neck': [('x', 4)],
+         'legL.0': [('x', -st * a)], 'legR.0': [('x', st * a)], 'legL.1': [('x', 30 * max(0, c))], 'legR.1': [('x', 30 * max(0, -c))],
+         'legL.2': [('x', 10 * a)], 'legR.2': [('x', -10 * a)], 'loc': (0, 0, 0.025 * abs(S(t * TAU)) - 0.012)}
+    h = h_hold(KIND)
+    if swing and KIND in ('lantern', 'sunblade', 'chantress'): h = mix(h, {'armR.1': [('x', -14 * a)]})
+    return mix(w, h)
+def h_attack(t):
+    s = swing(min(1, t * 1.1)); r = 1 - s
+    if KIND == 'lantern':   # knife lunge
+        return mix(h_hold('lantern'), {'spine': [('z', -20 * s + 20 * r)], 'armR.1': [('x', 15 * s - 85 * r)], 'armR.2': [('x', -90 * s + 30 * r)], 'legL.0': [('x', -30 * r)], 'legL.1': [('x', 20 * r)], 'loc': (0, -0.08 * r, -0.04 * r)})
+    if KIND == 'sunblade':  # sword cut, shield up
+        return mix(h_hold('sunblade'), {'spine': [('z', -15 * s + 10 * r), ('x', 6 * s - 18 * r)], 'armR.1': [('x', -150 * s - 40 * r), ('y', -25 * s)], 'armR.2': [('x', -40 * s)]})
+    if KIND == 'fletcher':  # aim and loose, recoil
+        e = ease(t / 0.4); k = pulse(t, 0.55, 0.8)
+        return {'armR.1': [('x', -30 - 55 * e + 12 * k), ('z', 10)], 'armR.2': [('x', -65 + 50 * e)], 'armL.1': [('x', -35 - 45 * e + 12 * k), ('z', 30)], 'armL.2': [('x', -70 + 30 * e)],
+                'spine': [('x', 6 * k), ('z', 10 * e)], 'neck': [('z', -8 * e)]}
+    if KIND == 'chantress': # thrusts the staff, palm out
+        return mix(h_hold('chantress'), {'armR.1': [('x', -20 * s - 80 * r)], 'armR.2': [('x', -40 * s + 30 * r)], 'armL.1': [('x', -70 * r)], 'armL.2': [('x', -10)], 'spine': [('x', -12 * r)]})
+    # paladin: two-handed overhead chop
+    return {'spine': [('x', 10 * s - 32 * r)], 'arm*.1': [('x', -165 * s - 45 * r), ('z', 22)], 'arm*.2': [('x', -35 * s - 20 * r)], 'neck': [('x', 8 * r)], 'leg*.0': [('x', -10 * r)], 'legL.1': [('x', 15 * r)], 'loc': (0, -0.05 * r, -0.05 * r)}
+def env(t, a=0.3, b=0.8): return ease(t / a) * (1 - ease((t - b) / (1 - b)))
+def h_douse(t):     # crouches and sweeps the lantern over the floor
+    e = env(t, 0.25, 0.8); sw = S(t * TAU * 1.5) * e
+    return mix(h_hold('lantern'), crouch(0.7 * e), {'spine': [('x', -30 * e), ('z', 12 * sw)], 'armL.1': [('x', -25 * e), ('y', 20 * sw)], 'armL.2': [('x', 35 * e)]})
+def h_throw(t):     # overhand flask throw
+    a = ease(t / 0.4); b = ease((t - 0.4) / 0.12); r = 1 - ease((t - 0.7) / 0.3)
+    return mix(h_hold('lantern'), {'armR.1': [('x', (-165 * a * (1 - b) - 70 * b) * r + 0), ('y', -25 * a * (1 - b))], 'armR.2': [('x', -90 * a * (1 - b) * r)], 'spine': [('z', (22 * a * (1 - b) - 22 * b) * r), ('x', -12 * b * r)], 'legL.0': [('x', -20 * b * r)]})
+def h_dodge(t):     # sidestep and duck
+    e = env(t, 0.25, 0.65)
+    return mix(h_hold('lantern'), crouch(0.5 * e), {'spine': [('y', -22 * e)], 'hips': [('y', -10 * e)], 'loc': (0.35 * e, 0, 0)})
+def h_sunstrike(t): # leaping overhead strike
+    a = ease(t / 0.45); b = ease((t - 0.45) / 0.12); r = 1 - ease((t - 0.75) / 0.25); up = a * (1 - b)
+    return mix(h_hold('sunblade'), {'armR.1': [('x', (-175 * up - 50 * b) * r), ('y', -10 * up)], 'armR.2': [('x', -20 * up * r)], 'spine': [('x', (12 * up - 35 * b) * r)], 'neck': [('x', -10 * up * r)],
+               'leg*.0': [('x', -25 * b * r)], 'leg*.1': [('x', 40 * b * r)], 'loc': (0, -0.12 * b * r, (0.12 * up - 0.18 * b) * r)})
+def h_bash(t):
+    a = ease(t / 0.3); b = ease((t - 0.3) / 0.12); r = 1 - ease((t - 0.65) / 0.35)
+    return mix(h_hold('sunblade'), {'armL.1': [('x', (10 * a * (1 - b) - 55 * b) * r), ('z', -15 * b * r)], 'armL.2': [('x', (-20 * a + 55 * b) * r)], 'spine': [('z', (20 * a * (1 - b) - 25 * b) * r)], 'legL.0': [('x', -30 * b * r)], 'loc': (0, -0.15 * b * r, 0)})
+def h_defend(t):
+    e = env(t, 0.2, 0.85)
+    return mix(h_hold('sunblade'), crouch(0.35 * e), {'armL.1': [('x', -45 * e), ('z', 10 * e)], 'armL.2': [('x', 10 * e)], 'armR.1': [('x', 30 * e), ('y', -15 * e)], 'spine': [('x', -10 * e)]})
+def h_charge(t):
+    return mix(h_walk(t, 44, -22, False), {'armL.1': [('x', -60), ('z', 25)], 'armL.2': [('x', -60)], 'armR.1': [('x', 25)], 'armR.2': [('x', -20)], 'loc': (0, 0, 0.05 * abs(S(t * TAU)))})
+def h_bolt(t):      # drops to a knee, long aim, big recoil
+    e = env(t, 0.25, 0.85); k = pulse(t, 0.6, 0.85)
+    return mix(kneel(0.45 * e), {'legL.0': [('x', -50 * e)], 'armR.1': [('x', -85 * e + 20 * k), ('z', 10)], 'armR.2': [('x', -15 * e)], 'armL.1': [('x', -80 * e + 20 * k), ('z', 30)], 'armL.2': [('x', -40 * e)], 'spine': [('x', 10 * k), ('z', 12 * e)]})
+def h_reload(t):
+    p = pulse(t, 0.15, 0.75)
+    return {'armR.1': [('x', -30), ('z', 10)], 'armR.2': [('x', -75)], 'armL.1': [('x', -35 - 25 * p), ('z', 30 - 15 * p)], 'armL.2': [('x', -70 - 50 * p)], 'spine': [('x', -10 * p)], 'neck': [('x', 15 * p)]}
+def h_roll(t):      # forward roll
+    e = ease(t); tuck = S(math.pi * min(1, t * 1.05))
+    return {'hips': [('x', 360 * e)], 'spine': [('x', -40 * tuck)], 'neck': [('x', 30 * tuck)], 'leg*.0': [('x', -90 * tuck)], 'leg*.1': [('x', 110 * tuck)], 'arm*.1': [('x', -60 * tuck)], 'arm*.2': [('x', -60 * tuck)],
+            'loc': (0, -0.6 * e, -0.45 * tuck)}
+def h_knife(t):     # draws a knife from the hip and slashes
+    a = pulse(t, 0, 0.35); b = pulse(t, 0.35, 0.8)
+    return {'armR.1': [('x', 25 * a - 100 * b), ('y', -30 * b)], 'armR.2': [('x', -40 * a - 20 * b)], 'armL.1': [('x', -35), ('z', 30)], 'armL.2': [('x', -70)], 'spine': [('z', 25 * b)]}
+def h_chant(t):     # staff raised high, face up to the sun
+    e = env(t, 0.3, 0.85); b = S(t * TAU * 2) * e
+    return {'armR.1': [('x', -165 * e - 22 * (1 - e)), ('y', -12)], 'armR.2': [('x', -10 * e - 45 * (1 - e))], 'armL.1': [('x', -140 * e), ('y', -35 * e)], 'armL.2': [('x', -10)],
+            'neck': [('x', -28 * e)], 'spine': [('x', 10 * e + 2 * b)], 'loc': (0, 0, 0.05 * e)}
+def h_heal(t):      # free palm out, pouring light
+    e = env(t, 0.25, 0.8)
+    return mix(h_hold('chantress'), {'armL.1': [('x', -85 * e), ('z', 10 * e)], 'armL.2': [('x', -10 * e)], 'armL.3': [('x', -30 * e)], 'spine': [('x', -8 * e)], 'neck': [('x', 8 * e)]})
+def h_ward(t):      # arms spread, a dome of light
+    e = env(t, 0.3, 0.8)
+    return {'armR.1': [('x', -45 * e - 22 * (1 - e)), ('y', -55 * e - 12 * (1 - e))], 'armR.2': [('x', -45 * (1 - e))], 'armL.1': [('x', -40 * e), ('y', -65 * e)], 'armL.2': [('x', -10)], 'neck': [('x', -15 * e)], 'spine': [('x', 8 * e)]}
+def h_praise(t):    # thrusts the staff up and hops
+    e = env(t, 0.25, 0.75); hop = pulse(t, 0.25, 0.6)
+    return {'armR.1': [('x', -150 * e - 22 * (1 - e))], 'armR.2': [('x', -20 * e - 45 * (1 - e))], 'armL.1': [('x', -100 * e), ('y', -30 * e)], 'neck': [('x', -18 * e)], 'loc': (0, 0, 0.12 * hop), 'leg*.1': [('x', 20 * hop)]}
+def h_cleave(t):    # wide two-handed sweep
+    a = ease(t / 0.4); b = ease((t - 0.4) / 0.15); r = 1 - ease((t - 0.75) / 0.25); wind = a * (1 - b)
+    return {'spine': [('z', (55 * wind - 65 * b) * r), ('x', -12 * r)], 'arm*.1': [('x', -85 * r - 30 * (1 - r)), ('y', (-30 * wind) * r), ('z', 22)], 'arm*.2': [('x', -20 * r - 75 * (1 - r))],
+            'hips': [('z', (15 * wind - 15 * b) * r)], 'leg*.0': [('x', -12 * r)], 'loc': (0, 0, -0.06 * r)}
+def h_altar(t):     # kneels, axe planted, head bowed
+    e = env(t, 0.3, 0.85)
+    return mix(kneel(0.6 * e), {'legL.0': [('x', -55 * e)], 'arm*.1': [('x', -40 * e - 30 * (1 - e)), ('z', 30)], 'arm*.2': [('x', -60 * e - 75 * (1 - e))], 'neck': [('x', 30 * e)], 'spine': [('x', -10 * e)]})
+def h_warcry(t):
+    e = env(t, 0.25, 0.8); sh = S(t * TAU * 6) * 3 * e
+    return {'armR.1': [('x', -150 * e - 30 * (1 - e)), ('y', -30 * e), ('z', 25 * (1 - e))], 'armR.2': [('x', -20 * e - 75 * (1 - e))], 'armL.1': [('x', -130 * e - 38 * (1 - e)), ('y', -50 * e)], 'armL.2': [('x', -20)],
+            'neck': [('x', -30 * e + sh)], 'spine': [('x', 12 * e)], 'leg*.0': [('y', 8 * e)]}
+def h_whirl(t):     # spins with the axe out
+    return {'hips': [('z', 360 * t)], 'arm*.1': [('x', -70), ('y', -40), ('z', 20)], 'arm*.2': [('x', -20)], 'spine': [('x', -10)], 'leg*.0': [('x', -15)], 'leg*.1': [('x', 20)], 'loc': (0, 0, -0.06)}
+HCLIPS = {'lantern': [('DouseLantern', 36, h_douse, False), ('ThrowFlask', 30, h_throw, False), ('Dodge', 18, h_dodge, False)],
+          'sunblade': [('SunStrike', 36, h_sunstrike, False), ('ShieldBash', 24, h_bash, False), ('DefendStance', 36, h_defend, False), ('Charge', 20, h_charge, True)],
+          'fletcher': [('PiercingBolt', 42, h_bolt, False), ('Reload', 30, h_reload, False), ('SkirmishRoll', 24, h_roll, False), ('DrawKnife', 24, h_knife, False)],
+          'chantress': [('DawnChant', 42, h_chant, False), ('HealCast', 36, h_heal, False), ('SunWard', 36, h_ward, False), ('PraiseLight', 30, h_praise, False)],
+          'paladin': [('DawnCleave', 36, h_cleave, False), ('AltarStance', 42, h_altar, False), ('WarCry', 36, h_warcry, False), ('Whirlwind', 24, h_whirl, True)]}
 SPECIAL = {'gnarl': ('GroundSlam', slam), 'cinderwisp': ('FireBurst', burst), 'mothwitch': ('SleepDust', dust), 'gravewight': ('SoulDrain', drain),
            'cindermonk': ('Kindle', kindle), 'bonewarden': ('BoneGuard', guard), 'ashdrake': ('FireBreath', breath)}
 if DBG:
@@ -340,6 +445,16 @@ if DBG:
     make('Rest', 4, lambda t: {}); make('Low', 4, lambda t: {'loc': (0, 0, -0.35)}); make('Lean', 4, lambda t: {'spine': [('x', -45)]})
     bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', export_animation_mode='NLA_TRACKS', export_force_sampling=True, export_skins=True, export_image_format='JPEG')
     sys.exit(0)
+if KIND in HEROES:
+    make('Idle', 72, h_idle); make('Walk', 30, lambda t: h_walk(t, 30 if KIND != 'paladin' else 24))
+    make('Attack', 18, h_attack, False); make('Death', 36, death, False)
+    for n, f, fn, lp in HCLIPS[KIND]: make(n, f, fn, lp)
+    import mathutils
+    zs = [(me.matrix_world @ v.co).z for v in me.data.vertices]; print('HEIGHT', round(max(zs) - min(zs), 4), 'MINZ', round(min(zs), 4))
+    bpy.context.scene.render.fps = 30
+    bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', export_animation_mode='NLA_TRACKS', export_force_sampling=True,
+        export_def_bones=True, export_skins=True, export_image_format='JPEG', export_jpeg_quality=85, export_apply=False)
+    print('exported', OUT); sys.exit(0)
 make('Idle', 72, idle)
 if keep:
     hp = R['hips']; path = 'pose.bones["%s"].location' % hp

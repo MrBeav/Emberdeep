@@ -1823,11 +1823,11 @@ var CREATURE_FILES = { /* the owner's Meshy-rigged models (December 2026), anima
    dousing; heal plays when the Chantress heals; extra = more clips for the Creature viewer (loop: those that repeat).
    Options > Hero models > KayKit switches back to the KayKit characters in CHAR_FILES. */
 var HERO_FILES = {
-  lantern: { file: "Lanternbearer", h: 1.75, sh: 0.6, walk: "Walk", special: "DouseLantern", extra: ["ThrowFlask", "Dodge"] },
-  sunblade: { file: "Sunblade", h: 1.88, sh: 0.65, walk: "Walk", special: "SunStrike", extra: ["ShieldBash", "DefendStance", "Charge"], loop: ["Charge"] },
-  fletcher: { file: "Fletcher", h: 1.82, sh: 0.6, walk: "Walk", special: "PiercingBolt", extra: ["Reload", "SkirmishRoll", "DrawKnife"] },
-  chantress: { file: "Chantress", h: 1.72, sh: 0.6, walk: "Walk", special: "DawnChant", heal: "HealCast", extra: ["SunWard", "PraiseLight"] },
-  paladin: { file: "DawnPaladin", h: 2.1, sh: 0.7, walk: "Walk", special: "DawnCleave", extra: ["AltarStance", "WarCry", "Whirlwind"], loop: ["Whirlwind"] }
+  lantern: { file: "Lanternbearer_v2", h: 1.7, lit: [1.3, 0x302820], sh: 0.6, walk: "Walk", special: "DouseLantern", extra: ["ThrowFlask", "Dodge"] },
+  sunblade: { file: "Sunblade_v2", h: 1.81, lit: [1.3, 0x302820], sh: 0.65, walk: "Walk", special: "SunStrike", extra: ["ShieldBash", "DefendStance", "Charge"], loop: ["Charge"] },
+  fletcher: { file: "Fletcher_v2", h: 1.75, lit: [1.3, 0x302820], sh: 0.6, walk: "Walk", special: "PiercingBolt", extra: ["Reload", "SkirmishRoll", "DrawKnife"] },
+  chantress: { file: "Chantress_v2", h: 1.68, lit: [1.3, 0x302820], sh: 0.6, walk: "Walk", special: "DawnChant", heal: "HealCast", extra: ["SunWard", "PraiseLight"] },
+  paladin: { file: "DawnPaladin_v2", h: 1.9, lit: [1.3, 0x302820], sh: 0.7, walk: "Walk", special: "DawnCleave", extra: ["AltarStance", "WarCry", "Whirlwind"], loop: ["Whirlwind"] }
 };
 function creatureModelsOn() { return opts.creatures !== "classic"; }
 function heroModelsOn() { return opts.heroes !== "kaykit"; }
@@ -1864,8 +1864,8 @@ function loadHeroModels(loader) {
           var hide = {}; WEAPON_PARTS.forEach(function (w) { if (C.keep.indexOf(w) < 0) hide[w] = 1; });
           MODELS.kk[type] = { scene: g.scene, anims: g.animations, scale: 0.9 / Math.min(h, 2.6), hide: hide, cfg: C };
         } else {
-          sculptMat(g.scene);
-          MODELS.hn[type] = { scene: g.scene, anims: g.animations, scale: 0.9 / C.h, hide: {}, cfg: C, cr: true, hero: true };
+          sculptMat(g.scene, C.lit);
+          MODELS.hn[type] = { scene: g.scene, anims: g.animations, scale: 0.9 / C.h, hide: {}, cfg: C, cr: true, hero: true, type: type };
         }
         pickHeroModels(); swapModels();
       } catch (e) {}
@@ -2108,6 +2108,12 @@ var CR_GEAR = {
   gravewight: [{ g: "Spellbook_open", h: -1, on: ["research"], s: 0.36, at: [0, 0.46, 0.38], r: [-0.9, 0, 0], bob: 1 }, { g: "food", h: 0, on: ["eat"], s: 0.9 }],
   cindermonk: [{ g: "Spellbook_open", h: 1, on: ["research"], s: 0.34, r: [-1.1, 0, 0] }, { g: "food", h: 0, on: ["eat"], s: 0.8 }],
   bonewarden: [{ g: "1H_Sword", h: 0, off: ["sleep", "lie", "eat"], s: 0.34, r: [2.0, 0, 0] }, { g: "Spellbook_open", h: 1, on: ["research"], s: 0.36, r: [-1.1, 0, 0] }, { g: "food", h: 0, on: ["eat"], s: 0.9 }],
+  /* heroes (the owner's Meshy heroes came without weapons): each aimed for its hold pose, forearm raised */
+  lantern: [{ g: "Knife", h: 0, off: ["lie"], s: 0.25, dir: [0, -1, 0.15] }, { g: "lantern", h: 1, off: ["lie"], s: 0.45, r: [1.66, 0, 0] }],
+  sunblade: [{ g: "1H_Sword", h: 0, off: ["lie"], s: 0.28, dir: [0, -1, 0.15] }, { g: "Round_Shield", h: 1, off: ["lie"], s: 0.38, r: [1.5708, 0, 0] }],
+  fletcher: [{ g: "1H_Crossbow", h: 0, off: ["lie", "x_DrawKnife"], s: 0.33, r: [0, 0, -1.5708] }, { g: "Knife", h: 0, on: ["x_DrawKnife"], s: 0.25, dir: [0, -1, 0.15] }],
+  chantress: [{ g: "2H_Staff", h: 0, off: ["lie"], s: 0.44, r: [1.17, 0, 0] }],
+  paladin: [{ g: "2H_Axe", h: 0, off: ["lie"], s: 0.34, dir: [0.41, -0.24, 0.88] }],
   ashdrake: [{ g: "Spellbook_open", h: -1, on: ["research"], s: 0.5, at: [0, 0.03, 0.75], r: [0, 0, 0] }, { g: "food", h: 0, on: ["eat"], s: 1.3 }]
 };
 function gearPart(geo, col, x, y, z, rx, ry, rz, sx, sy, sz) {
@@ -2126,11 +2132,22 @@ function pickaxeGeo() { /* grip at the origin, the haft up +y, the head across x
     gearPart(gConeB, I, -0.05, 0.72, 0, 0, 0, 1.45, 0.06, 0.34, 0.05)
   ], new THREE.Matrix4());
 }
+function lanternGeo() { /* hangs from the grip at the origin: ring, cap, four posts, base; the glass is the glow part */
+  var I = 0x3a3634, Id = 0x24201e, B = 0x8a6a3a;
+  return { lit: mergeInto([
+    gearPart(gTorus, I, 0, -0.02, 0, 0, 0, 0, 0.05, 0.05, 0.05),
+    gearPart(gConeB, Id, 0, -0.14, 0, 0, 0, 0, 0.12, 0.08, 0.12),
+    gearPart(gBoxC, I, 0.09, -0.27, 0.09, 0, 0, 0, 0.02, 0.22, 0.02), gearPart(gBoxC, I, -0.09, -0.27, 0.09, 0, 0, 0, 0.02, 0.22, 0.02),
+    gearPart(gBoxC, I, 0.09, -0.27, -0.09, 0, 0, 0, 0.02, 0.22, 0.02), gearPart(gBoxC, I, -0.09, -0.27, -0.09, 0, 0, 0, 0.02, 0.22, 0.02),
+    gearPart(gBoxC, B, 0, -0.4, 0, 0, 0, 0, 0.22, 0.04, 0.22)
+  ], new THREE.Matrix4()), glow: mergeInto([gearPart(gBoxC, 0xfff0b0, 0, -0.27, 0, 0, 0, 0, 0.15, 0.2, 0.15)], new THREE.Matrix4()) };
+}
 function loadGear(loader) {
   if (gearLoading || !THREE.GLTFLoader || location.protocol === "about:") return;
   gearLoading = true;
   try { loader = loader || new THREE.GLTFLoader(); } catch (e) { return; }
   GEAR.pick = { geo: pickaxeGeo(), mat: scLit, tip: [0.5, 0.68, 0] };
+  var lg = lanternGeo(); GEAR.lantern = { geo: lg.lit, glow: lg.glow, mat: scLit, tip: [0, -0.27, 0], halo: new THREE.SpriteMaterial({ map: glowTex, color: 0xffd890, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.7 }) };
   MODELS.total++;
   loader.load(MODEL_BASE + "props/creature_gear.glb", function (g) {
     try {
@@ -2140,7 +2157,7 @@ function loadGear(loader) {
         var m = o.material, k = m.map ? m.map.uuid : m.uuid;
         if (m.map) { m.map.encoding = THREE.LinearEncoding; m.map.needsUpdate = true; } /* the authored palette colours, as for the other models */
         if (!mats[k]) { mats[k] = new THREE.MeshLambertMaterial({ map: m.map || null, emissiveMap: m.map || null, emissive: 0x1a1612 }); mats[k].color.setScalar(0.85); }
-        GEAR[o.name] = { geo: o.geometry, mat: mats[k], tip: o.name === "1H_Wand" ? [0, 0.7, 0] : o.name === "1H_Sword" ? [0, 1.3, 0] : [0, 0.12, 0] };
+        GEAR[o.name] = { geo: o.geometry, mat: mats[k], tip: ({ "1H_Wand": [0, 0.7, 0], "1H_Sword": [0, 1.3, 0], "2H_Staff": [0, 1.15, 0], "2H_Axe": [0, 1.0, 0], "Knife": [0, 0.9, 0], "1H_Crossbow": [0.8, 0, 0], "Round_Shield": [0, 0, 0.3] })[o.name] || [0, 0.12, 0] };
       });
     } catch (e) {}
     MODELS.loaded++;
@@ -2179,13 +2196,17 @@ function crGearAttach(ud, g) {
     if (bone) crPalm(bone, _gv); else _gv.set(it.at[0], it.at[1], it.at[2]);
     parent.getWorldScale(_gs); parent.getWorldQuaternion(_gq);
     holder.position.copy(bone ? bone.worldToLocal(_gv.clone()) : _gv);
-    _gq2.setFromEuler(new THREE.Euler(it.r ? it.r[0] : 0, it.r ? it.r[1] : 0, it.r ? it.r[2] : 0));
+    if (it.dir) _gq2.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(it.dir[0], it.dir[1], it.dir[2]).normalize());
+    else _gq2.setFromEuler(new THREE.Euler(it.r ? it.r[0] : 0, it.r ? it.r[1] : 0, it.r ? it.r[2] : 0));
     holder.quaternion.copy(_gq.clone().invert().multiply(_gq2));
     holder.scale.setScalar(it.s / _gs.x);
     holder.visible = false;
     parent.add(holder);
     var rec = { it: it, o: holder, mesh: null, k: "", y0: holder.position.y };
-    if (it.g !== "food") { rec.mesh = new THREE.Mesh(GEAR[it.g].geo, GEAR[it.g].mat); rec.mesh.frustumCulled = false; holder.add(rec.mesh); rec.tip = GEAR[it.g].tip; }
+    if (it.g !== "food") {
+      var G = GEAR[it.g]; rec.mesh = new THREE.Mesh(G.geo, G.mat); rec.mesh.frustumCulled = false; holder.add(rec.mesh); rec.tip = G.tip;
+      if (G.glow) { var gm = new THREE.Mesh(G.glow, scGlow); gm.frustumCulled = false; holder.add(gm); var sp = new THREE.Sprite(G.halo); sp.scale.set(0.9, 0.9, 1); sp.position.set(G.tip[0], G.tip[1], G.tip[2]); holder.add(sp); }
+    }
     ud.gear.push(rec);
   });
   g.scale.copy(sv); g.position.copy(pv); g.rotation.copy(rv);
@@ -2290,6 +2311,25 @@ function crFx(e, ud, dt, t) {
         var pr = crBoneOf(ud, "r"); if (pr) { _fx2.copy(pr); var pl = crBoneOf(ud, "l"); if (pl) _fx2.lerp(pl, 0.5); }
         if (pr) spark(_fx2.x + (Math.random() - 0.5) * 0.05, _fx2.y + 0.04, _fx2.z + (Math.random() - 0.5) * 0.05, (Math.random() - 0.5) * 0.3, 0.7 + Math.random() * 0.5, (Math.random() - 0.5) * 0.3, Math.random() < 0.5 ? 0xffc060 : 0xff7a2a, 0.45, 0.035, -0.6, 1.5);
       }
+      break;
+    case "lantern":
+      if (cur === "special" && ph > 0.25 && ph < 0.8 && tick && gearTip(ud, "lantern", _fx2)) spark(_fx2.x, _fx2.y, _fx2.z, (Math.random() - 0.5) * 0.4, 0.7, (Math.random() - 0.5) * 0.4, 0xd8d0c8, 0.9, 0.04, -0.3, 1.4); /* steam off the doused floor */
+      break;
+    case "sunblade":
+      if ((cur === "special" && ph > 0.3 && ph < 0.62) && gearTip(ud, "1H_Sword", _fx2)) spark(_fx2.x, _fx2.y, _fx2.z, 0, 0.2, 0, Math.random() < 0.5 ? 0xffe08a : 0xfff4c8, 0.35, 0.04, 0, 0.5);
+      if (cur === "special" && cross(0.57)) { shock(e.x + hx * 0.5, e.z + hz * 0.5, 0xffd070, 1.3, 0.45); burst(e.x + hx * 0.5, 0.1, e.z + hz * 0.5, lo ? 3 : 8, 0xffe08a, 1.8); }
+      if (cur === "x_ShieldBash" && cross(0.4) && gearTip(ud, "Round_Shield", _fx2)) for (i = 0; i < (lo ? 2 : 6); i++) spark(_fx2.x, _fx2.y, _fx2.z, hx * 1.5 + (Math.random() - 0.5) * 2, Math.random() * 1.5, hz * 1.5 + (Math.random() - 0.5) * 2, 0xffd070, 0.3, 0.025, 5);
+      break;
+    case "chantress":
+      if (((cur === "special" && ph > 0.3 && ph < 0.88) || cur === "x_PraiseLight") && tick && gearTip(ud, "2H_Staff", _fx2)) for (i = 0; i < 2; i++) spark(_fx2.x, _fx2.y, _fx2.z, (Math.random() - 0.5) * 0.8, 1 + Math.random(), (Math.random() - 0.5) * 0.8, Math.random() < 0.5 ? 0xffe08a : 0xfff4c8, 0.7, 0.035, 0, 0.6);
+      else if (cur === "heal" && ph > 0.2 && ph < 0.82 && tick && (p = crBoneOf(ud, "l"))) spark(p.x, p.y, p.z, hx * 1.4 + (Math.random() - 0.5) * 0.5, 0.2, hz * 1.4 + (Math.random() - 0.5) * 0.5, 0xfff0a0, 0.6, 0.035, -0.2);
+      else if (cur === "x_SunWard" && tick) { var aw = Math.random() * 6.283; spark(e.x + Math.sin(aw) * 0.7, 0.15, e.z + Math.cos(aw) * 0.7, 0, 0.9, 0, 0xffe08a, 0.8, 0.035, 0); }
+      else if (tick && Math.random() < 0.06 && gearTip(ud, "2H_Staff", _fx2)) spark(_fx2.x, _fx2.y, _fx2.z, 0, 0.3, 0, 0xfff0b0, 0.6, 0.025, -0.1);
+      break;
+    case "paladin":
+      if (cur === "x_Whirlwind" && tick && Math.random() < 0.6) { var aw2 = Math.random() * 6.283; spark(e.x + Math.sin(aw2) * 0.5, 0.06, e.z + Math.cos(aw2) * 0.5, Math.cos(aw2) * 1.5, 0.4, -Math.sin(aw2) * 1.5, 0xb8a888, 0.5, 0.04, 0.5, 1); }
+      if (cur === "x_WarCry" && cross(0.3)) shock(e.x, e.z, 0xffd070, 2, 0.6);
+      if (cur === "special" && ph > 0.38 && ph < 0.62 && gearTip(ud, "2H_Axe", _fx2)) spark(_fx2.x, _fx2.y, _fx2.z, 0, 0.1, 0, Math.random() < 0.5 ? 0xffd070 : 0xfff4c8, 0.3, 0.05, 0, 0.6);
       break;
     case "bonewarden":
       if (cur === "special" && tick) { var an = t * 6 + e.id; spark(e.x + Math.sin(an) * 0.45, 0.25 + ph * 0.6, e.z + Math.cos(an) * 0.45, 0, 0.4, 0, 0xe6dfcc, 0.4, 0.03, -0.2); }
@@ -6750,7 +6790,7 @@ function updateEntityMeshes(dt, t) {
       } else
       playAct(ud, (e.ko || e.st === "sleep") ? "lie" : e.atkAnim > 0 ? "attack" : (e.st === "hdig" || e.st === "hdoor" || e.st === "train") ? "work" : moving ? "walk" : "idle");
       ud.mixer.update(paused || overlayOpen() ? 0 : dt * Math.min(speed, 2));
-      if (ud.cr && ud.inner && !ud.src.hero) { crGearTick(e, ud, m, t); crFx(e, ud, dt * Math.min(speed, 2), t); }
+      if (ud.cr && ud.inner) { crGearTick(e, ud, m, t); crFx(e, ud, dt * Math.min(speed, 2), t); }
     }
     if (ud.weapon) {
       if (e.atkAnim > 0) { var a = 1 - e.atkAnim / 0.35; ud.weapon.rotation.x = (U.drakeWings || ud.drakeWings) ? -Math.sin(a * Math.PI) * 0.5 : Math.sin(a * Math.PI) * 1.3; }
@@ -7148,7 +7188,7 @@ function vwTick(dt) {
   if (VW.spin && !Object.keys(VW.ptrs).length) g.rotation.y += dt * 0.5;
   if (ud.mixer) {
     ud.mixer.update(dt);
-    if (ud.cr && ud.inner && !ud.src.hero) crGearTick(VW.fx || (VW.fx = { id: 0, food: 0 }), ud, g, VW.t);
+    if (ud.cr && ud.inner) crGearTick(VW.fx || (VW.fx = { id: 0, food: 0 }), ud, g, VW.t);
     var a = ud.acts[VW.act];
     if (a && (VW_ONCE[VW.act] || a.loop === THREE.LoopOnce) && !a.isRunning()) { VW.hold += dt; if (VW.hold > 0.9) vwPlay(); }
   } else {
@@ -8138,7 +8178,7 @@ function boot(data) {
   last = performance.now();
   requestAnimationFrame(frame);
 }
-window.__ed = { vwObj: function () { return VW.obj; }, gearDbg: function (ud, side) { var b = crBone(ud.inner, ud.type, side || 0), v = new THREE.Vector3(), out = [ud.type, b && b.name]; if (b) { b.getWorldScale(v); out.push(v.x.toFixed(4)); var p = b; while (p) { out.push(p.name + ":" + p.scale.x.toFixed(3)); p = p.parent; } } return out.join(" "); }, duel: function (terr) { startDuel(terr); return cfg.terrain; }, goldNear: function (who) { /* gold and gem tiles within 12 tiles of a fire: who 1 = player, 2 = rival */
+window.__ed = { vwObj: function () { return VW.obj; }, gearCfg: function () { return CR_GEAR; }, vwRebuild: function () { vwBuild(); vwPlay(); }, gearDbg: function (ud, side) { var b = crBone(ud.inner, ud.type, side || 0), v = new THREE.Vector3(), out = [ud.type, b && b.name]; if (b) { b.getWorldScale(v); out.push(v.x.toFixed(4)); var p = b; while (p) { out.push(p.name + ":" + p.scale.x.toFixed(3)); p = p.parent; } } return out.join(" "); }, duel: function (terr) { startDuel(terr); return cfg.terrain; }, goldNear: function (who) { /* gold and gem tiles within 12 tiles of a fire: who 1 = player, 2 = rival */
     var f = who === 2 ? (K ? K[2].heart : rheart) : (K ? K[1].heart : heart); if (!f) return null; var g = 0, gm = 0, fx = f.tile % W, fy = (f.tile / W) | 0;
     for (var n = 0; n < N; n++) { var x = n % W, y = (n / W) | 0; if (Math.max(Math.abs(x - fx), Math.abs(y - fy)) > 12) continue; if (tiles[n] === T_GOLD) g++; else if (tiles[n] === T_GEM) gm++; }
     return { gold: g, gems: gm };
