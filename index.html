@@ -2403,7 +2403,7 @@ function rebuildDecor() {
         edgeDirs(n).forEach(function (dd) { prisonFence.push([cx + DIRS[dd][0] * 0.46, cz + DIRS[dd][1] * 0.46, DIRS[dd][1] !== 0]); });
         if ((x + y) % 2 === 0) prisonBits.push([cx, cz, rot]);
         var pe = edgeDirs(n); if (pe.length >= 2 && hash(x, y, 81) < 0.5) pp("keys", cx + DIRS[pe[0]][0] * 0.4, 0.55, cz + DIRS[pe[0]][1] * 0.4, 0.2, faceIn(pe[0]));
-        if (hash(x, y, 74) < 0.12) pp("rubble", cx + 0.15, 0, cz - 0.1, 0.12, rot);
+        /* no rubble piles: the owner found them reading as black blobs on the dark floor */
         break;
       case R_WORK:
         var we = edgeDirs(n);
