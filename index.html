@@ -814,7 +814,7 @@ var heart = null, altar = null, portalTile = 0, gateTile = 0;
 var ents = [], entById = {}, nextId = 1, projs = [];
 var rally = null, held = [];
 /* the current keeper (see useK) */
-var VS = false, K = null, KI = 1, LOCALK = 1, ME = 1, OTH = 3, CR = "cr", IMP = "imp", OCR = "rcr", OIMP = "rimp", MYTEAM = "P", uiPend = {};
+var netJoining = false, VS = false, K = null, KI = 1, LOCALK = 1, ME = 1, OTH = 3, CR = "cr", IMP = "imp", OCR = "rcr", OIMP = "rimp", MYTEAM = "P", uiPend = {};
 var gameOver = false, paused = false, speed = 1, elapsed = 0, kills = 0, peakCr = 0;
 var mapDirty = true, wallDirty = true, floorDirty = true, decorDirty = true;
 var tool = "hand", tab = "rooms", cfg = defaultCfg(), mode = "none", run = null;
@@ -4747,7 +4747,11 @@ function botTick(dt) {
   if (BOT.t > 0) return;
   BOT.t = 2.2 / BOT.skill;
   if (!rbp) rbp = rivalBpLive();
-  if (!BOT.slots) BOT.slots = botSlots();
+  if (!BOT.slots) {
+    BOT.slots = botSlots();
+    /* rooms already standing in a slot (a game carried over from the old rival) keep their type */
+    BOT.slots.forEach(function (sl) { if (BOT.types[sl.key]) return; for (var j = 0; j < sl.t.length; j++) { var q = sl.t[j]; if (room[q] && owner[q] === ME) { BOT.types[sl.key] = room[q]; return; } } });
+  }
   var t0 = tool, p0 = paint;
   tool = "hand"; paint = { on: false, last: -1, mode: 1, warned: true, built: 0 };
   try { botThink(); } finally { tool = t0; paint = p0; }
@@ -4842,7 +4846,8 @@ function botThink() {
 }
 /* the next room it wants, in the order a keeper needs them, and only rooms it has researched */
 function botNextRoom(crs, gold, cap, portalOpen) {
-  var tot = function (r) { var c = 0; for (var key in BOT.types) if (BOT.types[key] === r) c++; return c; };
+  var big = {}; BOT.slots.forEach(function (sl) { big[sl.key] = sl.t.length; });
+  var tot = function (r) { var c = 0; for (var key in BOT.types) if (BOT.types[key] === r && (big[key] || 0) >= (BOT_MIN[r] || 4)) c++; return c; }; /* a slot too small for the room does not count */
   var beds = roomTotal[R_LAIR] || 0;
   if (!tot(R_LAIR)) return R_LAIR;
   if (!tot(R_HATCH)) return R_HATCH;
@@ -7188,6 +7193,9 @@ function load(d) {
   rally = d.rally || null; hintLair = true;
   if (d.rmark) for (n = 0; n < N; n++) rmark[n] = d.rmark[n] || 0;
   rfort.fill(0); if (d.rfort) for (n = 0; n < N; n++) rfort[n] = d.rfort[n] || 0; rbp = unpackBp(d.rbp);
+  /* a game saved with the old rival AI carries on with the bot keeper, so every mode has the same rival */
+  var oldRv = !!(cfg.bot === undefined && rheart && !cfg.vs && !cfg.showcase && (cfg.opp === "rival" || cfg.opp === "both"));
+  if (oldRv) { cfg.bot = true; cfg.botSkill = mode === "campaign" && run ? 0.8 + 0.08 * run.depth : clamp((cfg.rvIncome || 1.5) / 1.5, 0.7, 1.6); cfg.botGold = cfg.startGold; }
   rv = null; BOT = null; if (rheart) { rv = cfg.bot ? null : d.rv || null; if (!rv && !cfg.vs && !cfg.bot) rivalInit(); rheart.hp = d.rheartHp > 0 ? d.rheartHp : rheart.maxhp; }
   placeStructs();
   (d.ents || []).forEach(function (s) {
@@ -7204,7 +7212,14 @@ function load(d) {
     } else if (s.ko) { e.ko = true; e.guard = -1; e.koT = s.koT || 0; e.st = "ko"; e.hp = 1; }
   });
   if (d.cam) { cam.tx = d.cam.tx; cam.tz = d.cam.tz; cam.yaw = cam.yawT = d.cam.yaw || 0; cam.dist = cam.distT = d.cam.dist || 15; }
-  if (cfg.bot && rheart && !cfg.vs) { var hp2 = rheart.hp, bp2 = rbp; kInit(); rbp = bp2; kRestore(d.k2); rheart.hp = hp2; botInit(); if (d.bot) Object.assign(BOT, d.bot); LOCALK = 1; useK(1); recount(); }
+  if (cfg.bot && rheart && !cfg.vs && !netJoining) {
+    var hp2 = rheart.hp, bp2 = rbp, g2 = oldRv && d.rv ? Math.round(d.rv.gold || 0) : 0;
+    kInit(); rbp = bp2 || rivalBpLive();
+    if (oldRv) rfort.fill(0); /* the old rival's walls become plain fortified walls, like any keeper's, so its own Scuttlers can dig out of them */
+    if (d.k2) kRestore(d.k2);
+    else { var b2 = K[2]; b2.unlocked = {}; b2.researchIdx = 0; b2.researchPts = 0; b2.HEART_STORE = 1500; b2.heartGold = Math.min(1500, g2); b2.mana = 250; b2.maxMana = 500; b2.raidT = raidT; } /* the old rival's gold carries over, up to what its fire holds */
+    rheart.maxhp = defaultCfg().heartHp; rheart.hp = Math.min(hp2, rheart.maxhp); botInit(); if (d.bot) Object.assign(BOT, d.bot); LOCALK = 1; useK(1); recount();
+  }
   mapDirty = wallDirty = floorDirty = decorDirty = true;
   setTool("hand"); buildStrip(); updateTray();
   return true;
@@ -7223,7 +7238,7 @@ var NET_V = 2, NET_RATE = 0.1, NET_PREFIX = "emberdeep-coop-", PEER_SRC = "https
 var NET = { role: "", peer: null, conn: null, code: "", status: "", sendT: 0, inSim: false, from: "", fx: [], shadow: null, gheld: [], gpaint: { on: false, mode: 1, last: -1, warned: false },
   map: {}, projs: [], visT: 0, lastU: "", lastP: false, hostPaused: false, gposs: null, gin: null, gpu: false };
 function netArrs() {
-  if (K) return [tiles, owner, room, struct, K[1].mark, trap, under, fort, K[2].explored, K[2].mark, looseGold, tgold, doorHp]; /* versus: fixed per keeper, whichever keeper is current */
+  if (VS) return [tiles, owner, room, struct, K[1].mark, trap, under, fort, K[2].explored, K[2].mark, looseGold, tgold, doorHp]; /* versus: fixed per keeper, whichever keeper is current */
   return [tiles, owner, room, struct, mark, trap, under, fort, explored, rmark, looseGold, tgold, doorHp];
 }
 /* what the guest must rebuild when an array changes: 1 map, 2 walls, 3 traps and decor, 4 decor */
@@ -7336,9 +7351,9 @@ function netHostStart() {
   mpGame = NET.mode; save();
   var d = serialize(); d.ents = [];
   NET.shadow = netShadow(); NET.sendT = 0;
-  if (K) NET.shadow[8].fill(-1); /* the guest's fog starts empty: send all of it */
+  if (VS) NET.shadow[8].fill(-1); /* the guest's fog starts empty: send all of it */
   netSend({ t: "init", v: NET_V, d: d });
-  toast(sv ? "Your saved game carries on. Your friend is back in." : K ? "Versus started. Your friend is the teal keeper. Put out their fire before they put out yours." : "Co-op game started. Your friend shares this dungeon.", "good");
+  toast(sv ? "Your saved game carries on. Your friend is back in." : VS ? "Versus started. Your friend is the teal keeper. Put out their fire before they put out yours." : "Co-op game started. Your friend shares this dungeon.", "good");
 }
 function netEnt(e) {
   var moving = (e.path.length > 0 && (e.st === "walk" || e.st === "fight")) || (isPoss(e) && e.pmove);
@@ -7353,8 +7368,8 @@ function netHostTick(dt) {
   var A = netArrs(), d = [];
   for (var k = 0; k < A.length; k++) { var a = A[k], s = NET.shadow[k]; for (var n = 0; n < a.length; n++) { var v = Math.round(a[n]); if (v !== s[n]) { s[n] = v; d.push(k, n, v); } } }
   var es = []; for (var i = 0; i < ents.length; i++) if (!ents[i].dead) es.push(netEnt(ents[i]));
-  var g = K ? K[2] : { heartGold: heartGold, mana: mana, researchIdx: researchIdx, researchPts: researchPts, unlocked: unlocked, raidT: raidT, waveNo: waveNo, kills: kills, rally: rally, held: NET.gheld };
-  var h1 = K ? K[1].heart : heart, h2 = K ? K[2].heart : rheart;
+  var g = VS ? K[2] : { heartGold: heartGold, mana: mana, researchIdx: researchIdx, researchPts: researchPts, unlocked: unlocked, raidT: raidT, waveNo: waveNo, kills: kills, rally: rally, held: NET.gheld };
+  var h1 = VS ? K[1].heart : heart, h2 = VS ? K[2].heart : rheart;
   netSend({ t: "s", e: es, d: d, g: Math.round(g.heartGold), m: Math.round(g.mana), hp: [Math.round(h1.hp), Math.round(altar.hp), h2 ? Math.round(h2.hp) : 0], ri: g.researchIdx, rp: Math.round(g.researchPts),
     u: g.unlocked, el: Math.round(elapsed * 10) / 10, rt: Math.round(g.raidT), wv: g.waveNo, k: g.kills, gh: g.held.filter(function (e) { return !e.dead; }).map(function (e) { return e.id; }),
     p: paused || gameOver, sp: speed, ra: g.rally ? [g.rally.tile, g.rally.t] : null, fx: NET.fx });
@@ -7364,14 +7379,14 @@ function netHostTick(dt) {
 /* a guest's action, carried out on the host as if it were the host's own, with the guest's hand and paint state */
 function netExec(c) {
   if (gameOver) return;
-  if (K) useK(2); /* versus: the guest is keeper 2, with its own hand */
+  if (VS) useK(2); /* versus: the guest is keeper 2, with its own hand */
   var h0 = held, p0 = paint, t0 = tool;
-  NET.from = "guest"; if (!K) held = NET.gheld; paint = NET.gpaint;
+  NET.from = "guest"; if (!VS) held = NET.gheld; paint = NET.gpaint;
   try {
     if (c.k === "tile") {
       tool = c.tool; paint.mode = c.mode; if (c.first) paint.warned = false;
       applyTile(c.n, c.first);
-      if (c.tool === "dig") NET.shadow[K ? 9 : 4][c.n] = -1; /* the guest marked it already: send the real value back */
+      if (c.tool === "dig") NET.shadow[VS ? 9 : 4][c.n] = -1; /* the guest marked it already: send the real value back */
     } else if (c.k === "endpaint") endPaint();
     else if (c.k === "pick") { var e = entById[c.id]; if (e && !e.dead && !e.held && !foreign(e)) pickUp(e); }
     else if (c.k === "drop") dropAt(c.n);
@@ -7388,9 +7403,9 @@ function netExec(c) {
     else if (c.k === "pause") { NET.note = paused ? "resumed" : "paused"; NET.from = ""; togglePause(); }
     else if (c.k === "speed") { NET.from = ""; cycleSpeed(); NET.note = "speed"; }
   } catch (er) {}
-  if (!K) held = h0; paint = p0; tool = t0; NET.from = "";
-  if (K) useK(1);
-  if (NET.note) { var who = K ? "The other keeper" : "Your friend"; toast(NET.note === "speed" ? who + " set the speed to \u00d7" + speed + "." : who + " " + NET.note + " the game."); NET.note = ""; }
+  if (!VS) held = h0; paint = p0; tool = t0; NET.from = "";
+  if (VS) useK(1);
+  if (NET.note) { var who = VS ? "The other keeper" : "Your friend"; toast(NET.note === "speed" ? who + " set the speed to \u00d7" + speed + "." : who + " " + NET.note + " the game."); NET.note = ""; }
   updateTray();
 }
 /* effects made by the simulation or by the guest's actions are sent to the guest to play too */
@@ -7409,7 +7424,7 @@ function netWrapFx() {
   var t0 = toast;
   toast = function (msg, kind) {
     if (NET.gpu) { if (NET.fx.length < 140) NET.fx.push(["t", msg, kind || ""]); return; } /* about the guest's possession */
-    if (K) { if (KI === LOCALK) return t0(msg, kind); if (NET.role === "host" && NET.fx.length < 140) NET.fx.push(["t", msg, kind || ""]); return; } /* versus: only the keeper it's about sees it */
+    if (K) { if (KI === LOCALK) return t0(msg, kind); if (VS && NET.role === "host" && NET.fx.length < 140) NET.fx.push(["t", msg, kind || ""]); return; } /* versus: only the keeper it's about sees it */
     if (NET.role === "host" && (NET.inSim || NET.from === "guest") && NET.fx.length < 80) NET.fx.push(["t", msg, kind || ""]); if (NET.from === "guest") return; return t0(msg, kind); };
   var p0 = spawnProj;
   spawnProj = function (src, f, dmg, color, kind) { if (NET.role === "host" && NET.fx.length < 80) NET.fx.push(["p", Math.round(src.x * 100) / 100, Math.round(src.z * 100) / 100, f.struct ? -1 : f.id, Math.round(f.x * 100) / 100, Math.round(f.z * 100) / 100, color, kind || 0]); return p0(src, f, dmg, color, kind); };
@@ -7418,14 +7433,14 @@ function netWrapFx() {
 /* ---- guest ---- */
 function netGuestStart(d) {
   if (!d || d.w !== W || d.h !== H) { netStatus("The host's map is a different size. Ask them to start a normal co-op game."); return; }
-  if (!load(d)) { netStatus("Couldn't read the host's game."); return; }
+  netJoining = true; var okL = load(d); netJoining = false; if (!okL) { netStatus("Couldn't read the host's game."); return; }
   if (paused) togglePause();
   mpGame = "guest"; /* the host keeps the save */
   if (d.cfg && d.cfg.vs) { VS = true; kInit(); kRestore(d.k2); LOCALK = 2; useK(2); placeStructs(); mapDirty = wallDirty = floorDirty = decorDirty = true; buildStrip(); updateTray(); } /* versus: this page is keeper 2 */
   NET.role = "guest"; NET.rxT = Date.now(); NET.map = {}; NET.visT = 0; NET.lastU = ""; gameOver = false;
   hideMenu(); $("end").hidden = true;
   cam.tx = heart.x; cam.tz = heart.z - 3; cam.dist = cam.distT = 15;
-  toast(K ? "Versus: you are the keeper here. Put out the other keeper's teal fire before they put out yours." : "You joined the co-op game. This dungeon is shared with the host.", "good");
+  toast(VS ? "Versus: you are the keeper here. Put out the other keeper's teal fire before they put out yours." : "You joined the co-op game. This dungeon is shared with the host.", "good");
 }
 function netApply(m) {
   var A = netArrs(), dirty = 0, d = m.d, i, k;
@@ -7436,7 +7451,7 @@ function netApply(m) {
   }
   if (dirty & 1) rebuildTrapList();
   heartGold = m.g; mana = m.m;
-  var h1 = K ? K[1].heart : heart, h2 = K ? K[2].heart : rheart;
+  var h1 = VS ? K[1].heart : heart, h2 = VS ? K[2].heart : rheart;
   if (m.hp[0] < h1.hp) h1.flash = 0.25; h1.hp = m.hp[0];
   if (m.hp[1] < altar.hp) altar.flash = 0.25; altar.hp = m.hp[1];
   if (h2) { if (m.hp[2] < h2.hp) h2.flash = 0.25; h2.hp = m.hp[2]; }
@@ -7445,10 +7460,10 @@ function netApply(m) {
   rally = m.ra ? { tile: m.ra[0], x: tcx(m.ra[0]), z: tcz(m.ra[0]), t: m.ra[1] } : null;
   if (m.p !== NET.hostPaused) {
     NET.hostPaused = m.p; pausedBadge.hidden = !m.p; pauseBtn.setAttribute("aria-pressed", m.p ? "true" : "false");
-    if (!gameOver && NET.myPause !== m.p) toast((K ? "The other keeper " : "The host ") + (m.p ? "paused" : "resumed") + " the game.");
+    if (!gameOver && NET.myPause !== m.p) toast((VS ? "The other keeper " : "The host ") + (m.p ? "paused" : "resumed") + " the game.");
     NET.myPause = null;
   }
-  if (m.sp && m.sp !== speed) { speed = m.sp; speedBtn.innerHTML = "&times;" + speed; if (NET.mySpeed !== m.sp) toast((K ? "The other keeper" : "The host") + " set the speed to \u00d7" + speed + "."); NET.mySpeed = 0; }
+  if (m.sp && m.sp !== speed) { speed = m.sp; speedBtn.innerHTML = "&times;" + speed; if (NET.mySpeed !== m.sp) toast((VS ? "The other keeper" : "The host") + " set the speed to \u00d7" + speed + "."); NET.mySpeed = 0; }
   var seenIds = {};
   m.e.forEach(function (a) {
     var id = a[0], e = NET.map[id];
