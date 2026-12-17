@@ -1900,6 +1900,7 @@ function loadModels() {
   loadCenterpieceModels(loader);
   loadScModels(loader);
   if (!THREE.SkeletonUtils) return;
+  loadGear(loader);
   loadCreatureModels(loader);
   loadHeroModels(loader);
 }
@@ -2051,7 +2052,7 @@ function loadCreatureModels(loader) {
     loader.load(MODEL_BASE + "creatures/" + C.file + ".glb", function (g) {
       try {
         sculptMat(g.scene, C.lit);
-        MODELS.chars[type] = { scene: g.scene, anims: g.animations, scale: C.s, hide: {}, cfg: C, cr: true };
+        MODELS.chars[type] = { scene: g.scene, anims: g.animations, scale: C.s, hide: {}, cfg: C, cr: true, type: type };
         swapModels();
       } catch (e) {}
       MODELS.loaded++;
@@ -2083,9 +2084,219 @@ function buildCreatureModel(M) {
   if (acts.attack) acts.attack.timeScale = Math.max(1, len.attack * 0.45 / 0.3);
   if (acts.special) acts.special.timeScale = Math.max(1, len.special / 1.2);
   if (C.carry) g.userData.carry = P(g, gSph, goldMat, 0.1, 0.09, 0.1, C.carry[0], C.carry[1], C.carry[2]);
-  g.userData.model = true; g.userData.cr = true; g.userData.src = M; g.userData.mixer = still ? null : mixer; g.userData.acts = still ? null : acts; g.userData.len = len; g.userData.cur = "";
+  if (CR_GEAR[M.type]) inner.traverse(function (o) { if (o.isBone) o.userData.rest = [o.position.clone(), o.quaternion.clone(), o.scale.clone()]; }); /* the rest pose, for crGearAttach */
+  g.userData.inner = inner; g.userData.type = M.type || ""; g.userData.model = true; g.userData.cr = true; g.userData.src = M; g.userData.mixer = still ? null : mixer; g.userData.acts = still ? null : acts; g.userData.len = len; g.userData.cur = "";
   if (!still && acts.idle) { acts.idle.play(); g.userData.cur = "idle"; }
   return g;
+}
+/* Held gear and task effects for the owner's Meshy creatures (December 2026). The owner asked for props that go with the
+   animations and for effects such as the Ashdrake's fire breath.
+   - Gear: KayKit's CC0 open spellbook, wand and sword (props/creature_gear.glb, pulled out of the chars/ GLBs by
+     tools/rig/gear_extract.js, about 2.4k triangles in all), a code-built pickaxe, and while eating the Feastery's own hen or
+     piglet (SC.hen / SC.piglet; the owner asked that they pick one up and eat that). CR_GEAR says which hand holds what and
+     during which act (ud.cur). Each item hangs off a hand bone, turned so it sits right in the model's rest pose (r is
+     the turn in the model's frame, facing +z), at the palm, s world units per native metre.
+   - Effects: crFx emits particles from bones and gear tips at set points of the clips (drake fire, pick chips, embers...). Only
+     near the camera, and fewer with Particles: Low. */
+var GEAR = {}, gearLoading = false;
+var CR_HANDS = { cinderwisp: ["Bone_023", "Bone_019"], gravewight: ["Bone_020", "Bone_025"], ashdrake: ["Bone_024", "Bone_024"] }; /* [right, left] for the numbered rigs */
+var CR_GEAR = {
+  scuttler: [{ g: "pick", h: 0, s: 0.36, r: [1.5708, 0, 0] }],
+  gnarl: [{ g: "Spellbook_open", h: 1, on: ["research"], s: 0.42, r: [-1.1, 0, 0] }, { g: "food", h: 0, on: ["eat"], s: 1.1 }],
+  cinderwisp: [{ g: "Spellbook_open", h: -1, on: ["research"], s: 0.34, at: [0, 0.42, 0.34], r: [-0.9, 0, 0], bob: 1 }, { g: "food", h: 0, on: ["eat"], s: 0.9 }],
+  mothwitch: [{ g: "1H_Wand", h: 0, off: ["research", "eat", "pray", "sleep", "lie"], s: 0.4, r: [1.5708, 0, 0] }, { g: "Spellbook_open", h: 1, on: ["research"], s: 0.34, r: [-1.1, 0, 0] }, { g: "food", h: 0, on: ["eat"], s: 0.8 }],
+  gravewight: [{ g: "Spellbook_open", h: -1, on: ["research"], s: 0.36, at: [0, 0.46, 0.38], r: [-0.9, 0, 0], bob: 1 }, { g: "food", h: 0, on: ["eat"], s: 0.9 }],
+  cindermonk: [{ g: "Spellbook_open", h: 1, on: ["research"], s: 0.34, r: [-1.1, 0, 0] }, { g: "food", h: 0, on: ["eat"], s: 0.8 }],
+  bonewarden: [{ g: "1H_Sword", h: 0, off: ["sleep", "lie", "eat"], s: 0.34, r: [2.0, 0, 0] }, { g: "Spellbook_open", h: 1, on: ["research"], s: 0.36, r: [-1.1, 0, 0] }, { g: "food", h: 0, on: ["eat"], s: 0.9 }],
+  ashdrake: [{ g: "Spellbook_open", h: -1, on: ["research"], s: 0.5, at: [0, 0.03, 0.75], r: [0, 0, 0] }, { g: "food", h: 0, on: ["eat"], s: 1.3 }]
+};
+function gearPart(geo, col, x, y, z, rx, ry, rz, sx, sy, sz) {
+  var g = geo.clone(), n = g.attributes.position.count, a = new Float32Array(n * 3), c = new THREE.Color(col);
+  for (var i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; }
+  g.setAttribute("color", new THREE.BufferAttribute(a, 3));
+  return { geometry: g, matrixWorld: new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx || 0, ry || 0, rz || 0)), new THREE.Vector3(sx, sy, sz)) };
+}
+function pickaxeGeo() { /* grip at the origin, the haft up +y, the head across x with its point at +x */
+  var W = 0x7a5232, Wd = 0x5a3a22, I = 0x9aa2ac, Id = 0x6a707a;
+  return mergeInto([
+    gearPart(gCylB, W, 0, -0.22, 0, 0, 0, 0, 0.04, 1.0, 0.04),
+    gearPart(gCylB, Wd, 0, -0.26, 0, 0, 0, 0, 0.05, 0.12, 0.05),
+    gearPart(gBoxC, Id, 0, 0.72, 0, 0, 0, 0, 0.13, 0.14, 0.11),
+    gearPart(gConeB, I, 0.05, 0.72, 0, 0, 0, -1.45, 0.06, 0.5, 0.05),
+    gearPart(gConeB, I, -0.05, 0.72, 0, 0, 0, 1.45, 0.06, 0.34, 0.05)
+  ], new THREE.Matrix4());
+}
+function loadGear(loader) {
+  if (gearLoading || !THREE.GLTFLoader || location.protocol === "about:") return;
+  gearLoading = true;
+  try { loader = loader || new THREE.GLTFLoader(); } catch (e) { return; }
+  GEAR.pick = { geo: pickaxeGeo(), mat: scLit, tip: [0.5, 0.68, 0] };
+  MODELS.total++;
+  loader.load(MODEL_BASE + "props/creature_gear.glb", function (g) {
+    try {
+      var mats = {};
+      g.scene.traverse(function (o) {
+        if (!o.isMesh) return;
+        var m = o.material, k = m.map ? m.map.uuid : m.uuid;
+        if (m.map) { m.map.encoding = THREE.LinearEncoding; m.map.needsUpdate = true; } /* the authored palette colours, as for the other models */
+        if (!mats[k]) { mats[k] = new THREE.MeshLambertMaterial({ map: m.map || null, emissiveMap: m.map || null, emissive: 0x1a1612 }); mats[k].color.setScalar(0.85); }
+        GEAR[o.name] = { geo: o.geometry, mat: mats[k], tip: o.name === "1H_Wand" ? [0, 0.7, 0] : o.name === "1H_Sword" ? [0, 1.3, 0] : [0, 0.12, 0] };
+      });
+    } catch (e) {}
+    MODELS.loaded++;
+  }, undefined, function () { MODELS.loaded++; });
+}
+var _gv = new THREE.Vector3(), _gv2 = new THREE.Vector3(), _gq = new THREE.Quaternion(), _gq2 = new THREE.Quaternion(), _gs = new THREE.Vector3();
+function crBone(inner, type, side) {
+  var nm = CR_HANDS[type], want = nm ? nm[side] : null, re = side ? /LeftHand$/ : /RightHand$/, out = null;
+  inner.traverse(function (o) { if (!out && o.isBone && (want ? o.name === want : re.test(o.name))) out = o; });
+  return out;
+}
+/* the palm: between the hand bone and its fingers (or a little past the end of a numbered rig's last arm bone) */
+function crPalm(b, out) {
+  b.getWorldPosition(out);
+  var n = 0, c = new THREE.Vector3();
+  b.children.forEach(function (k) { if (k.isBone) { k.getWorldPosition(_gv2); c.add(_gv2); n++; } });
+  if (n) return out.lerp(c.multiplyScalar(1 / n), 0.55);
+  if (b.parent && b.parent.isBone) { b.parent.getWorldPosition(_gv2); out.add(_gv2.subVectors(out, _gv2).multiplyScalar(0.35)); }
+  return out;
+}
+function crGearAttach(ud, g) {
+  var L = CR_GEAR[ud.type]; if (!L || !ud.inner) return false;
+  for (var i = 0; i < L.length; i++) if (L[i].g !== "food" && !GEAR[L[i].g]) return false;
+  /* measure in the rest pose, with the unit's group at the origin */
+  var sv = g.scale.clone(), pv = g.position.clone(), rv = g.rotation.clone(), mx = ud.mixer;
+  g.scale.set(1, 1, 1); g.position.set(0, 0, 0); g.rotation.set(0, 0, 0);
+  if (mx) mx.stopAllAction();
+  ud.inner.traverse(function (o) { var r = o.isBone && o.userData.rest; if (r) { o.position.copy(r[0]); o.quaternion.copy(r[1]); o.scale.copy(r[2]); } });
+  g.updateMatrixWorld(true);
+  ud.gear = [];
+  L.forEach(function (it) {
+    var holder = new THREE.Object3D(), bone = it.h >= 0 ? crBone(ud.inner, ud.type, it.h) : null;
+    if (it.h >= 0 && !bone) return;
+    var parent = bone || g;
+    parent.updateMatrixWorld(true);
+    if (bone) crPalm(bone, _gv); else _gv.set(it.at[0], it.at[1], it.at[2]);
+    parent.getWorldScale(_gs); parent.getWorldQuaternion(_gq);
+    holder.position.copy(bone ? bone.worldToLocal(_gv.clone()) : _gv);
+    _gq2.setFromEuler(new THREE.Euler(it.r ? it.r[0] : 0, it.r ? it.r[1] : 0, it.r ? it.r[2] : 0));
+    holder.quaternion.copy(_gq.clone().invert().multiply(_gq2));
+    holder.scale.setScalar(it.s / _gs.x);
+    holder.visible = false;
+    parent.add(holder);
+    var rec = { it: it, o: holder, mesh: null, k: "", y0: holder.position.y };
+    if (it.g !== "food") { rec.mesh = new THREE.Mesh(GEAR[it.g].geo, GEAR[it.g].mat); rec.mesh.frustumCulled = false; holder.add(rec.mesh); rec.tip = GEAR[it.g].tip; }
+    ud.gear.push(rec);
+  });
+  g.scale.copy(sv); g.position.copy(pv); g.rotation.copy(rv);
+  if (mx && ud.cur && ud.acts[ud.cur]) { ud.acts[ud.cur].reset().play(); mx.update(0); }
+  return true;
+}
+function crGearTick(e, ud, m, t) {
+  if (!ud.gear) { if (ud.gearTry > t || !CR_GEAR[ud.type]) return; ud.gearTry = t + 1; if (!crGearAttach(ud, m)) return; }
+  for (var i = 0; i < ud.gear.length; i++) {
+    var r = ud.gear[i], it = r.it, vis = it.on ? it.on.indexOf(ud.cur) >= 0 : !(it.off && it.off.indexOf(ud.cur) >= 0);
+    if (vis && it.g === "food") { /* the hen or piglet it took from the Feastery */
+      var k = e.food ? "piglet" : "hen", S = SC[k];
+      if (!S || !S.lit) vis = false;
+      else if (r.k !== k) { if (r.mesh) r.o.remove(r.mesh); r.mesh = new THREE.Mesh(S.lit, scLit); r.mesh.frustumCulled = false; r.mesh.rotation.set(-1.2, 0, 0.3); r.mesh.position.set(0, -0.1, 0.05); r.o.add(r.mesh); r.k = k; r.tip = [0, 0.15, 0.1]; }
+    }
+    r.o.visible = vis;
+    if (vis && it.bob) r.o.position.y = r.y0 + Math.sin(t * 2 + e.id) * 0.03;
+  }
+}
+function gearTip(ud, name, out) {
+  if (!ud.gear) return null;
+  for (var i = 0; i < ud.gear.length; i++) { var r = ud.gear[i]; if ((r.it.g === name || (name === "food" && r.it.g === "food")) && r.o.visible && r.mesh) { out.set(r.tip[0], r.tip[1], r.tip[2]); return r.o.localToWorld(out); } }
+  return null;
+}
+/* a soft glowing particle with its own velocity (creature effects): grav < 0 rises, grow > 0 swells as it flies (fire); it fades
+   out over its life. Its own pool of additive sprites, so fire reads as fire rather than the blocky debris of burst(). */
+var sparkPool = [], sparks = [];
+function spark(x, y, z, vx, vy, vz, color, life, size, grav, grow) {
+  var m = sparkPool.pop();
+  if (!m) { if (sparks.length >= 140) return; m = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); scene.add(m); }
+  m.material.color.setHex(color); m.material.opacity = 1; m.visible = true; m.position.set(x, y, z);
+  var sz = size * 3.2; m.scale.set(sz, sz, 1);
+  sparks.push({ m: m, vx: vx, vy: vy, vz: vz, life: life, l0: life, g: grav, gr: grow || 0, s: sz });
+}
+function updateSparks(dt) {
+  for (var i = sparks.length - 1; i >= 0; i--) {
+    var p = sparks[i];
+    p.m.position.x += p.vx * dt; p.m.position.y += p.vy * dt; p.m.position.z += p.vz * dt; p.vy -= p.g * dt; p.life -= dt;
+    if (p.gr) { p.s *= 1 + p.gr * dt; p.m.scale.set(p.s, p.s, 1); }
+    p.m.material.opacity = Math.min(1, p.life / p.l0 * 2.2);
+    if (p.life <= 0 || p.m.position.y < 0) { p.m.visible = false; sparkPool.push(p.m); sparks.splice(i, 1); }
+  }
+}
+var _fx = new THREE.Vector3(), _fx2 = new THREE.Vector3();
+function crBoneOf(ud, key) {
+  ud.fxB = ud.fxB || {};
+  if (ud.fxB[key] === undefined) {
+    var b = null, re = key === "head" ? /Head$/ : key === "hips" ? /Hips$/ : null, nm = { ashdrake: { head: "Bone_024", hips: "Bone_000" }, cinderwisp: { head: "Bone_016", hips: "Bone_000" }, gravewight: { head: "Bone_017", hips: "Bone_000" } }[ud.type];
+    if (key === "r" || key === "l") b = crBone(ud.inner, ud.type, key === "l" ? 1 : 0);
+    else ud.inner.traverse(function (o) { if (!b && o.isBone && (nm ? o.name === nm[key] : re.test(o.name))) b = o; });
+    ud.fxB[key] = b;
+  }
+  var bn = ud.fxB[key]; if (!bn) return null;
+  return key === "r" || key === "l" ? crPalm(bn, _fx) : bn.getWorldPosition(_fx);
+}
+function crFx(e, ud, dt, t) {
+  if (!ud.inner || paused || dt <= 0 || overlayOpen()) return;
+  if (Math.hypot(e.x - cam.tx, e.z - cam.tz) > 15 || (foreign(e) && !visNow(e))) return;
+  var a = ud.acts[ud.cur], ph = a ? (a.time / a.getClip().duration) % 1 : 0, prev = ud.fxPh === undefined ? ph : ud.fxPh, cur = ud.cur;
+  if (ud.fxAct !== cur) prev = ph;
+  ud.fxPh = ph; ud.fxAct = cur;
+  function cross(f) { return prev < ph ? (prev < f && ph >= f) : (prev > ph && (prev < f || ph >= f)); }
+  ud.fxT = (ud.fxT || 0) - dt;
+  var tick = ud.fxT <= 0, lo = reduceMotion, hx = Math.sin(e.heading), hz = Math.cos(e.heading), p, i, sc = (UT[e.type].scale || 1);
+  if (tick) ud.fxT = lo ? 0.12 : 0.05;
+  switch (ud.type) {
+    case "ashdrake":
+      if ((cur === "special" && ph > 0.33 && ph < 0.86) || (cur === "attack" && ph > 0.25 && ph < 0.6)) {
+        if ((p = crBoneOf(ud, "head"))) {
+          var n = lo ? 1 : cur === "special" ? 4 : 1, sp = cur === "special" ? 4.6 : 2.6;
+          for (i = 0; i < n; i++) {
+            var jx = (Math.random() - 0.5) * 1.1, jz = (Math.random() - 0.5) * 1.1, r0 = Math.random();
+            spark(p.x + hx * 0.2 * sc, p.y - 0.04, p.z + hz * 0.2 * sc, hx * sp + jx - hz * jx * 0.4, -0.5 + Math.random() * 0.9, hz * sp + jz + hx * jz * 0.4,
+              r0 < 0.35 ? 0xffe08a : r0 < 0.7 ? 0xffa030 : 0xff4a10, 0.3 + Math.random() * 0.22, 0.025 + Math.random() * 0.03, -1.5, 3.6);
+          }
+        }
+      } else if (cur === "idle" && tick && Math.random() < 0.06 && (p = crBoneOf(ud, "head"))) spark(p.x + hx * 0.12, p.y, p.z + hz * 0.12, hx * 0.2, 0.5, hz * 0.2, 0x6a5a50, 1.1, 0.035, -0.2, 1.2); /* a curl of smoke */
+      if (cur === "eat" && tick && Math.random() < 0.2 && (p = crBoneOf(ud, "head"))) spark(p.x, p.y, p.z, (Math.random() - 0.5), 1.2, (Math.random() - 0.5), e.food ? 0xf0a8a0 : 0xf4f0e6, 0.5, 0.03, 5);
+      break;
+    case "scuttler":
+      if (cur === "dig" && cross(0.7) && gearTip(ud, "pick", _fx2)) { for (i = 0; i < (lo ? 2 : 6); i++) spark(_fx2.x, _fx2.y, _fx2.z, (Math.random() - 0.5) * 2.2, 0.8 + Math.random() * 1.6, (Math.random() - 0.5) * 2.2, i % 3 ? 0x8a7c6c : 0xffc060, 0.45, 0.03 + Math.random() * 0.02, 7); }
+      if (cur === "fortify" && (cross(0.25) || cross(0.75)) && (p = crBoneOf(ud, cross(0.25) ? "r" : "l"))) burst(p.x, p.y, p.z, lo ? 1 : 3, 0xa89a88, 0.8);
+      if (cur === "claim" && tick && Math.random() < 0.25 && (p = crBoneOf(ud, Math.random() < 0.5 ? "r" : "l"))) spark(p.x, p.y, p.z, 0, 0.6, 0, 0xff8a2a, 0.6, 0.025, -0.5);
+      break;
+    case "gnarl":
+      if (cur === "special" && cross(0.62)) { shock(e.x + hx * 0.4, e.z + hz * 0.4, 0xb8a070, 1.6, 0.5); burst(e.x + hx * 0.4, 0.1, e.z + hz * 0.4, lo ? 4 : 14, 0x9a8a70, 2.2); }
+      break;
+    case "cinderwisp":
+      if (tick && Math.random() < 0.35 && (p = crBoneOf(ud, "hips"))) spark(p.x + (Math.random() - 0.5) * 0.15, p.y - 0.05, p.z + (Math.random() - 0.5) * 0.15, 0, 0.5 + Math.random() * 0.4, 0, Math.random() < 0.5 ? 0xff8a2a : 0xffc04a, 0.6, 0.025, -0.4); /* embers trail off it */
+      if ((cur === "special" && ph > 0.42 && ph < 0.8) || (cur === "attack" && ph > 0.3 && ph < 0.6)) for (var s2 = 0; s2 < 2; s2++) if ((p = crBoneOf(ud, s2 ? "l" : "r")) && (tick || cur === "special")) spark(p.x, p.y, p.z, hx * 2.4 + (Math.random() - 0.5), 0.4 + Math.random() * 0.6, hz * 2.4 + (Math.random() - 0.5), Math.random() < 0.5 ? 0xff8a2a : 0xffe08a, 0.3, 0.04, -1, 2.5);
+      break;
+    case "mothwitch":
+      if ((cur === "special" || (cur === "attack" && ph > 0.3)) && tick) { if (gearTip(ud, "1H_Wand", _fx2) || (p = crBoneOf(ud, "r"))) { var q = ud.gear && _fx2.lengthSq() ? _fx2 : _fx; for (i = 0; i < 2; i++) spark(q.x, q.y, q.z, hx * 1.2 + (Math.random() - 0.5) * 1.4, 0.3 + Math.random() * 0.6, hz * 1.2 + (Math.random() - 0.5) * 1.4, Math.random() < 0.5 ? 0xc8a8ff : 0xf0e0ff, 0.7, 0.025, 0.4); } }
+      else if (cur !== "sleep" && tick && Math.random() < 0.05 && gearTip(ud, "1H_Wand", _fx2)) spark(_fx2.x, _fx2.y, _fx2.z, 0, 0.3, 0, 0xe0d0ff, 0.6, 0.02, -0.1);
+      break;
+    case "gravewight":
+      if (cur === "special" && ph > 0.28 && ph < 0.82 && tick) for (i = 0; i < 2; i++) { var fx = e.x + hx * (0.9 + Math.random() * 0.5) + (Math.random() - 0.5) * 0.5, fz = e.z + hz * (0.9 + Math.random() * 0.5) + (Math.random() - 0.5) * 0.5; spark(fx, 0.5 + Math.random() * 0.4, fz, -hx * 2.2, 0.2, -hz * 2.2, Math.random() < 0.5 ? 0x7fffa0 : 0xc0ffd0, 0.45, 0.035, -0.3); } /* souls pulled in */
+      else if (tick && Math.random() < 0.08 && (p = crBoneOf(ud, Math.random() < 0.5 ? "r" : "l"))) spark(p.x, p.y, p.z, 0, -0.2, 0, 0x7fffa0, 0.8, 0.02, -0.3);
+      break;
+    case "cindermonk":
+      if ((cur === "pray" || (cur === "special" && ph > 0.3 && ph < 0.82)) && tick && Math.random() < (cur === "pray" ? 0.45 : 1)) {
+        var pr = crBoneOf(ud, "r"); if (pr) { _fx2.copy(pr); var pl = crBoneOf(ud, "l"); if (pl) _fx2.lerp(pl, 0.5); }
+        if (pr) spark(_fx2.x + (Math.random() - 0.5) * 0.05, _fx2.y + 0.04, _fx2.z + (Math.random() - 0.5) * 0.05, (Math.random() - 0.5) * 0.3, 0.7 + Math.random() * 0.5, (Math.random() - 0.5) * 0.3, Math.random() < 0.5 ? 0xffc060 : 0xff7a2a, 0.45, 0.035, -0.6, 1.5);
+      }
+      break;
+    case "bonewarden":
+      if (cur === "special" && tick) { var an = t * 6 + e.id; spark(e.x + Math.sin(an) * 0.45, 0.25 + ph * 0.6, e.z + Math.cos(an) * 0.45, 0, 0.4, 0, 0xe6dfcc, 0.4, 0.03, -0.2); }
+      break;
+  }
+  if (cur === "eat" && ud.type !== "ashdrake" && tick && Math.random() < 0.18 && gearTip(ud, "food", _fx2)) spark(_fx2.x, _fx2.y, _fx2.z, (Math.random() - 0.5) * 0.8, 0.6, (Math.random() - 0.5) * 0.8, e.food ? 0xf0a8a0 : 0xf4f0e6, 0.5, 0.025, 5); /* crumbs and feathers */
+  if (cur === "research" && tick && Math.random() < 0.07 && gearTip(ud, "Spellbook_open", _fx2)) spark(_fx2.x + (Math.random() - 0.5) * 0.1, _fx2.y + 0.05, _fx2.z + (Math.random() - 0.5) * 0.1, 0, 0.35, 0, Math.random() < 0.5 ? 0xffd88a : 0xb98cff, 0.9, 0.02, -0.1); /* glinting letters */
 }
 function clipOf(M, name) { return THREE.AnimationClip.findByName(M.anims, name); }
 function buildFromModel(type) {
@@ -4402,7 +4613,7 @@ function crArrive(e) {
   if (g === "register") { e.goal = null; e.st = "idle"; e.think = 0; return; }
   if (g === "claim" && e.bed === n && room[n] === R_LAIR && live(n)) { setNest(n, e); e.claimNest = false; e.goal = null; e.st = "idle"; e.think = 0.6; return; }
   if (g === "sleep" && e.bed === n && room[n] === R_LAIR && live(n)) { setNest(n, e); e.goal = null; e.st = "sleep"; e.t = 9 / tierBonus(n); e.restMul = tierBonus(n); return; }
-  if (g === "eat" && room[n] === R_HATCH && live(n)) { e.goal = null; e.st = "eat"; e.t = 3 / tierBonus(n); var pigM = henPig[n] && SC.piglet; henGone[n] = elapsed + 7; burst(e.x, 0.3, e.z, 10, pigM ? 0xf0a8a0 : 0xf4f0e6, 1.6, -0.1); if (cam.dist <= ZOOM_SND) { ambMul = clamp((ZOOM_SND - cam.dist) / 3, 0.3, 1.4); snd(pigM ? "oink" : "cluck", e.x, e.z); } voice(e, "happy"); return; }
+  if (g === "eat" && room[n] === R_HATCH && live(n)) { e.goal = null; e.st = "eat"; e.t = 3 / tierBonus(n); var pigM = henPig[n] && SC.piglet; e.food = pigM ? 1 : 0; henGone[n] = elapsed + 7; burst(e.x, 0.3, e.z, 10, pigM ? 0xf0a8a0 : 0xf4f0e6, 1.6, -0.1); if (cam.dist <= ZOOM_SND) { ambMul = clamp((ZOOM_SND - cam.dist) / 3, 0.3, 1.4); snd(pigM ? "oink" : "cluck", e.x, e.z); } voice(e, "happy"); return; }
   if (g === "pray" && room[n] === R_TEMPLE && live(n)) { e.goal = null; e.st = "pray"; e.t = 25; e.work = n; workRes[n] = e.id; return; }
   if ((g === "research" || g === "train") && e.work === n && workValid(e)) { e.st = g; e.goal = null; e.think = 0.8; e.t = 3; return; }
   if (g === "leave") { if (n === portalTile || adj4(n, portalTile)) { vanish(e); return; } }
@@ -6539,6 +6750,7 @@ function updateEntityMeshes(dt, t) {
       } else
       playAct(ud, (e.ko || e.st === "sleep") ? "lie" : e.atkAnim > 0 ? "attack" : (e.st === "hdig" || e.st === "hdoor" || e.st === "train") ? "work" : moving ? "walk" : "idle");
       ud.mixer.update(paused || overlayOpen() ? 0 : dt * Math.min(speed, 2));
+      if (ud.cr && ud.inner && !ud.src.hero) { crGearTick(e, ud, m, t); crFx(e, ud, dt * Math.min(speed, 2), t); }
     }
     if (ud.weapon) {
       if (e.atkAnim > 0) { var a = 1 - e.atkAnim / 0.35; ud.weapon.rotation.x = (U.drakeWings || ud.drakeWings) ? -Math.sin(a * Math.PI) * 0.5 : Math.sin(a * Math.PI) * 1.3; }
@@ -6936,6 +7148,7 @@ function vwTick(dt) {
   if (VW.spin && !Object.keys(VW.ptrs).length) g.rotation.y += dt * 0.5;
   if (ud.mixer) {
     ud.mixer.update(dt);
+    if (ud.cr && ud.inner && !ud.src.hero) crGearTick(VW.fx || (VW.fx = { id: 0, food: 0 }), ud, g, VW.t);
     var a = ud.acts[VW.act];
     if (a && (VW_ONCE[VW.act] || a.loop === THREE.LoopOnce) && !a.isRunning()) { VW.hold += dt; if (VW.hold > 0.9) vwPlay(); }
   } else {
@@ -7694,7 +7907,7 @@ function netGuestFrame(dt) {
       }
     }
   }
-  updateParts(dt); updateBeams(dt); updateFloats(dt);
+  updateParts(dt); updateSparks(dt); updateBeams(dt); updateFloats(dt);
 }
 /* the guest's actions: sent to the host instead of carried out here */
 function netCmd(c) { c.t = "c"; netSend(c); return false; }
@@ -7868,7 +8081,7 @@ function frame(now) {
     NET.inSim = true;
     for (var i = 0; i < steps && !gameOver; i++) simStep(sd);
     NET.inSim = false;
-    updateParts(rdt); updateBeams(rdt); updateFloats(rdt);
+    updateParts(rdt); updateSparks(rdt); updateBeams(rdt); updateFloats(rdt);
   } else updateFloats(0);
   /* the duel shows what either keeper has seen: the drawing below uses the union of both keepers' fog, put back at the end of the frame */
   var exSv = null, visSv = null;
@@ -7925,7 +8138,7 @@ function boot(data) {
   last = performance.now();
   requestAnimationFrame(frame);
 }
-window.__ed = { duel: function (terr) { startDuel(terr); return cfg.terrain; }, goldNear: function (who) { /* gold and gem tiles within 12 tiles of a fire: who 1 = player, 2 = rival */
+window.__ed = { vwObj: function () { return VW.obj; }, gearDbg: function (ud, side) { var b = crBone(ud.inner, ud.type, side || 0), v = new THREE.Vector3(), out = [ud.type, b && b.name]; if (b) { b.getWorldScale(v); out.push(v.x.toFixed(4)); var p = b; while (p) { out.push(p.name + ":" + p.scale.x.toFixed(3)); p = p.parent; } } return out.join(" "); }, duel: function (terr) { startDuel(terr); return cfg.terrain; }, goldNear: function (who) { /* gold and gem tiles within 12 tiles of a fire: who 1 = player, 2 = rival */
     var f = who === 2 ? (K ? K[2].heart : rheart) : (K ? K[1].heart : heart); if (!f) return null; var g = 0, gm = 0, fx = f.tile % W, fy = (f.tile / W) | 0;
     for (var n = 0; n < N; n++) { var x = n % W, y = (n / W) | 0; if (Math.max(Math.abs(x - fx), Math.abs(y - fy)) > 12) continue; if (tiles[n] === T_GOLD) g++; else if (tiles[n] === T_GEM) gm++; }
     return { gold: g, gems: gm };
