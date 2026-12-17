@@ -162,6 +162,19 @@ These notes hand the project over from a long claude.ai chat, so a new session c
 - Saves store `w` and `h`, and Continue or loading a slot reloads at that size first.
 - Big maps need merged props to stay light on the phone. `bakeRoomProps` merges the room props (`roomPropG`) per material after each decor rebuild, and `cpBake` merges the sculpted centrepiece meshes.
 
+## Multiplayer (online co-op, PeerJS)
+- Main menu > Multiplayer. **Co-op defence** works: two players, one shared dungeon and fire (owner 1), against the host's Skirmish settings. The owner plans versus and up to 4 players after the game and optimisations are done.
+- PeerJS 1.5.4 (MIT) loads from jsdelivr only when Multiplayer is used (`loadPeer`). It uses the free PeerJS server to introduce the two browsers and its default STUN/TURN servers, so there is no server of our own. Peer ids are `NET_PREFIX` + the 5-letter code. `?peer=host:port` points it at a local PeerJS server for tests.
+- The host's page runs the game. The guest's page does no simulation (`netGuestFrame` instead of `simStep`). It draws what the host sends:
+  - `netHostTick` sends a snapshot every `NET_RATE` (0.1 s): every entity as a compact array (`netEnt`), changed tiles diffed against `NET.shadow` (`netArrs`, `NET_DIRTY` says what the guest rebuilds), resources, research, raid timer and the guest's hand.
+  - Effects made inside `simStep` (`NET.inSim`) or by the guest's actions are queued in `NET.fx` and played on the guest: `burst`, `shock`, `beam`, `floater`, `snd`, `toast` and projectiles (`netWrapFx` wraps those functions).
+  - The guest smooths positions towards the snapshot and makes its own fog (`updateVision`).
+- The guest's actions go to the host as commands (`netCmd`): `applyTile` (dig, sell, rooms, traps; dig marks show on the guest at once), `endPaint`, `pickUp`, `dropAt`, `slap`, `castSpell`. The host runs them in `netExec` with the guest's own hand (`NET.gheld`) and paint state swapped in. Toasts from them go only to the guest.
+- Rules in co-op: only the host pauses or changes speed; the host's menus don't stop the game; the guest can't possess yet; nothing is saved (`save` returns while `NET.role` is set); the end screen is `mpEnd`. If the guest leaves, the host keeps playing alone (the guest's held creatures drop by the fire) and saving starts again. If the host leaves, the guest goes back to the main menu.
+- Messages use PeerJS `binary` serialization. Its `json` mode refuses messages over about 16 KB, and the starting game is about 100 KB.
+- Bump `NET_V` when the messages change, so players on different versions get a clear message.
+- Not synced yet: possession by the guest, hero ability animations other than the clip timers, creature voices.
+
 ## Creature viewer
 - Main menu > Creature viewer (`VW`, `vwOpen`, `vwBuild`, `vwTick`, `vwUi`), listed after Tutorial.
 - It shows every type in `UT`, both creatures and heroes:

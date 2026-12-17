@@ -220,6 +220,8 @@ button.choice:hover { border-color: var(--ember); box-shadow: inset 0 0 0 1px va
 .seg button[aria-pressed="true"] { background: var(--ember); color: var(--ember-deep); border-color: var(--ember); }
 .field { display: grid; grid-template-columns: 160px 1fr; gap: 10px; align-items: center; margin-bottom: 12px; }
 .field > label, .field > span { font: 600 15px/1.2 var(--font-ui); }
+#menuSheet .mp-code { font-size: 40px; line-height: 1.1; font-weight: 700; letter-spacing: 0.2em; text-align: center; margin: 4px 0 10px; color: var(--accent, #ffb347); }
+.mp-join { display: flex; gap: 8px; align-items: center; }
 .field input { height: 40px; width: 100%; max-width: 220px; box-sizing: border-box; border-radius: 7px; border: 1px solid var(--line); background: var(--panel-2); color: var(--fg); padding: 0 10px; font: 500 16px var(--font-ui); }
 .btn-sec.danger { border-color: var(--danger); color: #ffd0c8; }
 .ups { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 16px; }
@@ -4496,6 +4498,7 @@ function updateHero(e, dt) {
 /* ---------- possession ---------- */
 var possessed = null, pAttack = false, joyV = { x: 0, y: 0 }, joyPtr = null;
 function startPossess(e) {
+  if (NET.role === "guest") { toast("Possession isn't available to the guest in co-op yet."); return; }
   if (!e || foreign(e) || e.held || e.dead || e.ko) return;
   if (mana < 20) { toast("Not enough ember to possess."); return; }
   if (possessed) stopPossess();
@@ -4777,6 +4780,7 @@ function simStep(dt) {
    Player actions
    ========================================================= */
 function pickUp(e) {
+  if (NET.role === "guest") return netCmd({ k: "pick", id: e.netId });
   if (held.length >= 8) { toast("Your hand is full. Drop a creature first."); return false; }
   if (e === possessed) stopPossess();
   releaseJob(e); releaseWork(e); dropCaptive(e);
@@ -4786,6 +4790,7 @@ function pickUp(e) {
 }
 function dropAt(n) {
   if (!held.length) return false;
+  if (NET.role === "guest") return netCmd({ k: "drop", n: n });
   if (!passable(n) || owner[n] !== 1) { toast("Drop creatures onto your own ember floor."); return false; }
   var e = held.pop(); if (tut && e.side === "cr") tut.dropped = true; e.held = false; e.x = tcx(n); e.z = tcz(n); e.stunT = 0.4; e.st = "idle"; e.think = 0.4;
   e.mesh.visible = true; snd("drop"); burst(e.x, 0.2, e.z, 6, 0xff8a3a, 1.5); updateTray();
@@ -4793,6 +4798,7 @@ function dropAt(n) {
 }
 function slap(e) {
   if (foreign(e) || e.held) return;
+  if (NET.role === "guest") { netCmd({ k: "slap", id: e.netId }); return; }
   if (tut) tut.slapped = true;
   e.slapT = 12; e.hp = Math.max(1, e.hp - e.maxhp * 0.04); e.flash = 0.25; e.stunT = 0.25;
   if (e.side === "cr") e.happy -= 0.03;
@@ -4837,6 +4843,7 @@ function sellTile(n, first) {
   snd("sell", tcx(n), tcz(n)); floater(tcx(n), 0.6, tcz(n), "+" + back, "#f2b544");
 }
 function castSpell(id, n) {
+  if (NET.role === "guest") { netCmd({ k: "spell", id: id, n: n }); if (id === "rally") setTool("hand"); return; }
   var S = SPELLS[id];
   if (S.research && !unlocked[S.research]) return;
   var cost = S.cost();
@@ -4850,7 +4857,7 @@ function castSpell(id, n) {
       if (!passable(n)) { toast("Plant the banner on open floor."); return; }
       rally = { tile: n, x: cx, z: cz, t: 90 };
       ents.forEach(function (o) { if (o.side === "cr" && !o.held && o.st !== "fight") { releaseWork(o); o.st = "idle"; o.think = 0; } });
-      toast("War Horn. Your creatures march to the banner."); setTool("hand"); buildStrip(); break;
+      toast("War Horn. Your creatures march to the banner."); if (NET.from !== "guest") setTool("hand"); buildStrip(); break;
     case "lash":
       for (i = 0; i < ents.length; i++) { e = ents[i]; if (foreign(e) && !e.dead && !e.ko && Math.hypot(e.x - cx, e.z - cz) <= S.r) { hit(null, e, 70); count++; } }
       beam(cx, cz, 0xff8a2a, 0.5); burst(cx, 0.3, cz, 16, 0xffb347, 3); break;
@@ -4879,6 +4886,7 @@ function endGame(win) {
   if (gameOver) return;
   snd(win ? "win" : "lose");
   gameOver = true; endWin = win;
+  if (NET.role === "host") { netSend({ t: "end", win: win }); netClose(true); showScreen("mpEnd", win); return; }
   try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
   if (mode === "campaign" && run && freePlay) { showScreen("cleared"); return; }
   if (mode === "campaign" && run) { if (win) depthCleared(); else runOver(false); return; }
@@ -5334,12 +5342,14 @@ var paint = { on: false, mode: 1, last: -1, warned: false };
 function isPaintTool(t) { return t === "dig" || t === "sell" || t.indexOf("room:") === 0 || t.indexOf("trap:") === 0; }
 function local(ev) { var r = cv.getBoundingClientRect(); return [ev.clientX - r.left, ev.clientY - r.top]; }
 function applyTile(n, first) {
+  if (NET.role === "guest" && tool !== "dig") { netCmd({ k: "tile", tool: tool, n: n, first: first, mode: paint.mode }); return; }
   if (tool === "dig") {
     var t = tiles[n];
     if (paint.mode === 1) {
       if (impDiggable(t)) { if (!mark[n]) { mark[n] = 1; wallDirty = true; } }
       else if (first) toast(t === T_BED ? "Bedrock can't be dug." : t === T_LAVA ? "Lava can't be dug. Cross it with a Stone Bridge." : t === T_WATER ? "Water can't be dug. Cross it with a bridge." : "Mark rock to dig it out.");
     } else if (mark[n]) { mark[n] = 0; wallDirty = true; }
+    if (NET.role === "guest") netCmd({ k: "tile", tool: tool, n: n, first: first, mode: paint.mode });
   } else if (tool === "sell") sellTile(n, first);
   else if (tool.indexOf("room:") === 0) buildTile(n, +tool.slice(5), first);
   else if (tool.indexOf("trap:") === 0) placeTrap(n, +tool.slice(5), first);
@@ -5360,6 +5370,7 @@ function paintTo(lp) {
   paint.last = n;
 }
 function endPaint() {
+  if (NET.role === "guest") { var was = paint.on; paint.on = false; paint.last = -1; paint.built = 0; if (was) netCmd({ k: "endpaint" }); return; }
   paint.on = false; paint.last = -1;
   if (paint.built) {
     var r = paint.built; paint.built = 0; recount();
@@ -5525,8 +5536,9 @@ function handleKeys(dt) {
 /* buttons */
 var pauseBtn = $("btnPause"), speedBtn = $("btnSpeed"), pausedBadge = $("pausedBadge");
 function togglePause() {
+  if (NET.role === "guest") { toast("Only the host can pause the game."); return; }
   snd("click"); paused = !paused; pauseBtn.setAttribute("aria-pressed", paused ? "true" : "false"); pausedBadge.hidden = !paused; }
-function cycleSpeed() { speed = speed % 3 + 1; speedBtn.innerHTML = "&times;" + speed; }
+function cycleSpeed() { if (NET.role === "guest") { toast("Only the host can change the speed."); return; } speed = speed % 3 + 1; speedBtn.innerHTML = "&times;" + speed; }
 pauseBtn.addEventListener("click", togglePause);
 speedBtn.addEventListener("click", cycleSpeed);
 $("rotL").addEventListener("click", function () { cam.yawT += Math.PI / 4; });
@@ -5994,7 +6006,9 @@ function runOver(win) {
   showScreen("runOver", a);
 }
 function leaveGame() {
-  $("confirm").hidden = true; gameOver = true; removeKey(SAVE_KEY);
+  $("confirm").hidden = true;
+  if (NET.role) { netClose(); gameOver = true; ACTS.main(); return; }
+  gameOver = true; removeKey(SAVE_KEY);
   if (mode === "campaign" && run) runOver(false); else ACTS.main();
 }
 function openPause() { if (mode === "none" || gameOver) return; showScreen("pause"); }
@@ -6186,18 +6200,18 @@ var SCREENS = {
       '<button class="mbtn" data-act="viewer">Creature viewer<small>Models and animations</small></button>' +
       '<button class="mbtn" data-act="showcase">Showcase<small>Every room and creature, no enemies</small></button>' +
       (anySlots() ? '<button class="mbtn" data-act="slots" data-arg="load">Load game<small>' + slotCount() + ' saved</small></button>' : "") +
-      '<button class="mbtn" data-act="multiplayer">Multiplayer<small>Planned</small></button>' +
+      '<button class="mbtn" data-act="multiplayer">Multiplayer<small>Co-op with a friend online</small></button>' +
       '<button class="mbtn" data-act="options">Options</button>' +
       '<button class="mbtn" data-act="help">How to play</button></div>' +
       '<p class="menu-foot">' + shardsHtml(meta.shards) + " embershards</p>";
   },
   pause: function () {
-    return '<h2>Paused</h2><p class="dim-p">' + (mode === "campaign" && run ? "Campaign, depth " + run.depth + " of " + RUN_DEPTHS + ": " + cfg.label : "Skirmish") + '</p><div class="menu-list">' +
+    return '<h2>Paused</h2><p class="dim-p">' + (NET.role ? (NET.role === "host" ? "Co-op, you're the host. The game keeps running for your friend." : "Co-op, playing in your friend's dungeon. The game keeps running.") : mode === "campaign" && run ? "Campaign, depth " + run.depth + " of " + RUN_DEPTHS + ": " + cfg.label : "Skirmish") + '</p><div class="menu-list">' +
       '<button class="mbtn primary" data-act="resume">Resume</button>' +
       (freePlay ? '<button class="mbtn" data-act="' + (mode === "campaign" ? "nextdepth" : "nextmap") + '">' + (mode === "campaign" ? "Next depth" : "Next map") + '<small>You already won this one</small></button>' : "") +
-      '<button class="mbtn" data-act="slots" data-arg="save">Save game</button><button class="mbtn" data-act="slots" data-arg="load">Load game</button>' +
+      (NET.role ? "" : '<button class="mbtn" data-act="slots" data-arg="save">Save game</button><button class="mbtn" data-act="slots" data-arg="load">Load game</button>') +
       '<button class="mbtn" data-act="options">Options</button>' +
-      '<button class="mbtn" data-act="help">How to play</button><button class="mbtn" data-act="leave">' + (mode === "campaign" ? "Abandon run" : "Leave skirmish") + "</button></div>";
+      '<button class="mbtn" data-act="help">How to play</button><button class="mbtn" data-act="leave">' + (NET.role ? "Leave co-op game" : mode === "campaign" ? "Abandon run" : "Leave skirmish") + "</button></div>";
   },
   campaign: function () {
     var inRun = !!readJSON(RUN_KEY) || (function () { var d = readJSON(SAVE_KEY); return !!(d && d.mode === "campaign"); })();
@@ -6228,11 +6242,24 @@ var SCREENS = {
   },
   multiplayer: function () {
     var modes = [["Keeper versus keeper", "Two keepers dig toward each other on one map while heroes raid you both. Break the other fire to win."],
-      ["Co-op defence", "Two keepers share one fire and hold out against endless, growing raids."],
       ["Race to the altar", "Same seed, separate dungeons. The first keeper to burn their Sun Altar wins."]];
-    return "<h2>Multiplayer</h2><p>Playing against other people needs a game server to keep both dungeons in sync. This version runs entirely in your browser, so multiplayer isn't playable yet. These are the modes it's being designed around:</p>" +
+    return "<h2>Multiplayer</h2><p><b>Co-op defence:</b> you and a friend share one dungeon and one fire, each on your own device. Either of you can dig, build, cast and pick up creatures. One of you hosts and the other joins with the host's code. The game uses the host's Skirmish settings.</p>" +
+      '<div class="menu-list wide"><button class="mbtn primary" data-act="mpHost">Host a game<small>You get a code to send your friend</small></button></div>' +
+      '<div class="field"><label for="mpCode">Join with a code</label><div class="mp-join"><input id="mpCode" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="5" placeholder="ABCDE"><button class="btn-main" data-act="mpJoin">Join</button></div></div>' +
+      '<p id="mpStatus" class="dim-p" aria-live="polite">' + (NET.status || "Keep this page open on both devices while you play. If the host's screen turns off, the game pauses.") + "</p>" +
+      "<h3>Coming later</h3>" +
       '<div class="choice-grid">' + modes.map(function (m) { return '<div class="choice"><em>Planned</em><b>' + m[0] + "</b><span>" + m[1] + "</span></div>"; }).join("") +
-      '</div><div class="sheet-actions"><button class="btn-sec" data-act="main">Back</button></div>';
+      '</div><div class="sheet-actions"><button class="btn-sec" data-act="skirmish">Skirmish settings</button><button class="btn-sec" data-act="main">Back</button></div>';
+  },
+  mpHost: function () {
+    return "<h2>Host a co-op game</h2>" + (NET.code && NET.peer && NET.peer.open ? '<p>Your game code is</p><p class="mp-code">' + NET.code + "</p><p>Ask your friend to open Emberdeep, choose Multiplayer, type this code and press Join. The game starts as soon as they join.</p>" : "") +
+      '<p id="mpStatus" class="dim-p" aria-live="polite">' + NET.status + "</p>" +
+      '<div class="sheet-actions"><button class="btn-sec" data-act="mpBack">Cancel</button></div>';
+  },
+  mpEnd: function (win) {
+    return "<h2>" + (win ? "Victory in the deep" : "Your fire has been extinguished") + "</h2><p>" + (win ? "Together you broke the enemies of the deep. The dungeon is yours." : "The fire you shared has gone out and the ember goes cold.") + "</p>" +
+      statsHtml([["Time", fmtTime(elapsed)], ["Raids survived", waveNo], ["Heroes slain", kills]]) +
+      '<div class="sheet-actions"><button class="btn-main" data-act="main">Main menu</button></div>';
   },
   options: function () {
     return "<h2>Options</h2>" +
@@ -6336,7 +6363,7 @@ var ACTS = {
     if (pendingDel !== i) { pendingDel = i; showScreen("slots", slotKind); return; }
     pendingDel = 0; removeKey(SLOT_KEY + i); showScreen("slots", slotKind);
   },
-  main: function () { if (mode !== "none") toAttract(); showScreen("main"); },
+  main: function () { if (NET.role || NET.peer) netClose(); if (mode !== "none") toAttract(); showScreen("main"); },
   campaign: function () { showScreen("campaign"); },
   skirmish: function () { showScreen("skirmish"); },
   tutorial: function () {
@@ -6347,6 +6374,9 @@ var ACTS = {
     hideMenu(); newGame(777); toast("Follow the steps in the objective box. Tap it to move the view to where you need to look.", "good");
   },
   multiplayer: function () { showScreen("multiplayer"); },
+  mpHost: function () { netHost(); },
+  mpJoin: function () { var el = $("mpCode"); netJoin(el ? el.value : ""); },
+  mpBack: function () { netClose(); showScreen("multiplayer"); },
   viewer: function () { hideMenu(); vwOpen(); },
   showcase: function () { if (resizeTo(SHOW_W, SHOW_H, "showcase")) return; startShowcase(); },
   options: function () { showScreen("options"); },
@@ -6354,8 +6384,8 @@ var ACTS = {
   resume: function () { hideMenu(); },
   back: function () { showScreen(optsBack === "pause" && mode !== "none" && !gameOver ? "pause" : "main"); },
   leave: function () {
-    $("confirmTitle").textContent = mode === "campaign" ? "Abandon this run?" : "Leave this skirmish?";
-    $("confirmText").textContent = mode === "campaign" ? "The run ends here. You keep the embershards you've already earned." : "This dungeon will be lost.";
+    $("confirmTitle").textContent = NET.role ? "Leave this co-op game?" : mode === "campaign" ? "Abandon this run?" : "Leave this skirmish?";
+    $("confirmText").textContent = NET.role === "host" ? "The game ends for your friend too." : NET.role ? "You'll leave the host's game." : mode === "campaign" ? "The run ends here. You keep the embershards you've already earned." : "This dungeon will be lost.";
     $("cYes").textContent = mode === "campaign" ? "Abandon run" : "Leave";
     $("confirm").hidden = false; $("cNo").focus();
   },
@@ -6409,6 +6439,7 @@ menuOv.addEventListener("click", function (ev) {
   var f = ACTS[b.dataset.act]; if (f) f(b.dataset.arg, b);
 });
 menuOv.addEventListener("input", function (ev) {
+  if (ev.target.id === "mpCode") { var v = ev.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 5); if (v !== ev.target.value) ev.target.value = v; }
   if (ev.target.id === "skSeed") { ev.target.value = ev.target.value.replace(/\D/g, "").slice(0, 9); opts.sk.seed = ev.target.value; saveOpts(); }
 });
 
@@ -6503,8 +6534,276 @@ function load(d) {
   setTool("hand"); buildStrip(); updateTray();
   return true;
 }
-function save() { if (gameOver || mode === "none") return; try { localStorage.setItem(SAVE_KEY, JSON.stringify(serialize())); } catch (e) {} }
+function save() { if (NET.role || gameOver || mode === "none") return; try { localStorage.setItem(SAVE_KEY, JSON.stringify(serialize())); } catch (e) {} }
 function readSave() { try { var s = localStorage.getItem(SAVE_KEY); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
+
+/* =========================================================
+   Online co-op (PeerJS). The host's page runs the whole game; the guest's page
+   only draws what the host sends (about 10 times a second) and sends its
+   actions to the host, which carries them out on the shared dungeon.
+   ========================================================= */
+var NET_V = 1, NET_RATE = 0.1, NET_PREFIX = "emberdeep-coop-", PEER_SRC = "https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js";
+var NET = { role: "", peer: null, conn: null, code: "", status: "", sendT: 0, inSim: false, from: "", fx: [], shadow: null, gheld: [], gpaint: { on: false, mode: 1, last: -1, warned: false },
+  map: {}, projs: [], visT: 0, lastU: "", lastP: false, hostPaused: false };
+function netArrs() { return [tiles, owner, room, struct, mark, trap, under, fort, explored, rmark, looseGold, tgold, doorHp]; }
+/* what the guest must rebuild when an array changes: 1 map, 2 walls, 3 traps and decor, 4 decor */
+var NET_DIRTY = [1, 1, 1, 1, 2, 3, 1, 1, 2, 2, 4, 4, 0];
+function netShadow() { return netArrs().map(function (a) { var c = new Float32Array(a.length); for (var i = 0; i < a.length; i++) c[i] = Math.round(a[i]); return c; }); }
+function netStatus(s) { NET.status = s; var el = document.getElementById("mpStatus"); if (el) el.textContent = s; }
+function netSend(m) { try { if (NET.conn && NET.conn.open) NET.conn.send(m); } catch (e) {} }
+function loadPeer(cb) {
+  if (window.Peer) { cb(); return; }
+  var s = document.createElement("script"); s.src = PEER_SRC;
+  s.onload = function () { cb(); };
+  s.onerror = function () { netStatus("Couldn't load the multiplayer library. Check your connection and try again."); };
+  document.head.appendChild(s);
+}
+function peerOpts() {
+  var q = null; try { q = new URLSearchParams(location.search).get("peer"); } catch (e) {}
+  if (!q) return { debug: 0 };
+  var p = q.split(":"); return { host: p[0], port: +(p[1] || 9000), path: "/", secure: false, debug: 0 }; /* ?peer=host:port, a local PeerJS server for testing */
+}
+function netCodeGen() { var a = "ABCDEFGHJKMNPQRSTUVWXYZ23456789", s = ""; for (var i = 0; i < 5; i++) s += a.charAt(Math.floor(Math.random() * a.length)); return s; }
+function netReset() {
+  var c = NET.conn, p = NET.peer;
+  NET.role = ""; NET.conn = null; NET.peer = null; NET.code = ""; NET.fx = []; NET.shadow = null; NET.map = {}; NET.gheld = []; NET.hostPaused = false;
+  NET.projs.forEach(function (q) { scene.remove(q.m); }); NET.projs = [];
+  try { if (c) c.close(); } catch (e) {}
+  try { if (p) p.destroy(); } catch (e) {}
+}
+function netClose(quiet) { if (!quiet) netSend({ t: "bye" }); var c = NET.conn; setTimeout(function () { try { if (c) c.close(); } catch (e) {} }, 300); NET.conn = null; netReset(); }
+function netHost() {
+  if (resizeTo(DEF_W, DEF_H, "mphost")) return;
+  netReset(); NET.code = netCodeGen(); netStatus("Setting up your game...");
+  showScreen("mpHost");
+  loadPeer(function () {
+    if (screenName !== "mpHost") return;
+    var peer = NET.peer = new Peer(NET_PREFIX + NET.code.toLowerCase(), peerOpts());
+    peer.on("open", function () { if (NET.peer !== peer) return; showScreen("mpHost"); netStatus("Waiting for your friend to join..."); });
+    peer.on("error", function (e) {
+      if (NET.peer !== peer) return;
+      if (e.type === "unavailable-id") { netHost(); return; }
+      netStatus(e.type === "network" || e.type === "server-error" || e.type === "socket-error" ? "Couldn't reach the multiplayer server. Check your connection and try again." : "Something went wrong (" + e.type + "). Try again.");
+    });
+    peer.on("connection", function (conn) {
+      if (NET.conn || NET.peer !== peer) { conn.on("open", function () { conn.send({ t: "full" }); setTimeout(function () { conn.close(); }, 300); }); return; }
+      NET.conn = conn;
+      conn.on("open", function () { netStatus("Your friend joined. Starting..."); netHostStart(); });
+      conn.on("data", netOnData); conn.on("error", function (e) { try { console.warn("co-op link", e && (e.type || e.message)); } catch (er) {} });
+      conn.on("close", function () { if (NET.conn === conn) netLost(); });
+    });
+  });
+}
+function netJoin(code) {
+  code = (code || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (code.length !== 5) { netStatus("Type the 5-letter code your friend sees."); return; }
+  if (resizeTo(DEF_W, DEF_H, "multiplayer")) return;
+  netReset(); netStatus("Connecting...");
+  loadPeer(function () {
+    if (screenName !== "multiplayer") return;
+    var peer = NET.peer = new Peer(peerOpts());
+    peer.on("open", function () {
+      if (NET.peer !== peer) return;
+      var conn = NET.conn = peer.connect(NET_PREFIX + code.toLowerCase(), { serialization: "binary", reliable: true });
+      conn.on("open", function () { netStatus("Connected. Waiting for the host to start..."); conn.send({ t: "hello", v: NET_V }); });
+      conn.on("data", netOnData); conn.on("error", function (e) { try { console.warn("co-op link", e && (e.type || e.message)); } catch (er) {} });
+      conn.on("close", function () { if (NET.conn === conn) netLost(); });
+    });
+    peer.on("error", function (e) {
+      if (NET.peer !== peer) return;
+      netStatus(e.type === "peer-unavailable" ? "There's no game with the code " + code + ". Check it and try again." : e.type === "network" || e.type === "server-error" || e.type === "socket-error" ? "Couldn't reach the multiplayer server. Check your connection and try again." : "Something went wrong (" + e.type + "). Try again.");
+    });
+  });
+}
+function netLost() {
+  var was = NET.role;
+  if (was === "guest") { netReset(); toast("Lost the connection to the host.", "warn"); ACTS.main(); return; }
+  if (was === "host") {
+    NET.gheld.forEach(function (e) { if (e.dead) return; e.held = false; e.x = heart.x + (Math.random() - 0.5); e.z = heart.z + 1; e.st = "idle"; e.think = 0.4; e.mesh.visible = true; });
+    netReset(); toast("Your friend left. You can keep playing on your own.", "warn"); return;
+  }
+  netReset(); if (/^mp/.test(screenName) || screenName === "multiplayer") showScreen("multiplayer");
+  netStatus("The connection closed.");
+}
+function netOnData(m) {
+  if (!m || !m.t) return;
+  if (NET.role === "host") {
+    if (m.t === "c") netExec(m);
+    else if (m.t === "bye") { NET.conn = null; netLost(); }
+    return;
+  }
+  if (m.t === "hello") { if (m.v !== NET_V) netStatus("Your friend has a different version of the game. Both of you reload the page."); return; }
+  if (m.t === "full") { netStatus("That game already has two players."); return; }
+  if (m.t === "init") { if (m.v !== NET_V) { netStatus("The host has a different version of the game. Both of you reload the page."); return; } netGuestStart(m.d); return; }
+  if (NET.role !== "guest") return;
+  if (m.t === "s") netApply(m);
+  else if (m.t === "end") { gameOver = true; netClose(true); showScreen("mpEnd", m.win); }
+  else if (m.t === "bye") { NET.conn = null; netReset(); toast("The host left the game.", "warn"); ACTS.main(); }
+}
+
+/* ---- host ---- */
+function netHostStart() {
+  if (resizeTo(DEF_W, DEF_H, "")) return;
+  NET.role = "host"; NET.gheld = []; NET.fx = [];
+  mode = "skirmish"; run = null; cfg = skirmishCfg(opts.sk); cfg.coop = true; cfg.label = "Co-op";
+  var sd = parseInt(opts.sk.seed, 10);
+  hideMenu(); newGame(isNaN(sd) ? rand() : sd);
+  var d = serialize(); d.ents = [];
+  NET.shadow = netShadow(); NET.sendT = 0;
+  netSend({ t: "init", v: NET_V, d: d });
+  toast("Co-op game started. Your friend shares this dungeon.", "good");
+}
+function netEnt(e) {
+  var moving = (e.path.length > 0 && (e.st === "walk" || e.st === "fight")) || (e === possessed && e.pmove);
+  var r = function (v) { return Math.round(v * 100) / 100; };
+  return [e.id, e.type, e.side, r(e.x), r(e.z), r(e.heading), e.st, (moving ? 1 : 0) | (e.held ? 2 : 0) | (e.ko ? 4 : 0) | (e.carriedBy ? 8 : 0) | (e.converted ? 16 : 0) | (e.leaving ? 32 : 0),
+    Math.round(e.hp), e.maxhp, e.level, Math.round(e.carry), r(Math.max(0, e.atkAnim)), r(Math.max(0, e.abAnim || 0)), r(Math.max(0, e.hlAnim || 0)), e.mvKey || "", r(Math.max(0, e.mvAnim || 0)), r(e.mvDur || 0), r(Math.max(0, e.flash)), Math.round(e.happy * 100) / 100, typeof e.guard === "number" ? e.guard : -1, e.raid ? 1 : 0];
+}
+function netHostTick(dt) {
+  if (!NET.conn || !NET.conn.open) return;
+  NET.sendT -= dt; if (NET.sendT > 0) return; NET.sendT = NET_RATE;
+  var dc = NET.conn.dataChannel; if (dc && dc.bufferedAmount > 262144) return; /* the link is backed up: skip a beat */
+  var A = netArrs(), d = [];
+  for (var k = 0; k < A.length; k++) { var a = A[k], s = NET.shadow[k]; for (var n = 0; n < a.length; n++) { var v = Math.round(a[n]); if (v !== s[n]) { s[n] = v; d.push(k, n, v); } } }
+  var es = []; for (var i = 0; i < ents.length; i++) if (!ents[i].dead) es.push(netEnt(ents[i]));
+  netSend({ t: "s", e: es, d: d, g: Math.round(heartGold), m: Math.round(mana), hp: [Math.round(heart.hp), Math.round(altar.hp), rheart ? Math.round(rheart.hp) : 0], ri: researchIdx, rp: Math.round(researchPts),
+    u: unlocked, el: Math.round(elapsed * 10) / 10, rt: Math.round(raidT), wv: waveNo, k: kills, gh: NET.gheld.filter(function (e) { return !e.dead; }).map(function (e) { return e.id; }),
+    p: paused || gameOver, ra: rally ? [rally.tile, rally.t] : null, fx: NET.fx });
+  NET.sent = (NET.sent || 0) + 1;
+  NET.fx = [];
+}
+/* a guest's action, carried out on the host as if it were the host's own, with the guest's hand and paint state */
+function netExec(c) {
+  if (gameOver) return;
+  var h0 = held, p0 = paint, t0 = tool;
+  NET.from = "guest"; held = NET.gheld; paint = NET.gpaint;
+  try {
+    if (c.k === "tile") {
+      tool = c.tool; paint.mode = c.mode; if (c.first) paint.warned = false;
+      applyTile(c.n, c.first);
+      if (c.tool === "dig") NET.shadow[4][c.n] = -1; /* the guest marked it already: send the real value back */
+    } else if (c.k === "endpaint") endPaint();
+    else if (c.k === "pick") { var e = entById[c.id]; if (e && !e.dead && !e.held && !foreign(e)) pickUp(e); }
+    else if (c.k === "drop") dropAt(c.n);
+    else if (c.k === "slap") { var s = entById[c.id]; if (s && !s.dead) slap(s); }
+    else if (c.k === "spell" && SPELLS[c.id] && c.id !== "possess") castSpell(c.id, c.n);
+  } catch (er) {}
+  held = h0; paint = p0; tool = t0; NET.from = "";
+  updateTray();
+}
+/* effects made by the simulation or by the guest's actions are sent to the guest to play too */
+function netFx(kind, args) { if (NET.role === "host" && (NET.inSim || NET.from === "guest") && NET.fx.length < 80) NET.fx.push([kind].concat(args)); }
+function netWrapFx() {
+  ["burst", "shock", "beam", "floater", "snd"].forEach(function (name, i) {
+    var f = { burst: burst, shock: shock, beam: beam, floater: floater, snd: snd }[name], key = "bsafn"[i];
+    var w = function () {
+      var a = Array.prototype.slice.call(arguments);
+      netFx(key, a);
+      if (NET.from === "guest" && key === "n") return; /* the guest's own click sounds play on the guest only */
+      return f.apply(null, a);
+    };
+    if (name === "burst") burst = w; else if (name === "shock") shock = w; else if (name === "beam") beam = w; else if (name === "floater") floater = w; else snd = w;
+  });
+  var t0 = toast;
+  toast = function (msg, kind) { if (NET.role === "host" && (NET.inSim || NET.from === "guest") && NET.fx.length < 80) NET.fx.push(["t", msg, kind || ""]); if (NET.from === "guest") return; return t0(msg, kind); };
+  var p0 = spawnProj;
+  spawnProj = function (src, f, dmg, color, kind) { if (NET.role === "host" && NET.fx.length < 80) NET.fx.push(["p", Math.round(src.x * 100) / 100, Math.round(src.z * 100) / 100, f.struct ? -1 : f.id, Math.round(f.x * 100) / 100, Math.round(f.z * 100) / 100, color, kind || 0]); return p0(src, f, dmg, color, kind); };
+}
+
+/* ---- guest ---- */
+function netGuestStart(d) {
+  if (!d || d.w !== W || d.h !== H) { netStatus("The host's map is a different size. Ask them to start a normal co-op game."); return; }
+  if (!load(d)) { netStatus("Couldn't read the host's game."); return; }
+  if (paused) togglePause();
+  NET.role = "guest"; NET.map = {}; NET.visT = 0; NET.lastU = ""; gameOver = false;
+  hideMenu(); $("end").hidden = true;
+  cam.tx = heart.x; cam.tz = heart.z - 3; cam.dist = cam.distT = 15;
+  toast("You joined the co-op game. This dungeon is shared with the host.", "good");
+}
+function netApply(m) {
+  var A = netArrs(), dirty = 0, d = m.d, i, k;
+  for (i = 0; i < d.length; i += 3) {
+    k = d[i]; A[k][d[i + 1]] = d[i + 2];
+    var f = NET_DIRTY[k];
+    if (f === 1) mapDirty = true; else if (f === 2) wallDirty = true; else if (f === 3) { dirty |= 1; decorDirty = true; } else if (f === 4) decorDirty = true;
+  }
+  if (dirty & 1) rebuildTrapList();
+  heartGold = m.g; mana = m.m;
+  if (m.hp[0] < heart.hp) heart.flash = 0.25; heart.hp = m.hp[0];
+  if (m.hp[1] < altar.hp) altar.flash = 0.25; altar.hp = m.hp[1];
+  if (rheart) { if (m.hp[2] < rheart.hp) rheart.flash = 0.25; rheart.hp = m.hp[2]; }
+  researchIdx = m.ri; researchPts = m.rp; elapsed = m.el; raidT = m.rt; waveNo = m.wv; kills = m.k;
+  var u = JSON.stringify(m.u); if (u !== NET.lastU) { NET.lastU = u; unlocked = m.u; buildStrip(); }
+  rally = m.ra ? { tile: m.ra[0], x: tcx(m.ra[0]), z: tcz(m.ra[0]), t: m.ra[1] } : null;
+  if (m.p !== NET.hostPaused) { NET.hostPaused = m.p; pausedBadge.hidden = !m.p; if (m.p && !gameOver) toast("The host paused the game."); }
+  var seenIds = {};
+  m.e.forEach(function (a) {
+    var id = a[0], e = NET.map[id];
+    if (e && e.type !== a[1]) { removeEnt(e); delete NET.map[id]; e = null; }
+    if (!e) {
+      e = (a[2] === "rimp" || a[2] === "rcr") ? spawnRival(a[1], a[3], a[4], a[10], a[2]) : spawnUnit(a[1], a[3], a[4], a[10]);
+      e.netId = id; NET.map[id] = e; e.mesh.rotation.y = e.heading = a[5];
+    }
+    seenIds[id] = 1;
+    if (a[2] !== e.side) e.side = a[2];
+    if ((a[7] & 16) && !e.converted) { e.converted = true; markConverted(e); }
+    e.tx = a[3]; e.tz = a[4]; if (Math.hypot(e.tx - e.x, e.tz - e.z) > 3) { e.x = e.tx; e.z = e.tz; }
+    e.heading = a[5]; e.st = a[6];
+    var mv = !!(a[7] & 1); e.path = mv ? [0] : []; if (mv && e.st !== "walk" && e.st !== "fight") e.st = "walk";
+    e.held = !!(a[7] & 2); e.ko = !!(a[7] & 4); e.carriedBy = a[7] & 8 ? 1 : 0; e.leaving = !!(a[7] & 32);
+    e.hp = a[8]; e.maxhp = a[9]; e.level = a[10]; e.carry = a[11];
+    if (a[12] > e.atkAnim) e.atkAnim = a[12];
+    if (a[13] > (e.abAnim || 0)) e.abAnim = a[13];
+    if (a[14] > (e.hlAnim || 0)) e.hlAnim = a[14];
+    if (a[16] > (e.mvAnim || 0)) { e.mvKey = a[15]; e.mvAnim = a[16]; e.mvDur = a[17]; }
+    if (a[18] > e.flash) e.flash = a[18];
+    e.happy = a[19]; e.guard = a[20]; e.raid = !!a[21];
+  });
+  var gone = false;
+  ents.forEach(function (e) { if (!seenIds[e.netId]) { removeEnt(e); delete NET.map[e.netId]; gone = true; } });
+  if (gone) ents = ents.filter(function (e) { return !e.dead; });
+  var nh = m.gh.map(function (id) { return NET.map[id]; }).filter(Boolean);
+  if (nh.length !== held.length || nh.some(function (e, j) { return held[j] !== e; })) { held = nh; updateTray(); }
+  m.fx.forEach(netPlayFx);
+}
+function netPlayFx(f) {
+  var a = f.slice(1);
+  switch (f[0]) {
+    case "b": burst.apply(null, a); break;
+    case "s": shock.apply(null, a); break;
+    case "a": beam.apply(null, a); break;
+    case "f": floater.apply(null, a); break;
+    case "n": snd.apply(null, a); break;
+    case "t": toast(a[0], a[1] || undefined); break;
+    case "p": {
+      var kind = a[6], s = kind === 2 ? 0.14 : kind === 1 ? 0.05 : 0.09, pm = new THREE.Mesh(projGeo, bas(a[5], true));
+      pm.scale.set(s, s, kind === 1 ? s * 4 : s); pm.position.set(a[0], 0.6, a[1]); scene.add(pm);
+      snd(kind === 1 ? "shoot" : kind === 2 || a[5] === 0xff8a2a ? "fire" : "magic", a[0], a[1]);
+      NET.projs.push({ m: pm, x: a[0], y: 0.6, z: a[1], id: a[2], fx: a[3], fz: a[4], sp: kind === 2 ? 7 : 10, color: a[5], life: 4 });
+      break;
+    }
+  }
+}
+function netGuestFrame(dt) {
+  var k = Math.min(1, dt * 10);
+  for (var i = 0; i < ents.length; i++) {
+    var e = ents[i]; if (e.dead || e.tx === undefined) continue;
+    e.x += (e.tx - e.x) * k; e.z += (e.tz - e.z) * k;
+    e.atkAnim -= dt; e.flash -= dt; if (e.mvAnim > 0) e.mvAnim -= dt;
+  }
+  heart.flash -= dt; altar.flash -= dt; if (rheart) rheart.flash -= dt;
+  for (i = NET.projs.length - 1; i >= 0; i--) {
+    var p = NET.projs[i], t = p.id >= 0 ? NET.map[p.id] : null, tx = t ? t.x : p.fx, tz = t ? t.z : p.fz, ty = p.id < 0 ? 0.9 : 0.45;
+    var dx = tx - p.x, dy = ty - p.y, dz = tz - p.z, dd = Math.hypot(dx, dy, dz), step = p.sp * dt; p.life -= dt;
+    if (dd <= step + 0.25 || p.life <= 0) { burst(tx, ty, tz, 4, p.color, 1.2); scene.remove(p.m); NET.projs.splice(i, 1); continue; }
+    p.x += dx / dd * step; p.y += dy / dd * step; p.z += dz / dd * step; p.m.position.set(p.x, p.y, p.z); p.m.rotation.y = Math.atan2(dx, dz);
+  }
+  NET.visT -= dt; if (NET.visT <= 0) { NET.visT = 0.4; updateVision(); }
+  updateParts(dt); updateBeams(dt); updateFloats(dt);
+}
+/* the guest's actions: sent to the host instead of carried out here */
+function netCmd(c) { c.t = "c"; netSend(c); return false; }
+netWrapFx();
 
 /* =========================================================
    Main loop
@@ -6518,15 +6817,19 @@ function frame(now) {
   updateTension(rdt);
   var hudVis = mode === "none" ? "hidden" : ""; if (hudEl.style.visibility !== hudVis) hudEl.style.visibility = hudVis;
   updateCamera(rdt);
-  if (!paused && !gameOver && !overlayOpen()) {
+  if (NET.role === "guest") netGuestFrame(rdt);
+  else if (!paused && !gameOver && (NET.role === "host" || !overlayOpen())) { /* a co-op host's menus don't stop the game for the guest */
     var sim = rdt * speed, steps = Math.max(1, Math.ceil(sim / 0.05)), sd = sim / steps;
+    NET.inSim = true;
     for (var i = 0; i < steps && !gameOver; i++) simStep(sd);
+    NET.inSim = false;
     updateParts(rdt); updateBeams(rdt); updateFloats(rdt);
   } else updateFloats(0);
   if (mapDirty) { recount(); floorDirty = wallDirty = decorDirty = true; mapDirty = false; }
   if (wallDirty) { rebuildWalls(); wallDirty = false; }
   if (floorDirty) { rebuildFloors(); floorDirty = false; decorDirty = true; }
   if (decorDirty) { rebuildDecor(); decorDirty = false; }
+  if (NET.role === "host") netHostTick(rdt);
   var t = now / 1000;
   rdtA = rdt; animateWorld(t, rdt);
   updateEntityMeshes(rdt, t);
@@ -6554,6 +6857,8 @@ function boot(data) {
   else if (auto === "newrun") startRun();
   else if (auto === "tutorial") ACTS.tutorial();
   else if (auto === "continue") ACTS.continue();
+  else if (auto === "mphost") netHost();
+  else if (auto === "multiplayer") showScreen("multiplayer");
   else if (auto === "depth") { run = readJSON(RUN_KEY); if (run) { removeKey(RUN_KEY); beginDepth(); } }
   else if (auto.indexOf("slot:") === 0) ACTS.loadSlot(auto.slice(5));
   if (window.ResizeObserver) new ResizeObserver(resize).observe(viewEl); else window.addEventListener("resize", resize);
@@ -6577,6 +6882,8 @@ window.__ed = { makeUnit: makeUnit, triCount: triCount, creatureModels: function
   audio: function () { return { state: AU.ctx && AU.ctx.state, played: Object.keys(AU.last), tension: Math.round(AU.tension * 100) / 100 }; },
   possess: function (id) { startPossess(entById[id]); return !!possessed; }, keys: function (k, v) { keys[k] = v; }, attack: function () { pAttack = true; },
   spawn: function (t, x, z) { return spawnUnit(t, x, z, 1).id; },
+  net: function () { return { role: NET.role, code: NET.code, status: NET.status, ents: ents.length, held: held.length, gheld: NET.gheld.length, open: !!(NET.conn && NET.conn.open) }; }, /* co-op tests */
+  applyTile: function (x, y) { paint.warned = false; applyTile(idx(x, y), true); }, endPaint: function () { paint.on = true; endPaint(); }, pickUp: function (e) { return pickUp(e); }, dropAt: function (x, y) { return dropAt(idx(x, y)); }, castAt: function (id, x, y) { castSpell(id, idx(x, y)); },
   rich: function () { HEART_STORE = 1e7; heartGold = 1e7; },
   unlockAll: function () { RESEARCH.forEach(function (r) { unlocked[r.id] = true; }); researchIdx = RESEARCH.length; },
   rock: function (x, y) { var n = idx(x, y); if (struct[n]) return; tiles[n] = T_ROCK; owner[n] = 0; room[n] = 0; mapDirty = wallDirty = floorDirty = decorDirty = true; recount(); }, /* turns a tile back into rock (for tests) */
