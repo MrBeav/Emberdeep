@@ -1651,7 +1651,8 @@ var SC = {}, SC_FILES = ["nest_gnarl", "nest_cinderwisp", "nest_mothwitch", "nes
   "firewood", "hide_rack", "coin_sack", "bar_stack", "door", "vent", "mine", "anvil", "brazier", "nest", "lectern", "deck", "deck_stone", "rail", "nugget", "gem",
   "hearth", "rhearth", "altar", "gate", "portal_stones", "trough", "dummy", "fence", "shackles", "hay", "bones", "obelisk", "shards",
   "grave_a", "grave_b", "grave_c", "crypt", "temple_altar", "temple_pillar", "hen", "piglet", "feed_sacks", "ham_rack",
-  "bookcase_a", "bookcase_b", "bookcase_c", "book_pile", "reading_desk", "reading_stand", "candles", "bookcase_mid_a", "bookcase_mid_b", "globe", "scroll_basket"];
+  "bookcase_a", "bookcase_b", "bookcase_c", "book_pile", "reading_desk", "reading_stand", "candles", "bookcase_mid_a", "bookcase_mid_b", "globe", "scroll_basket",
+  "dummy_pell", "dummy_target", "weapon_rack", "shield_pile", "weights"];
 var scLit = new THREE.MeshLambertMaterial({ vertexColors: true }), scGlow = new THREE.MeshBasicMaterial({ vertexColors: true });
 function scMerge(root) {
   var L = { lit: [], glow: [] }, out = {};
@@ -2136,7 +2137,7 @@ function buildRoomExtras() {
   });
   dummies.forEach(function (d) {
     var g = new THREE.Group(); g.position.set(d[0], 0, d[1]); g.rotation.y = d[2];
-    if (scProp(g, "dummy")) { roomPropG.add(g); return; }
+    if (scProp(g, d[3] || "dummy") || scProp(g, "dummy")) { roomPropG.add(g); return; }
     P(g, gCylB, woodD, 0.09, 0.04, 0.09);
     P(g, gCylB, wood, 0.025, 0.72, 0.025);
     P(g, gCyl, burlap, 0.1, 0.3, 0.08, 0, 0.5, 0);
@@ -2354,6 +2355,20 @@ function rebuildDecor() {
         break;
       case R_TRAIN:
         var te = edgeDirs(n);
+        if (SC.weapon_rack && SC.dummy_pell) { /* Sculta layout: loose and scattered, as in the Library (libRoom works for any room) */
+          if (cpNear[n]) break; /* the sparring ring spills onto the tiles round a Grand one */
+          var tb = libRoom(n), tsol = te.filter(function (d) { var ex = x + DIRS[d][0], ey = y + DIRS[d][1]; return !inb(ex, ey) || tiles[ey * W + ex] <= T_HWALL; });
+          if (tsol.length < te.length && tb.walled) break; /* keep a walled room's ways in clear */
+          if (tsol.length >= 2 && hash(x, y, 61) < 0.6) { var tc = tsol[hash(x, y, 62) < 0.5 ? 0 : 1]; pp("barrelL", cx + DIRS[tc][0] * 0.22 + (hash(x, y, 63) - 0.5) * 0.12, 0, cz + DIRS[tc][1] * 0.22 + (hash(x, y, 64) - 0.5) * 0.12, 0.19 + hash(x, y, 65) * 0.05, rot); break; }
+          if (tsol.length && hash(x, y, 66) < 0.4) { var tw = DIRS[tsol[0]], tsl = (hash(x, y, 67) - 0.5) * 0.3; treasBits.push([cx + tw[0] * 0.32 - tw[1] * tsl, cz + tw[1] * 0.32 + tw[0] * tsl, "weapon_rack", faceIn(tsol[0]) + (hash(x, y, 68) - 0.5) * 0.4]); break; }
+          var th = hash(x, y, 69) * (tb.walled ? 1 : 0.8), tox = (hash(x, y, 70) - 0.5) * 0.3, toz = (hash(x, y, 71) - 0.5) * 0.3;
+          te.forEach(function (d) { tox -= DIRS[d][0] * 0.12; toz -= DIRS[d][1] * 0.12; }); /* in from the edge */
+          if (th < 0.36) { if ((x + y) % 2 === 0) { var dk = hash(x, y, 72); dummies.push([cx + tox, cz + toz, rot, dk < 0.45 ? "dummy" : dk < 0.75 ? "dummy_pell" : "dummy_target"]); } } /* never two dummies side by side; the rest is sparring space */
+          else if (th < 0.44) treasBits.push([cx + tox, cz + toz, "shield_pile", rot]);
+          else if (th < 0.52) treasBits.push([cx + tox, cz + toz, "weights", rot]);
+          else if (th < 0.58 && SC.hay) treasBits.push([cx + tox, cz + toz, "hay", rot]);
+          break;
+        }
         if (te.length && (x + y) % 2 === 0) { var td = te[0]; pp("rack", cx + DIRS[td][0] * 0.3, 0, cz + DIRS[td][1] * 0.3, 0.3, faceIn(td)); break; }
         if (te.length >= 2) { pp("barrelL", cx + DIRS[te[0]][0] * 0.2, 0, cz + DIRS[te[0]][1] * 0.2, 0.2, rot); break; }
         if (!te.length && (x + y) % 2 === 0) dummies.push([cx, cz, rot]);
