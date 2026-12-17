@@ -479,7 +479,7 @@ function foreign(e) { return teamOf(e) !== MYTEAM; }
 var DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 var DIG_TIME = [0, 1.6, 2.6, 3.4, 7, 0, 0];
 var HEART_STORE = 1500, TILE_STORE = 400, RUN_KEY = "emberdeep-run", META_KEY = "emberdeep-meta", OPT_KEY = "emberdeep-opts";
-var SAVE_KEY = "emberdeep-v3", HELP_KEY = "emberdeep-help-v1";
+var SAVE_KEY = "emberdeep-v3", HELP_KEY = "emberdeep-help-v1", MP_KEY = "emberdeep-mp-v1", mpGame = ""; /* mpGame: "vs" or "coop" while an online game is on this page; the host saves it to MP_KEY, apart from the solo save */
 var sysReduce = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches), reduceMotion = sysReduce;
 
 var ROOMS = [null,
@@ -628,7 +628,7 @@ function updateVision() {
   for (var n = 0; n < N; n++) if (owner[n] === ME && tiles[n] === T_FLOOR) revealAround(n % W, (n / W) | 0, 2, vis);
   for (var i = 0; i < ents.length; i++) {
     var e = ents[i]; if (e.dead || e.held || foreign(e) || e.leaving) continue;
-    revealAround(Math.floor(e.x), Math.floor(e.z), e === possessed ? 6 : e.side === IMP ? 3 : 4, vis);
+    revealAround(Math.floor(e.x), Math.floor(e.z), isPoss(e) ? 6 : e.side === IMP ? 3 : 4, vis);
   }
   var changed = false;
   for (n = 0; n < N; n++) if (vis[n] && !explored[n]) { explored[n] = 1; changed = true; }
@@ -727,7 +727,7 @@ function recount() {
     var nt = roomTier(t0), old = 0; lst.forEach(function (t) { if (prevTier[t] > old) old = prevTier[t]; });
     if (tierInit && nt > old && nt >= 1 && NET.role !== "guest") { /* the host sends the guest this message */ var rn = ROOMS[room[t0]].name; toast(old === 0 ? "New " + (nt > 1 ? TIER_NAMES[nt] : "") + rn + " finished (" + lst.length + " tiles)." : "Your " + rn + " has grown into a " + TIER_NAMES[nt].trim() + " " + rn + ".", "good"); }
   }
-  prevTier.fill(0); for (ci = 0; ci < compTiles.length; ci++) { var l2 = compTiles[ci]; if (owner[l2[0]] !== 1) continue; var tr = roomTier(l2[0]); l2.forEach(function (t) { prevTier[t] = tr; }); }
+  prevTier.fill(0); for (ci = 0; ci < compTiles.length; ci++) { var l2 = compTiles[ci]; if (owner[l2[0]] !== ME) continue; var tr = roomTier(l2[0]); l2.forEach(function (t) { prevTier[t] = tr; }); }
   tierInit = true;
   for (r = 0; r < 13; r++) roomTotal[r] = 0;
   for (n = 0; n < N; n++) {
@@ -836,6 +836,7 @@ function pathFromD(goal) { var p = []; for (var c = goal; c !== -1; c = dprev[c]
    Map generation
    ========================================================= */
 var mapSym = 0, mapLayout = "classic";
+function fortX() { return cfg && cfg.vs ? Math.floor(W / 2) - 32 : DX; } /* the hero fortress's x offset: top right, or top middle in versus */
 function symTile(x, y) { var a = x, b = y; if (mapSym & 4) { var t = a; a = b; b = t; } if (mapSym & 1) a = W - 1 - a; if (mapSym & 2) b = H - 1 - b; return b * W + a; }
 /* Showcase level (main menu > Showcase): every room built at Grand size, every creature, and no enemies (no hero gate,
    Sun Altar, garrison, raids or rival). A 3 x 4 grid of walled 5x5 rooms (25 tiles; Grand needs 16, and the Ember Shrine
@@ -959,12 +960,12 @@ function genMap(s) {
   if (cfg.showcase) { showcaseMap(); return; }
   function free(x, y) {
     if (x < 2 || y < 2 || x > W - 3 || y > H - 3) return false;
-    if (x >= 23 + DX && y <= 17) return false;
+    if (cfg.vs ? Math.abs(x - (W - 1) / 2) < 9 && y <= 17 : x >= 23 + DX && y <= 17) return false;
     if (Math.abs(x - 7) < 5 && Math.abs(y - 32 - DY) < 5) return false;
     if (Math.abs(x - PX) < 3 && Math.abs(y - PY) < 3) return false;
-    if (OPP !== "heroes" && Math.abs(x - RX) < 11 && Math.abs(y - RY) < 11) return false;
+    if (OPP !== "heroes" && !cfg.vs && Math.abs(x - RX) < 11 && Math.abs(y - RY) < 11) return false;
     if (OPP === "rival" && Math.abs(x - (RX - 13)) < 4 && Math.abs(y - (RY - 6)) < 4) return false;
-    if (OPP === "both" && Math.abs(x - (RX + 8)) < 4 && Math.abs(y - (RY - 12)) < 4) return false;
+    if (OPP === "both" && !cfg.vs && Math.abs(x - (RX + 8)) < 4 && Math.abs(y - (RY - 12)) < 4) return false;
     return true;
   }
   function walk(x, y, len, type) {
@@ -1025,14 +1026,14 @@ function genMap(s) {
     }
     tiles[idx(MX, MY)] = T_GEM; tiles[idx(MX - 1, MY)] = T_GEM; tiles[idx(MX, MY - 1)] = T_GEM;
   }
-  if (OPP !== "rival") {
+  if (OPP !== "rival" && !cfg.vs) {
   for (y = 2; y <= 14; y++) for (x = 25 + DX; x <= 37 + DX; x++) tiles[idx(x, y)] = T_HWALL;
   for (y = 3; y <= 13; y++) for (x = 26 + DX; x <= 36 + DX; x++) { tiles[idx(x, y)] = T_FLOOR; owner[idx(x, y)] = 2; }
   [[28, 5], [34, 5], [28, 11], [34, 11]].forEach(function (p) { tiles[idx(p[0] + DX, p[1])] = T_HWALL; owner[idx(p[0] + DX, p[1])] = 0; });
   for (y = 14; y <= 16; y++) { tiles[idx(31 + DX, y)] = T_FLOOR; owner[idx(31 + DX, y)] = 2; }
   struct[idx(31 + DX, 7)] = S_ALTAR; struct[idx(31 + DX, 12)] = S_GATE;
   }
-  if (OPP !== "heroes") {
+  if (OPP !== "heroes" && !cfg.vs) {
     rfort.fill(0);
     for (y = RY - 8; y <= RY + 8; y++) for (x = RX - 8; x <= RX + 8; x++) if (tiles[idx(x, y)] !== T_BED) tiles[idx(x, y)] = T_ROCK;
     var RB = cfg.vs ? 2 : 1; /* versus: the second keeper starts like the first, on 5x5 floor with no fortified ring */
@@ -1068,6 +1069,21 @@ function genMap(s) {
   }
   for (y = PY - 1; y <= PY + 1; y++) for (x = PX - 1; x <= PX + 1; x++) { tiles[idx(x, y)] = T_FLOOR; owner[idx(x, y)] = 0; }
   struct[idx(PX, PY)] = S_PORTAL;
+  if (cfg.vs) {
+    /* versus: the right half is the left half mirrored, so keeper 2's fire, portal, gold and gems are keeper 1's turned
+       round. The hero fortress sits in the middle at the top, 14 wide so it is even between them */
+    for (y = 0; y < H; y++) for (x = 0; x < W / 2; x++) {
+      var ms = idx(x, y), md = idx(W - 1 - x, y);
+      tiles[md] = tiles[ms]; owner[md] = owner[ms] === 1 ? 3 : owner[ms];
+      struct[md] = struct[ms] === S_HEART ? S_RHEART : struct[ms] === S_PORTAL ? S_RPORTAL : struct[ms];
+    }
+    var FX = fortX();
+    for (y = 2; y <= 14; y++) for (x = 25 + FX; x <= 38 + FX; x++) tiles[idx(x, y)] = T_HWALL;
+    for (y = 3; y <= 13; y++) for (x = 26 + FX; x <= 37 + FX; x++) { tiles[idx(x, y)] = T_FLOOR; owner[idx(x, y)] = 2; }
+    [[28, 5], [35, 5], [28, 11], [35, 11]].forEach(function (p) { tiles[idx(p[0] + FX, p[1])] = T_HWALL; owner[idx(p[0] + FX, p[1])] = 0; });
+    for (y = 14; y <= 16; y++) for (x = 31 + FX; x <= 32 + FX; x++) { tiles[idx(x, y)] = T_FLOOR; owner[idx(x, y)] = 2; }
+    struct[idx(31 + FX, 7)] = S_ALTAR; struct[idx(31 + FX, 12)] = S_GATE;
+  }
   var sym = mapSym = Math.floor(mulberry(s * 7 + 3)() * 8);
   if (sym) {
     if (W !== H) sym &= 3; /* a transpose only fits a square map */
@@ -3561,6 +3577,7 @@ function dropCaptive(e) {
 }
 function removeEnt(e) {
   if (e === possessed) { stopPossess(); toast("Your possessed " + UT[e.type].name + " has fallen.", "warn"); }
+  if (NET.gposs === e) { gStopPossess(); if (NET.fx.length < 140) NET.fx.push(["t", "Your possessed " + UT[e.type].name + " has fallen.", "warn"]); }
   e.dead = true; releaseJob(e); releaseWork(e); releaseBed(e); dropCaptive(e);
   if (e.prison >= 0 && cellOwner[e.prison] === e.id) cellOwner[e.prison] = 0;
   if (e.cell >= 0 && cellOwner[e.cell] === e.id) cellOwner[e.cell] = 0;
@@ -3697,7 +3714,7 @@ function doAttack(e, f) {
   var u = UT[e.type], dmg = u.dmg * lvlMul(e.level);
   if (!foreign(e) && owner[ti(e)] === ME) dmg *= 1.25; else if (e.side === OCR && owner[ti(e)] === OTH) dmg *= 1.15;
   if (e.hasteT > 0) dmg *= 1.1;
-  if (e === possessed) dmg *= 1.2;
+  if (isPoss(e)) dmg *= 1.2;
   e.atkAnim = 0.35; if (Math.random() < 0.3) voice(e, "attack");
   if (e.side === "hero" && !(e.abAnim > 0) && Math.random() < 0.2) e.abAnim = 1.2; /* a hero model's special move, now and then (looks only) */
   if (e.type === "sunblade" && !f.struct && Math.random() < 0.25 && heroMove(e, "ShieldBash", 0.6, 5)) f.stunT = Math.max(f.stunT || 0, 0.6);
@@ -3736,7 +3753,7 @@ var ABIL = {
 };
 function foesNear(e, x, z, r) { return ents.filter(function (o) { return !o.dead && !o.held && !o.ko && o.hp > 0 && isEnemy(e, o) && Math.hypot(o.x - x, o.z - z) <= r; }); }
 function useAbility(e, f, d) {
-  var A = ABIL[e.type]; if (!A || e.abCd > 0 || e === possessed) return false;
+  var A = ABIL[e.type]; if (!A || e.abCd > 0 || isPoss(e)) return false;
   var u = UT[e.type], dmg = u.dmg * lvlMul(e.level), hitL = [], i;
   if (e.type === "gnarl") { hitL = foesNear(e, e.x, e.z, 1.7); if (hitL.length < 2 && !(hitL.length && f.maxhp > 140)) return false; hitL.forEach(function (o) { hit(e, o, dmg * 0.9); o.stunT = Math.max(o.stunT || 0, 0.8); }); burst(e.x, 0.15, e.z, 18, A.col, 2.6); }
   else if (e.type === "cinderwisp") { if (f.struct || d > u.range) return false; hitL = foesNear(e, f.x, f.z, 1.9); if (hitL.length < 2 && f.hp < dmg * 2) return false; hitL.forEach(function (o) { hit(e, o, dmg * 1.3); }); beam(f.x, f.z, A.col, 1.2); burst(f.x, 0.5, f.z, 22, A.col, 3); }
@@ -3754,7 +3771,7 @@ function useAbility(e, f, d) {
   return true;
 }
 function tryRetreat(e) {
-  if (e.side === "hero" || e.side === IMP || e.side === OIMP || e === possessed || e.struct) return false;
+  if (e.side === "hero" || e.side === IMP || e.side === OIMP || isPoss(e) || e.struct) return false;
   if (e.hp > e.maxhp * 0.28 || (e.retreatCd || 0) > elapsed) return false;
   if (e.side === CR && rally) return false;
   e.retreatCd = elapsed + 25;
@@ -3771,7 +3788,7 @@ function fightUpdate(e, dt) {
   var range = u.range > 0 ? u.range : (f.struct ? 1.5 : 0.95);
   var d = Math.hypot(f.x - e.x, f.z - e.z);
   if (d <= range + 0.4 && ABIL[e.type] && e.abCd <= 0) { e.heading = Math.atan2(f.x - e.x, f.z - e.z); useAbility(e, f, d); }
-  if (e.side === "hero" && e !== possessed) heroFight(e, f, d, u);
+  if (e.side === "hero" && !isPoss(e)) heroFight(e, f, d, u);
   if (d <= range) {
     e.path = []; e.heading = Math.atan2(f.x - e.x, f.z - e.z);
     if (u.range > 2 && !f.struct && d < 1.4 && !(UT[f.type].range > 0) && e !== possessed) {
@@ -4516,14 +4533,19 @@ function updateHero(e, dt) {
 
 /* ---------- possession ---------- */
 var possessed = null, pAttack = false, joyV = { x: 0, y: 0 }, joyPtr = null;
+function isPoss(e) { return e === possessed || (NET.gposs && e === NET.gposs); } /* possessed by this page's keeper or, on the host, by the guest */
 function startPossess(e) {
-  if (NET.role === "guest") { toast("Possession isn't available to the guest in co-op yet."); return; }
   if (!e || foreign(e) || e.held || e.dead || e.ko) return;
   if (mana < 20) { toast("Not enough ember to possess."); return; }
+  if (NET.role === "guest") { netCmd({ k: "poss", id: e.netId }); return; } /* the host runs it and answers with a "poss" effect */
+  if (e === NET.gposs) { toast("Your friend is possessing that one."); return; }
   if (possessed) stopPossess();
   mana -= 20; possessed = e; if (tut) tut.possessed = true;
-  releaseJob(e); releaseWork(e); dropCaptive(e);
-  e.path = []; e.st = "possessed"; e.target = null; e.goal = null; e.stunT = 0;
+  possTake(e); possUi(e);
+}
+/* the creature leaves its job and waits for its keeper's hands */
+function possTake(e) { releaseJob(e); releaseWork(e); dropCaptive(e); e.path = []; e.st = "possessed"; e.target = null; e.goal = null; e.stunT = 0; }
+function possUi(e) {
   cam.distT = 5.5; cam.pitchT = 0.62; setTool("hand");
   document.body.classList.add("possessing");
   $("possessHud").hidden = false; $("phName").textContent = UT[e.type].name + " (level " + e.level + ")";
@@ -4532,9 +4554,27 @@ function startPossess(e) {
   snd("magic", e.x, e.z); burst(e.x, 0.8, e.z, 14, 0xb98cff, 2);
 }
 function stopPossess() {
+  if (NET.gpu) { gStopPossess(); return; } /* host: running the guest's possession */
   if (!possessed) return;
   var e = possessed; possessed = null;
+  if (NET.role === "guest") netCmd({ k: "unposs" });
+  else if (!e.dead) { e.st = "idle"; e.think = 0; e.pmove = false; }
+  possUiOff();
+}
+/* host: the guest's possession ends (they left it, it fell, the ember ran out or it was picked up) */
+function gStopPossess() {
+  var e = NET.gposs; if (!e) return;
+  NET.gposs = null; NET.gin = null;
   if (!e.dead) { e.st = "idle"; e.think = 0; e.pmove = false; }
+  if (NET.fx.length < 140) NET.fx.push(["po", 0]);
+}
+/* host: one step of the guest's possessed creature, with the guest's last input in place of this page's */
+function gPossUpdate(e, dt) {
+  var g = NET.gin || { x: 0, y: 0, yaw: cam.yaw, a: 0 }, k0 = keys, j0 = { x: joyV.x, y: joyV.y }, y0 = cam.yaw, a0 = pAttack, p0 = possessed;
+  keys = {}; joyV.x = g.x; joyV.y = g.y; cam.yaw = g.yaw; pAttack = !!g.a; g.a = 0; possessed = e; NET.gpu = true;
+  try { possessUpdate(e, dt); } finally { NET.gpu = false; possessed = p0; keys = k0; joyV.x = j0.x; joyV.y = j0.y; cam.yaw = y0; pAttack = a0; }
+}
+function possUiOff() {
   cam.distT = 15; cam.pitchT = 0.92;
   document.body.classList.remove("possessing");
   $("possessHud").hidden = true; $("joy").hidden = true; $("phAttack").hidden = true;
@@ -4564,7 +4604,7 @@ function possessUpdate(e, dt) {
     var u = UT[e.type], range = (u.range || 0) > 0 ? u.range : 1.25, best = null, bs = -1e9;
     var hx = Math.sin(e.heading), hz = Math.cos(e.heading);
     ents.forEach(function (o) {
-      if (o.dead || o.ko || o.side !== "hero") return;
+      if (o.dead || o.ko || !foreign(o) || o.struct) return;
       var dx = o.x - e.x, dz = o.z - e.z, d = Math.hypot(dx, dz); if (d > range) return;
       var facing = d > 0.01 ? (dx * hx + dz * hz) / d : 1; if (facing < 0.2 && d > 0.7) return;
       var sc = facing * 2 - d; if (sc > bs) { bs = sc; best = o; }
@@ -4669,10 +4709,10 @@ function launchRaid() {
   toast("Raid " + waveNo + ": " + n + " heroes march out of the gate.", "warn");
 }
 function spawnGarrison() {
-  var pt = symTile(31 + DX, 8);
+  var FX = fortX(), pt = symTile(31 + FX, 8);
   spawnUnit("paladin", tcx(pt), tcz(pt), Math.max(1, cfg.garrisonLvl - 2), pt);
   [[28, 4, "fletcher"], [34, 4, "fletcher"], [28, 10, "sunblade"], [34, 10, "sunblade"], [31, 11, "lantern"], [30, 9, "chantress"], [31, 13, "sunblade"]].forEach(function (p) {
-    var t = symTile(p[0] + DX, p[1]); spawnUnit(p[2], tcx(t), tcz(t), Math.max(1, cfg.garrisonLvl), t);
+    var t = symTile(p[0] + FX, p[1]); spawnUnit(p[2], tcx(t), tcz(t), Math.max(1, cfg.garrisonLvl), t);
   });
 }
 function attract() {
@@ -4758,6 +4798,7 @@ function simStep(dt) {
     if (e.guardT > 0) { e.guardT -= dt; if (Math.random() < dt * 4) burst(e.x, 0.7, e.z, 1, 0xe6dfcc, 0.8, -1); }
     if (e.ko) { updateKo(e, dt); continue; }
     if (e === possessed) { possessUpdate(e, dt); continue; }
+    if (NET.gposs === e) { gPossUpdate(e, dt); continue; }
     if (e.side === IMP) updateImp(e, dt); else if (e.side === CR) updateCreature(e, dt); else if (e.side === OIMP) updateRImp(e, dt); else if (e.side === OCR) updateRCr(e, dt); else updateHero(e, dt);
   }
   visT -= dt; if (visT <= 0) { visT = 0.4; updateVision(); }
@@ -4804,6 +4845,7 @@ function pickUp(e) {
   if (NET.role === "guest") return netCmd({ k: "pick", id: e.netId });
   if (held.length >= 8) { toast("Your hand is full. Drop a creature first."); return false; }
   if (e === possessed) stopPossess();
+  if (NET.gposs === e) gStopPossess();
   releaseJob(e); releaseWork(e); dropCaptive(e);
   e.held = true; e.st = "idle"; e.path = []; e.target = null; e.goal = null;
   snd("pick"); e.mesh.visible = false; e.bar.visible = false; held.push(e); updateTray();
@@ -4907,6 +4949,7 @@ function endGame(win) {
   if (gameOver) return;
   snd(win ? "win" : "lose");
   gameOver = true; endWin = win;
+  if (mpGame && mpGame !== "guest" && !NET.keep) removeKey(MP_KEY); /* the online game is over: nothing to resume */
   if (NET.role === "host") { netSend({ t: "end", win: cfg.vs ? !win : win }); netClose(true); showScreen("mpEnd", win); return; }
   if (cfg.vs) { showScreen("mpEnd", win); return; }
   try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
@@ -5562,9 +5605,9 @@ function handleKeys(dt) {
 /* buttons */
 var pauseBtn = $("btnPause"), speedBtn = $("btnSpeed"), pausedBadge = $("pausedBadge");
 function togglePause() {
-  if (NET.role === "guest") { toast("Only the host can pause the game."); return; }
+  if (NET.role === "guest") { snd("click"); NET.myPause = !NET.hostPaused; netCmd({ k: "pause" }); return; } /* the host pauses for both */
   snd("click"); paused = !paused; pauseBtn.setAttribute("aria-pressed", paused ? "true" : "false"); pausedBadge.hidden = !paused; }
-function cycleSpeed() { if (NET.role === "guest") { toast("Only the host can change the speed."); return; } speed = speed % 3 + 1; speedBtn.innerHTML = "&times;" + speed; }
+function cycleSpeed() { if (NET.role === "guest") { NET.mySpeed = speed % 3 + 1; netCmd({ k: "speed" }); return; } speed = speed % 3 + 1; speedBtn.innerHTML = "&times;" + speed; }
 pauseBtn.addEventListener("click", togglePause);
 speedBtn.addEventListener("click", cycleSpeed);
 $("rotL").addEventListener("click", function () { cam.yawT += Math.PI / 4; });
@@ -5739,7 +5782,7 @@ function updateEntityMeshes(dt, t) {
     }
     var bk = e.side === CR ? "cr" : e.side === IMP ? "imp" : e.side === OCR ? "rcr" : e.side === OIMP ? "rimp" : e.side, bm = barMats[bk] || barMats[e.side];
     if (bm && e.bar.userData.fg.material !== bm) e.bar.userData.fg.material = bm;
-    var moving = (e.path.length > 0 && (e.st === "walk" || e.st === "fight")) || (e === possessed && e.pmove);
+    var moving = (e.path.length > 0 && (e.st === "walk" || e.st === "fight")) || (isPoss(e) && e.pmove);
     e.anim += dt * (moving ? 11 : 3);
     var lift = U.hover ? 0.1 + Math.sin(t * 3 + e.id) * 0.05 : moving ? Math.abs(Math.sin(e.anim)) * 0.06 : 0;
     if (e.carriedBy) lift = 0.5;
@@ -6287,6 +6330,7 @@ var SCREENS = {
     var modes = [["Race to the altar", "Same seed, separate dungeons. The first keeper to burn their Sun Altar wins."], ["Up to 4 keepers", "Bigger maps for three or four players."]];
     return "<h2>Multiplayer</h2><p>Play with a friend, each on your own device. One of you hosts and the other joins with the host's code. The game uses the host's Skirmish settings.</p>" +
       "<p><b>Versus:</b> you each have your own keeper, fire and portal on one map, and the heroes raid you both. Put out the other keeper's teal fire to win.<br><b>Co-op:</b> you share one dungeon and one fire against the heroes.</p>" +
+      mpResumeHtml() +
       '<div class="menu-list wide"><button class="mbtn primary" data-act="mpHost" data-arg="vs">Host versus<small>Your keeper against theirs</small></button><button class="mbtn" data-act="mpHost" data-arg="coop">Host co-op<small>Share one dungeon</small></button></div>' +
       '<div class="field"><label for="mpCode">Join with a code</label><div class="mp-join"><input id="mpCode" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="5" placeholder="ABCDE"><button class="btn-main" data-act="mpJoin">Join</button></div></div>' +
       '<p id="mpStatus" class="dim-p" aria-live="polite">' + (NET.status || "Keep this page open on both devices while you play. If the host's screen turns off, the game pauses.") + "</p>" +
@@ -6295,12 +6339,15 @@ var SCREENS = {
       '</div><div class="sheet-actions"><button class="btn-sec" data-act="skirmish">Skirmish settings</button><button class="btn-sec" data-act="main">Back</button></div>';
   },
   mpHost: function () {
-    return "<h2>Host a " + (NET.mode === "coop" ? "co-op" : "versus") + " game</h2>" + (NET.code && NET.peer && NET.peer.open ? '<p>Your game code is</p><p class="mp-code">' + NET.code + "</p><p>Ask your friend to open Emberdeep, choose Multiplayer, type this code and press Join. The game starts as soon as they join.</p>" : "") +
+    return "<h2>" + (NET.resume ? "Resume your " : "Host a ") + (NET.mode === "coop" ? "co-op" : "versus") + " game</h2>" + (NET.code && NET.peer && NET.peer.open ? '<p>Your game code is</p><p class="mp-code">' + NET.code + "</p><p>Ask your friend to open Emberdeep, choose Multiplayer, type this code and press Join. The game starts as soon as they join.</p>" : "") +
       '<p id="mpStatus" class="dim-p" aria-live="polite">' + NET.status + "</p>" +
       '<div class="sheet-actions"><button class="btn-sec" data-act="mpBack">Cancel</button></div>';
   },
   mpEnd: function (win) {
     var vs = cfg.vs;
+    if (NET.keep) return "<h2>The other keeper left</h2><p>The game is saved. Choose Multiplayer, then Resume, and your friend can join with the new code to carry on where you stopped.</p>" +
+      statsHtml([["Time", fmtTime(elapsed)], ["Raids survived", waveNo], ["Heroes slain", kills]]) +
+      '<div class="sheet-actions"><button class="btn-main" data-act="multiplayer">Multiplayer</button><button class="btn-sec" data-act="main">Main menu</button></div>';
     return "<h2>" + (win ? (vs ? "The other keeper falls" : "Victory in the deep") : "Your fire has been extinguished") + "</h2><p>" + (win ? (vs ? "Their teal fire is shattered. The deep is yours." : "Together you broke the enemies of the deep. The dungeon is yours.") : (vs ? "The other keeper put out your fire and the ember goes cold." : "The fire you shared has gone out and the ember goes cold.")) + "</p>" +
       statsHtml([["Time", fmtTime(elapsed)], ["Raids survived", waveNo], ["Heroes slain", kills]]) +
       '<div class="sheet-actions"><button class="btn-main" data-act="main">Main menu</button></div>';
@@ -6418,7 +6465,8 @@ var ACTS = {
     hideMenu(); newGame(777); toast("Follow the steps in the objective box. Tap it to move the view to where you need to look.", "good");
   },
   multiplayer: function () { showScreen("multiplayer"); },
-  mpHost: function (a) { NET.mode = a === "coop" ? "coop" : "vs"; try { sessionStorage.setItem("emberdeep-mpmode", NET.mode); } catch (e) {} netHost(); },
+  mpHost: function (a) { NET.mode = a === "coop" ? "coop" : "vs"; NET.resume = false; try { sessionStorage.setItem("emberdeep-mpmode", NET.mode); } catch (e) {} netHost(); },
+  mpResume: function () { if (!mpResumeMode(true)) return; /* netHost reloads at the saved size if this page is another */ try { sessionStorage.setItem("emberdeep-mpmode", "resume"); } catch (e) {} netHost(); },
   mpJoin: function () { var el = $("mpCode"); netJoin(el ? el.value : ""); },
   mpBack: function () { netClose(); showScreen("multiplayer"); },
   viewer: function () { hideMenu(); vwOpen(); },
@@ -6491,7 +6539,7 @@ menuOv.addEventListener("input", function (ev) {
    Game lifecycle, saving
    ========================================================= */
 function resetState() {
-  kDone();
+  kDone(); NET.gposs = null; NET.gin = null; NET.keep = false; mpGame = "";
   stopPossess();
   clearEntities();
   heartGold = 1500; mana = 250; researchIdx = 0; researchPts = 0; unlocked = {};
@@ -6531,8 +6579,9 @@ function serialize() {
     heartGold: Math.round(heartGold), mana: Math.round(mana), researchIdx: researchIdx, researchPts: researchPts, unlocked: unlocked,
     graves: graves, loose: arr(looseGold).map(function (v) { return Math.round(v); }), waveNo: waveNo, raidT: raidT, payT: payT, portalT: portalT, kills: kills, peakCr: peakCr, elapsed: elapsed,
     heartHp: heart.hp, altarHp: altar.hp, rally: rally, rv: rv, rheartHp: rheart ? rheart.hp : 0, rmark: arr(rmark), rfort: arr(rfort), cam: { tx: cam.tx, tz: cam.tz, yaw: cam.yawT, dist: cam.distT },
+    k2: K ? kPack(K[2]) : null, net: mpGame || "",
     ents: ents.filter(function (e) { return !e.dead; }).map(function (e) {
-      return { raid: !!e.raid, type: e.type, x: e.x, z: e.z, hp: e.hp, level: e.level, xp: e.xp, carry: e.carry, hunger: e.hunger, tired: e.tired, happy: e.happy, guard: e.guard, held: e.held, leaving: e.leaving, side: e.side, converted: e.converted, ko: e.ko, prison: e.prison, convert: e.convert, koT: e.koT };
+      return { k: e.k || 0, raid: !!e.raid, type: e.type, x: e.x, z: e.z, hp: e.hp, level: e.level, xp: e.xp, carry: e.carry, hunger: e.hunger, tired: e.tired, happy: e.happy, guard: e.guard, held: e.held, leaving: e.leaving, side: e.side, converted: e.converted, ko: e.ko, prison: e.prison, convert: e.convert, koT: e.koT };
     })
   };
 }
@@ -6559,7 +6608,7 @@ function load(d) {
   rally = d.rally || null; hintLair = true;
   if (d.rmark) for (n = 0; n < N; n++) rmark[n] = d.rmark[n] || 0;
   rfort.fill(0); if (d.rfort) for (n = 0; n < N; n++) rfort[n] = d.rfort[n] || 0; rbp = null;
-  rv = null; if (rheart) { rv = d.rv || null; if (!rv) rivalInit(); rheart.hp = d.rheartHp > 0 ? d.rheartHp : rheart.maxhp; }
+  rv = null; if (rheart) { rv = d.rv || null; if (!rv && !cfg.vs) rivalInit(); rheart.hp = d.rheartHp > 0 ? d.rheartHp : rheart.maxhp; }
   placeStructs();
   (d.ents || []).forEach(function (s) {
     if (!UT[s.type]) return;
@@ -6567,7 +6616,7 @@ function load(d) {
     if (s.held || !passable(ti({ x: x, z: z }))) { x = heart.x + 1; z = heart.z + 1; }
     var e = spawnUnit(s.type, x, z, s.level || 1, typeof s.guard === "number" ? s.guard : -1);
     e.hp = Math.max(1, Math.min(e.maxhp, s.hp || e.maxhp)); e.xp = s.xp || 0; e.carry = s.carry || 0;
-    e.hunger = s.hunger || 0; e.tired = s.tired || 0; e.happy = typeof s.happy === "number" ? s.happy : 0.8; e.leaving = !!s.leaving;
+    e.hunger = s.hunger || 0; e.tired = s.tired || 0; e.happy = typeof s.happy === "number" ? s.happy : 0.8; e.leaving = !!s.leaving; if (s.k) e.k = s.k;
     if (s.side === "rimp" || s.side === "rcr") { e.mesh.parent && scene.remove(e.mesh); scene.remove(e.bar); ents.splice(ents.indexOf(e), 1); e = spawnRival(s.type, x, z, s.level || 1, s.side); e.hp = Math.max(1, Math.min(e.maxhp, s.hp || e.maxhp)); e.raid = !!s.raid; return; }
     if (s.converted) { e.side = "cr"; e.converted = true; e.guard = -1; markConverted(e); }
     if (s.ko && typeof s.prison === "number" && s.prison >= 0 && room[s.prison] === R_PRISON) {
@@ -6579,7 +6628,9 @@ function load(d) {
   setTool("hand"); buildStrip(); updateTray();
   return true;
 }
-function save() { if (NET.role || K || gameOver || mode === "none") return; try { localStorage.setItem(SAVE_KEY, JSON.stringify(serialize())); } catch (e) {} }
+function save() {
+  if (mpGame) { if (mpGame !== "guest" && !gameOver && mode !== "none") writeJSON(MP_KEY, serialize()); return; } /* an online game: the host keeps it apart */
+  if (NET.role || K || gameOver || mode === "none") return; try { localStorage.setItem(SAVE_KEY, JSON.stringify(serialize())); } catch (e) {} }
 function readSave() { try { var s = localStorage.getItem(SAVE_KEY); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
 
 /* =========================================================
@@ -6587,9 +6638,9 @@ function readSave() { try { var s = localStorage.getItem(SAVE_KEY); return s ? J
    only draws what the host sends (about 10 times a second) and sends its
    actions to the host, which carries them out on the shared dungeon.
    ========================================================= */
-var NET_V = 1, NET_RATE = 0.1, NET_PREFIX = "emberdeep-coop-", PEER_SRC = "https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js";
+var NET_V = 2, NET_RATE = 0.1, NET_PREFIX = "emberdeep-coop-", PEER_SRC = "https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js";
 var NET = { role: "", peer: null, conn: null, code: "", status: "", sendT: 0, inSim: false, from: "", fx: [], shadow: null, gheld: [], gpaint: { on: false, mode: 1, last: -1, warned: false },
-  map: {}, projs: [], visT: 0, lastU: "", lastP: false, hostPaused: false };
+  map: {}, projs: [], visT: 0, lastU: "", lastP: false, hostPaused: false, gposs: null, gin: null, gpu: false };
 function netArrs() {
   if (K) return [tiles, owner, room, struct, K[1].mark, trap, under, fort, K[2].explored, K[2].mark, looseGold, tgold, doorHp]; /* versus: fixed per keeper, whichever keeper is current */
   return [tiles, owner, room, struct, mark, trap, under, fort, explored, rmark, looseGold, tgold, doorHp];
@@ -6614,7 +6665,7 @@ function peerOpts() {
 function netCodeGen() { var a = "ABCDEFGHJKMNPQRSTUVWXYZ23456789", s = ""; for (var i = 0; i < 5; i++) s += a.charAt(Math.floor(Math.random() * a.length)); return s; }
 function netReset() {
   var c = NET.conn, p = NET.peer;
-  NET.role = ""; NET.conn = null; NET.peer = null; NET.code = ""; NET.fx = []; NET.shadow = null; NET.map = {}; NET.gheld = []; NET.hostPaused = false;
+  NET.role = ""; NET.rxT = 0; NET.conn = null; NET.peer = null; NET.code = ""; NET.fx = []; NET.shadow = null; NET.map = {}; NET.gheld = []; NET.hostPaused = false;
   NET.projs.forEach(function (q) { scene.remove(q.m); }); NET.projs = [];
   try { if (c) c.close(); } catch (e) {}
   try { if (p) p.destroy(); } catch (e) {}
@@ -6666,8 +6717,9 @@ function netJoin(code) {
 function netLost() {
   var was = NET.role;
   if (was === "guest") { netReset(); if (cfg.vs && !gameOver) { gameOver = true; showScreen("mpEnd", true); toast("The other keeper left the game.", "warn"); return; } toast("Lost the connection to the host.", "warn"); ACTS.main(); return; }
-  if (was === "host" && cfg.vs) { netReset(); if (!gameOver) { toast("The other keeper left the game.", "warn"); endGame(true); } return; }
+  if (was === "host" && cfg.vs) { netReset(); if (!gameOver) { save(); NET.keep = true; toast("The other keeper left the game.", "warn"); endGame(true); } return; } /* kept: host it again to play on */
   if (was === "host") {
+    gStopPossess();
     NET.gheld.forEach(function (e) { if (e.dead) return; e.held = false; e.x = heart.x + (Math.random() - 0.5); e.z = heart.z + 1; e.st = "idle"; e.think = 0.4; e.mesh.visible = true; });
     netReset(); toast("Your friend left. You can keep playing on your own.", "warn"); return;
   }
@@ -6676,6 +6728,7 @@ function netLost() {
 }
 function netOnData(m) {
   if (!m || !m.t) return;
+  NET.rxT = Date.now();
   if (NET.role === "host") {
     if (m.t === "c") netExec(m);
     else if (m.t === "bye") { NET.conn = null; netLost(); }
@@ -6693,18 +6746,21 @@ function netOnData(m) {
 /* ---- host ---- */
 function netHostStart() {
   if (resizeTo(DEF_W, DEF_H, "")) return;
-  NET.role = "host"; NET.gheld = []; NET.fx = [];
+  NET.role = "host"; NET.gheld = []; NET.fx = []; NET.rxT = Date.now();
   var sd = parseInt(opts.sk.seed, 10); sd = isNaN(sd) ? rand() : sd;
-  if (NET.mode === "vs") startVersus(sd);
+  var sv = NET.resume ? readJSON(MP_KEY) : null; NET.resume = false;
+  if (sv && mpLoad(sv)) NET.mode = cfg.vs ? "vs" : "coop";
+  else if (NET.mode === "vs") startVersus(sd);
   else { mode = "skirmish"; run = null; cfg = skirmishCfg(opts.sk); cfg.coop = true; cfg.label = "Co-op"; hideMenu(); newGame(sd); }
+  mpGame = NET.mode; save();
   var d = serialize(); d.ents = [];
   NET.shadow = netShadow(); NET.sendT = 0;
   if (K) NET.shadow[8].fill(-1); /* the guest's fog starts empty: send all of it */
   netSend({ t: "init", v: NET_V, d: d });
-  toast(K ? "Versus started. Your friend is the teal keeper. Put out their fire before they put out yours." : "Co-op game started. Your friend shares this dungeon.", "good");
+  toast(sv ? "Your saved game carries on. Your friend is back in." : K ? "Versus started. Your friend is the teal keeper. Put out their fire before they put out yours." : "Co-op game started. Your friend shares this dungeon.", "good");
 }
 function netEnt(e) {
-  var moving = (e.path.length > 0 && (e.st === "walk" || e.st === "fight")) || (e === possessed && e.pmove);
+  var moving = (e.path.length > 0 && (e.st === "walk" || e.st === "fight")) || (isPoss(e) && e.pmove);
   var r = function (v) { return Math.round(v * 100) / 100; };
   return [e.id, e.type, e.side, r(e.x), r(e.z), r(e.heading), e.st, (moving ? 1 : 0) | (e.held ? 2 : 0) | (e.ko ? 4 : 0) | (e.carriedBy ? 8 : 0) | (e.converted ? 16 : 0) | (e.leaving ? 32 : 0),
     Math.round(e.hp), e.maxhp, e.level, Math.round(e.carry), r(Math.max(0, e.atkAnim)), r(Math.max(0, e.abAnim || 0)), r(Math.max(0, e.hlAnim || 0)), e.mvKey || "", r(Math.max(0, e.mvAnim || 0)), r(e.mvDur || 0), r(Math.max(0, e.flash)), Math.round(e.happy * 100) / 100, typeof e.guard === "number" ? e.guard : -1, e.raid ? 1 : 0];
@@ -6720,7 +6776,7 @@ function netHostTick(dt) {
   var h1 = K ? K[1].heart : heart, h2 = K ? K[2].heart : rheart;
   netSend({ t: "s", e: es, d: d, g: Math.round(g.heartGold), m: Math.round(g.mana), hp: [Math.round(h1.hp), Math.round(altar.hp), h2 ? Math.round(h2.hp) : 0], ri: g.researchIdx, rp: Math.round(g.researchPts),
     u: g.unlocked, el: Math.round(elapsed * 10) / 10, rt: Math.round(g.raidT), wv: g.waveNo, k: g.kills, gh: g.held.filter(function (e) { return !e.dead; }).map(function (e) { return e.id; }),
-    p: paused || gameOver, ra: g.rally ? [g.rally.tile, g.rally.t] : null, fx: NET.fx });
+    p: paused || gameOver, sp: speed, ra: g.rally ? [g.rally.tile, g.rally.t] : null, fx: NET.fx });
   NET.sent = (NET.sent || 0) + 1;
   NET.fx = [];
 }
@@ -6740,9 +6796,20 @@ function netExec(c) {
     else if (c.k === "drop") dropAt(c.n);
     else if (c.k === "slap") { var s = entById[c.id]; if (s && !s.dead) slap(s); }
     else if (c.k === "spell" && SPELLS[c.id] && c.id !== "possess") castSpell(c.id, c.n);
+    else if (c.k === "poss") {
+      var pe = entById[c.id];
+      if (pe && !pe.dead && !pe.held && !pe.ko && !foreign(pe) && pe !== possessed && pe !== NET.gposs && mana >= 20) {
+        if (NET.gposs) gStopPossess();
+        mana -= 20; NET.gposs = pe; NET.gin = null; possTake(pe); NET.fx.push(["po", pe.id]);
+      } else if (pe === possessed) NET.fx.push(["t", "The host is possessing that one.", ""]);
+    } else if (c.k === "unposs") gStopPossess();
+    else if (c.k === "pin") { if (NET.gposs) { var a1 = NET.gin && NET.gin.a; NET.gin = { x: clamp(+c.x || 0, -1, 1), y: clamp(+c.y || 0, -1, 1), yaw: +c.yaw || 0, a: a1 || c.a ? 1 : 0 }; } }
+    else if (c.k === "pause") { NET.note = paused ? "resumed" : "paused"; NET.from = ""; togglePause(); }
+    else if (c.k === "speed") { NET.from = ""; cycleSpeed(); NET.note = "speed"; }
   } catch (er) {}
   if (!K) held = h0; paint = p0; tool = t0; NET.from = "";
   if (K) useK(1);
+  if (NET.note) { var who = K ? "The other keeper" : "Your friend"; toast(NET.note === "speed" ? who + " set the speed to \u00d7" + speed + "." : who + " " + NET.note + " the game."); NET.note = ""; }
   updateTray();
 }
 /* effects made by the simulation or by the guest's actions are sent to the guest to play too */
@@ -6760,6 +6827,7 @@ function netWrapFx() {
   });
   var t0 = toast;
   toast = function (msg, kind) {
+    if (NET.gpu) { if (NET.fx.length < 140) NET.fx.push(["t", msg, kind || ""]); return; } /* about the guest's possession */
     if (K) { if (KI === LOCALK) return t0(msg, kind); if (NET.role === "host" && NET.fx.length < 140) NET.fx.push(["t", msg, kind || ""]); return; } /* versus: only the keeper it's about sees it */
     if (NET.role === "host" && (NET.inSim || NET.from === "guest") && NET.fx.length < 80) NET.fx.push(["t", msg, kind || ""]); if (NET.from === "guest") return; return t0(msg, kind); };
   var p0 = spawnProj;
@@ -6771,8 +6839,9 @@ function netGuestStart(d) {
   if (!d || d.w !== W || d.h !== H) { netStatus("The host's map is a different size. Ask them to start a normal co-op game."); return; }
   if (!load(d)) { netStatus("Couldn't read the host's game."); return; }
   if (paused) togglePause();
-  if (d.cfg && d.cfg.vs) { VS = true; kInit(); LOCALK = 2; useK(2); placeStructs(); mapDirty = wallDirty = floorDirty = decorDirty = true; buildStrip(); updateTray(); } /* versus: this page is keeper 2 */
-  NET.role = "guest"; NET.map = {}; NET.visT = 0; NET.lastU = ""; gameOver = false;
+  mpGame = "guest"; /* the host keeps the save */
+  if (d.cfg && d.cfg.vs) { VS = true; kInit(); kRestore(d.k2); LOCALK = 2; useK(2); placeStructs(); mapDirty = wallDirty = floorDirty = decorDirty = true; buildStrip(); updateTray(); } /* versus: this page is keeper 2 */
+  NET.role = "guest"; NET.rxT = Date.now(); NET.map = {}; NET.visT = 0; NET.lastU = ""; gameOver = false;
   hideMenu(); $("end").hidden = true;
   cam.tx = heart.x; cam.tz = heart.z - 3; cam.dist = cam.distT = 15;
   toast(K ? "Versus: you are the keeper here. Put out the other keeper's teal fire before they put out yours." : "You joined the co-op game. This dungeon is shared with the host.", "good");
@@ -6793,7 +6862,12 @@ function netApply(m) {
   researchIdx = m.ri; researchPts = m.rp; elapsed = m.el; raidT = m.rt; waveNo = m.wv; kills = m.k;
   var u = JSON.stringify(m.u); if (u !== NET.lastU) { NET.lastU = u; unlocked = m.u; buildStrip(); }
   rally = m.ra ? { tile: m.ra[0], x: tcx(m.ra[0]), z: tcz(m.ra[0]), t: m.ra[1] } : null;
-  if (m.p !== NET.hostPaused) { NET.hostPaused = m.p; pausedBadge.hidden = !m.p; if (m.p && !gameOver) toast("The host paused the game."); }
+  if (m.p !== NET.hostPaused) {
+    NET.hostPaused = m.p; pausedBadge.hidden = !m.p; pauseBtn.setAttribute("aria-pressed", m.p ? "true" : "false");
+    if (!gameOver && NET.myPause !== m.p) toast((K ? "The other keeper " : "The host ") + (m.p ? "paused" : "resumed") + " the game.");
+    NET.myPause = null;
+  }
+  if (m.sp && m.sp !== speed) { speed = m.sp; speedBtn.innerHTML = "&times;" + speed; if (NET.mySpeed !== m.sp) toast((K ? "The other keeper" : "The host") + " set the speed to \u00d7" + speed + "."); NET.mySpeed = 0; }
   var seenIds = {};
   m.e.forEach(function (a) {
     var id = a[0], e = NET.map[id];
@@ -6833,6 +6907,11 @@ function netPlayFx(f) {
     case "f": floater.apply(null, a); break;
     case "n": snd.apply(null, a); break;
     case "t": toast(a[0], a[1] || undefined); break;
+    case "po": { /* the host started or ended this guest's possession */
+      var pe = a[0] ? NET.map[a[0]] : null;
+      if (pe) { possessed = pe; possUi(pe); } else if (possessed) { possessed = null; possUiOff(); }
+      break;
+    }
     case "p": {
       var kind = a[6], s = kind === 2 ? 0.14 : kind === 1 ? 0.05 : 0.09, pm = new THREE.Mesh(projGeo, bas(a[5], true));
       pm.scale.set(s, s, kind === 1 ? s * 4 : s); pm.position.set(a[0], 0.6, a[1]); scene.add(pm);
@@ -6857,11 +6936,34 @@ function netGuestFrame(dt) {
     p.x += dx / dd * step; p.y += dy / dd * step; p.z += dz / dd * step; p.m.position.set(p.x, p.y, p.z); p.m.rotation.y = Math.atan2(dx, dz);
   }
   NET.visT -= dt; if (NET.visT <= 0) { NET.visT = 0.4; updateVision(); }
+  if (possessed) {
+    if (possessed.dead) { possessed = null; possUiOff(); }
+    else {
+      var ix = joyV.x, iy = joyV.y;
+      if (keys.KeyW || keys.ArrowUp) iy += 1; if (keys.KeyS || keys.ArrowDown) iy -= 1;
+      if (keys.KeyD || keys.ArrowRight) ix += 1; if (keys.KeyA || keys.ArrowLeft) ix -= 1;
+      ix = clamp(ix, -1, 1); iy = clamp(iy, -1, 1);
+      NET.pinT = (NET.pinT || 0) - dt;
+      var ch = !NET.pin || Math.abs(ix - NET.pin[0]) > 0.05 || Math.abs(iy - NET.pin[1]) > 0.05 || Math.abs(cam.yaw - NET.pin[2]) > 0.05;
+      if (pAttack || (ch && NET.pinT <= 0) || NET.pinT < -0.5) {
+        NET.pinT = 0.066; NET.pin = [ix, iy, cam.yaw];
+        netCmd({ k: "pin", x: Math.round(ix * 100) / 100, y: Math.round(iy * 100) / 100, yaw: Math.round(cam.yaw * 1000) / 1000, a: pAttack ? 1 : 0 }); pAttack = false;
+      }
+    }
+  }
   updateParts(dt); updateBeams(dt); updateFloats(dt);
 }
 /* the guest's actions: sent to the host instead of carried out here */
 function netCmd(c) { c.t = "c"; netSend(c); return false; }
 netWrapFx();
+/* the link's heartbeat: PeerJS doesn't always see the other page close, so both pages ping every 2 seconds and give up
+   on a link that has been silent for 20. A page that is closing says goodbye */
+setInterval(function () {
+  if (!NET.role || !NET.conn) return;
+  if (NET.rxT && Date.now() - NET.rxT > 20000) { var c = NET.conn; NET.conn = null; try { c.close(); } catch (e) {} netLost(); return; }
+  if (NET.conn.open) netSend({ t: "ping" });
+}, 2000);
+window.addEventListener("pagehide", function () { if (NET.role && NET.conn && NET.conn.open) { save(); try { NET.conn.send({ t: "bye" }); } catch (e) {} } });
 
 
 /* =========================================================
@@ -6872,8 +6974,8 @@ netWrapFx();
    current keeper is always player 1, so nothing changes. Each page draws from its own
    keeper's view (LOCALK): every player sees their own dungeon in ember and the other in teal.
    ========================================================= */
-function kSave(o) { o.heartGold = heartGold; o.mana = mana; o.maxMana = maxMana; o.HEART_STORE = HEART_STORE; o.ownedCount = ownedCount; o.treasTiles = treasTiles; o.unlocked = unlocked; o.researchIdx = researchIdx; o.researchPts = researchPts; o.waveNo = waveNo; o.raidT = raidT; o.raidWarned = raidWarned; o.pending = pending; o.spawnCd = spawnCd; o.payT = payT; o.portalT = portalT; o.hintLair = hintLair; o.noStoreT = noStoreT; o.impRescueT = impRescueT; o.heart = heart; o.portalTile = portalTile; o.rally = rally; o.held = held; o.kills = kills; o.peakCr = peakCr; o.graves = graves; o.roomCount = roomCount; o.roomTotal = roomTotal; o.shrinePower = shrinePower; o.workPower = workPower; o.explored = explored; o.vis = vis; o.toldAltar = toldAltar; o.mark = mark; o.reserved = reserved; o.occP = occP; }
-function kLoad(o) { heartGold = o.heartGold; mana = o.mana; maxMana = o.maxMana; HEART_STORE = o.HEART_STORE; ownedCount = o.ownedCount; treasTiles = o.treasTiles; unlocked = o.unlocked; researchIdx = o.researchIdx; researchPts = o.researchPts; waveNo = o.waveNo; raidT = o.raidT; raidWarned = o.raidWarned; pending = o.pending; spawnCd = o.spawnCd; payT = o.payT; portalT = o.portalT; hintLair = o.hintLair; noStoreT = o.noStoreT; impRescueT = o.impRescueT; heart = o.heart; portalTile = o.portalTile; rally = o.rally; held = o.held; kills = o.kills; peakCr = o.peakCr; graves = o.graves; roomCount = o.roomCount; roomTotal = o.roomTotal; shrinePower = o.shrinePower; workPower = o.workPower; explored = o.explored; vis = o.vis; toldAltar = o.toldAltar; mark = o.mark; reserved = o.reserved; occP = o.occP; }
+function kSave(o) { o.prevTier = prevTier; o.tierInit = tierInit; o.heartGold = heartGold; o.mana = mana; o.maxMana = maxMana; o.HEART_STORE = HEART_STORE; o.ownedCount = ownedCount; o.treasTiles = treasTiles; o.unlocked = unlocked; o.researchIdx = researchIdx; o.researchPts = researchPts; o.waveNo = waveNo; o.raidT = raidT; o.raidWarned = raidWarned; o.pending = pending; o.spawnCd = spawnCd; o.payT = payT; o.portalT = portalT; o.hintLair = hintLair; o.noStoreT = noStoreT; o.impRescueT = impRescueT; o.heart = heart; o.portalTile = portalTile; o.rally = rally; o.held = held; o.kills = kills; o.peakCr = peakCr; o.graves = graves; o.roomCount = roomCount; o.roomTotal = roomTotal; o.shrinePower = shrinePower; o.workPower = workPower; o.explored = explored; o.vis = vis; o.toldAltar = toldAltar; o.mark = mark; o.reserved = reserved; o.occP = occP; }
+function kLoad(o) { prevTier = o.prevTier; tierInit = o.tierInit; heartGold = o.heartGold; mana = o.mana; maxMana = o.maxMana; HEART_STORE = o.HEART_STORE; ownedCount = o.ownedCount; treasTiles = o.treasTiles; unlocked = o.unlocked; researchIdx = o.researchIdx; researchPts = o.researchPts; waveNo = o.waveNo; raidT = o.raidT; raidWarned = o.raidWarned; pending = o.pending; spawnCd = o.spawnCd; payT = o.payT; portalT = o.portalT; hintLair = o.hintLair; noStoreT = o.noStoreT; impRescueT = o.impRescueT; heart = o.heart; portalTile = o.portalTile; rally = o.rally; held = o.held; kills = o.kills; peakCr = o.peakCr; graves = o.graves; roomCount = o.roomCount; roomTotal = o.roomTotal; shrinePower = o.shrinePower; workPower = o.workPower; explored = o.explored; vis = o.vis; toldAltar = o.toldAltar; mark = o.mark; reserved = o.reserved; occP = o.occP; }
 function useK(k) {
   if (!K || k === KI) return;
   kSave(K[KI]); KI = k; var a = K[k], b = K[3 - k]; kLoad(a);
@@ -6891,6 +6993,7 @@ function kInit() {
   b.waveNo = 0; b.raidT = cfg.firstRaid; b.raidWarned = false; b.pending = []; b.spawnCd = 0; b.payT = 150; b.portalT = 20; b.hintLair = false; b.noStoreT = -99; b.impRescueT = 0;
   b.heart = rheart; b.portalTile = rportalTile; b.rally = null; b.held = []; b.kills = 0; b.peakCr = 0; b.graves = 0;
   b.roomCount = roomCount.map(function () { return 0; }); b.roomTotal = roomTotal.map(function () { return 0; }); b.shrinePower = 0; b.workPower = 0;
+  b.prevTier = new Uint8Array(N); b.tierInit = false; /* its own record of finished rooms, for the "room finished" messages */
   b.explored = new Uint8Array(N); b.vis = new Uint8Array(N); b.toldAltar = false; b.mark = rmark; b.reserved = rres; b.occP = occR;
   rv = null; rbp = null;
   if (rheart) { rheart.maxhp = rheart.hp = cfg.heartHp; }
@@ -6899,6 +7002,34 @@ function kInit() {
   recount();
 }
 function kDone() { if (K) { useK(1); K = null; } VS = false; LOCALK = 1; }
+/* versus saves: keeper 2's own state (keeper 1's is the usual save) */
+/* the saved online game, if any: sets NET.mode and NET.resume for hosting it again */
+function mpResumeMode(anySize) { var d = readJSON(MP_KEY); if (!d || (!anySize && (d.w !== W || d.h !== H))) return false; NET.mode = d.cfg && d.cfg.vs ? "vs" : "coop"; NET.resume = true; return d; }
+function mpResumeHtml() {
+  var d = readJSON(MP_KEY); if (!d || !d.cfg) return "";
+  var vs = d.cfg.vs;
+  return '<div class="menu-list wide"><button class="mbtn primary" data-act="mpResume">Resume ' + (vs ? "versus" : "co-op") + '<small>Your saved game, ' + fmtTime(d.elapsed || 0) + " in. Your friend joins with a new code</small></button></div>";
+}
+function kPack(b) {
+  var o = {}; ["heartGold", "mana", "maxMana", "HEART_STORE", "unlocked", "researchIdx", "researchPts", "waveNo", "raidT", "payT", "portalT", "kills", "peakCr", "graves", "rally"].forEach(function (f) { o[f] = b[f]; });
+  o.heartGold = Math.round(o.heartGold); o.mana = Math.round(o.mana); o.heartHp = b.heart ? b.heart.hp : 0; o.explored = Array.prototype.slice.call(b.explored);
+  return o;
+}
+function kRestore(o) {
+  if (!K || !o) return;
+  var b = K[2];
+  for (var f in o) if (f !== "explored" && f !== "heartHp") b[f] = o[f];
+  if (o.explored) for (var n = 0; n < N; n++) b.explored[n] = o.explored[n] || 0;
+  b.researchIdx = 0; while (b.researchIdx < RESEARCH.length && b.unlocked[RESEARCH[b.researchIdx].id]) b.researchIdx++;
+  if (b.heart && o.heartHp > 0) b.heart.hp = o.heartHp;
+}
+/* host: carry on a saved online game */
+function mpLoad(d) {
+  if (!d || !load(d)) return false;
+  if (d.cfg && d.cfg.vs) { VS = true; kInit(); kRestore(d.k2); LOCALK = 1; useK(1); recount(); buildStrip(); updateTray(); }
+  hideMenu(); gameOver = false; if (paused) togglePause();
+  return true;
+}
 /* screen code must not draw the other keeper's state on this page: put it off until we're back */
 function uiOk(k) { if (K && KI !== LOCALK) { uiPend[k] = 1; return false; } return true; }
 function uiFlush() { if (uiPend.strip) { uiPend.strip = 0; buildStrip(); } if (uiPend.tray) { uiPend.tray = 0; updateTray(); } if (uiPend.hint) { uiPend.hint = 0; updateHint(); } }
@@ -6924,6 +7055,7 @@ function simStepVS(dt) {
     if (e.guardT > 0) { e.guardT -= dt; if (Math.random() < dt * 4) burst(e.x, 0.7, e.z, 1, 0xe6dfcc, 0.8, -1); }
     if (e.ko) { updateKo(e, dt); continue; }
     if (e === possessed) { possessUpdate(e, dt); continue; }
+    if (NET.gposs === e) { gPossUpdate(e, dt); continue; }
     if (e.side === IMP) updateImp(e, dt); else if (e.side === CR) updateCreature(e, dt); else updateHero(e, dt);
   }
   useK(1);
@@ -7024,7 +7156,7 @@ function boot(data) {
   else if (auto === "newrun") startRun();
   else if (auto === "tutorial") ACTS.tutorial();
   else if (auto === "continue") ACTS.continue();
-  else if (auto === "mphost") { try { NET.mode = sessionStorage.getItem("emberdeep-mpmode") || "vs"; } catch (e) {} netHost(); }
+  else if (auto === "mphost") { try { NET.mode = sessionStorage.getItem("emberdeep-mpmode") || "vs"; } catch (e) {} if (NET.mode === "resume") { NET.mode = "vs"; mpResumeMode(); } netHost(); }
   else if (auto === "multiplayer") showScreen("multiplayer");
   else if (auto === "depth") { run = readJSON(RUN_KEY); if (run) { removeKey(RUN_KEY); beginDepth(); } }
   else if (auto.indexOf("slot:") === 0) ACTS.loadSlot(auto.slice(5));
@@ -7053,6 +7185,7 @@ window.__ed = { makeUnit: makeUnit, triCount: triCount, creatureModels: function
   net: function () { return { role: NET.role, code: NET.code, status: NET.status, ents: ents.length, held: held.length, gheld: NET.gheld.length, open: !!(NET.conn && NET.conn.open) }; }, /* co-op tests */
   applyTile: function (x, y) { paint.warned = false; applyTile(idx(x, y), true); }, endPaint: function () { paint.on = true; endPaint(); }, pickUp: function (e) { return pickUp(e); }, dropAt: function (x, y) { return dropAt(idx(x, y)); }, castAt: function (id, x, y) { castSpell(id, idx(x, y)); },
   rich: function () { HEART_STORE = 1e7; heartGold = 1e7; },
+  log: function () { return msgLog.map(function (m) { return m.msg; }); }, save: function () { save(); }, mpSaved: function () { var d = readJSON(MP_KEY); return d ? { net: d.net, vs: !!d.cfg.vs, t: Math.round(d.elapsed), k2: d.k2 && { gold: d.k2.heartGold, hp: Math.round(d.k2.heartHp) }, ents: d.ents.length } : null; },
   unlockAll: function () { RESEARCH.forEach(function (r) { unlocked[r.id] = true; }); researchIdx = RESEARCH.length; },
   rock: function (x, y) { var n = idx(x, y); if (struct[n]) return; tiles[n] = T_ROCK; owner[n] = 0; room[n] = 0; mapDirty = wallDirty = floorDirty = decorDirty = true; recount(); }, /* turns a tile back into rock (for tests) */
   paint: function (x0, y0, x1, y1, r) { for (var y = y0; y <= y1; y++) for (var x = x0; x <= x1; x++) { var n = idx(x, y); if (struct[n] || tiles[n] === T_BED) continue; tiles[n] = T_FLOOR; owner[n] = 1; room[n] = r || 0; explored[n] = 1; } mapDirty = wallDirty = floorDirty = decorDirty = true; recount(); },
