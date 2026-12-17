@@ -52,7 +52,7 @@ You win a normal game by burning the hero's **Sun Altar** in their fortress (or 
 - **The hand:** pick up creatures (up to 8 at once) and drop them anywhere on your floor. **Slap** a creature to make it work faster for a while, at the cost of a little health and happiness.
 - **Sell:** sell back room tiles, traps and doors for part of their cost.
 - **Fog of war:** rock and heroes you haven't seen stay hidden until your Scuttlers and creatures explore.
-- **Map:** every normal map is 56 x 56 tiles, with a minimap in the corner. Tap it to jump there.
+- **Map:** every normal map is 72 x 72 tiles (the Showcase is 56 x 56), with a minimap in the corner. Tap it to jump there.
 
 ## Rooms
 Paint rooms on your ember floor. A room works once it has **4 or more joined tiles**, and gets better as it grows:
