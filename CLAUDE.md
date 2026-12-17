@@ -101,7 +101,7 @@ These notes hand the project over from a long claude.ai chat, so a new session c
 - Wiring: `CP_FILES`, `CP_LIGHT`, `CP_ANIM`, `loadCenterpieceModels`, `cpMat` and `cpFromModel`. `buildCenterpiece` uses the model when it has loaded and otherwise draws the old built-in shapes.
 - Group names in a script drive animation: `spin` and `spinr` turn about y, `spinz` about z, `bob` floats, `flick` and `flick2` flicker. Parts under `grand` only show in Grand rooms. GLTFLoader renames repeated names to `name_1`, so the code strips that suffix.
 - Colours: `cpMat` turns the GLB's linear colours back into the authored values, and anything with an emissive colour becomes unlit (`MeshBasicMaterial`).
-- Tiers: `roomTier` makes a room Great from 8 tiles and Grand from 16. The README says 16 and 36.
+- Tiers: `roomTier` makes a room Great from 8 tiles and Grand from 16 (the README matches).
 - `node tools/test/centerpieces.js outdir great|grand` paints all eight rooms and screenshots each one.
 
 ## Other Sculta models
