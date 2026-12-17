@@ -163,18 +163,29 @@ These notes hand the project over from a long claude.ai chat, so a new session c
 - Saves store `w` and `h`, and Continue or loading a slot reloads at that size first.
 - Big maps need merged props to stay light on the phone. `bakeRoomProps` merges the room props (`roomPropG`) per material after each decor rebuild, and `cpBake` merges the sculpted centrepiece meshes.
 
-## Multiplayer (online co-op, PeerJS)
-- Main menu > Multiplayer. **Co-op defence** works: two players, one shared dungeon and fire (owner 1), against the host's Skirmish settings. The owner plans versus and up to 4 players after the game and optimisations are done.
-- PeerJS 1.5.4 (MIT) loads from jsdelivr only when Multiplayer is used (`loadPeer`). It uses the free PeerJS server to introduce the two browsers and its default STUN/TURN servers, so there is no server of our own. Peer ids are `NET_PREFIX` + the 5-letter code. `?peer=host:port` points it at a local PeerJS server for tests.
+## Multiplayer (online, PeerJS)
+- Main menu > Multiplayer: **Host versus**, **Host co-op**, or join with a 5-letter code. Both use the host's Skirmish settings. The owner plans up to 4 players after the game and optimisations are done ("Up to 4 keepers" is listed as planned).
+- PeerJS 1.5.4 (MIT) loads from jsdelivr only when Multiplayer is used (`loadPeer`). It uses the free PeerJS server to introduce the two browsers and its default STUN/TURN servers, so there is no server of our own. Peer ids are `NET_PREFIX` + the code. `?peer=host:port` points it at a local PeerJS server for tests.
 - The host's page runs the game. The guest's page does no simulation (`netGuestFrame` instead of `simStep`). It draws what the host sends:
-  - `netHostTick` sends a snapshot every `NET_RATE` (0.1 s): every entity as a compact array (`netEnt`), changed tiles diffed against `NET.shadow` (`netArrs`, `NET_DIRTY` says what the guest rebuilds), resources, research, raid timer and the guest's hand.
+  - `netHostTick` sends a snapshot every `NET_RATE` (0.1 s): every entity as a compact array (`netEnt`), changed tiles diffed against `NET.shadow` (`netArrs`, `NET_DIRTY` says what the guest rebuilds), the guest's resources, research, raid timer and hand, and fire health.
   - Effects made inside `simStep` (`NET.inSim`) or by the guest's actions are queued in `NET.fx` and played on the guest: `burst`, `shock`, `beam`, `floater`, `snd`, `toast` and projectiles (`netWrapFx` wraps those functions).
-  - The guest smooths positions towards the snapshot and makes its own fog (`updateVision`).
-- The guest's actions go to the host as commands (`netCmd`): `applyTile` (dig, sell, rooms, traps; dig marks show on the guest at once), `endPaint`, `pickUp`, `dropAt`, `slap`, `castSpell`. The host runs them in `netExec` with the guest's own hand (`NET.gheld`) and paint state swapped in. Toasts from them go only to the guest.
-- Rules in co-op: only the host pauses or changes speed; the host's menus don't stop the game; the guest can't possess yet; nothing is saved (`save` returns while `NET.role` is set); the end screen is `mpEnd`. If the guest leaves, the host keeps playing alone (the guest's held creatures drop by the fire) and saving starts again. If the host leaves, the guest goes back to the main menu.
-- Messages use PeerJS `binary` serialization. Its `json` mode refuses messages over about 16 KB, and the starting game is about 100 KB.
-- Bump `NET_V` when the messages change, so players on different versions get a clear message.
-- Not synced yet: possession by the guest, hero ability animations other than the clip timers, creature voices.
+  - The guest smooths positions towards the snapshot and makes its own fog (`updateVision`). Messages the host sends it (room tiers, the fortress) are not made again on the guest.
+- The guest's actions go to the host as commands (`netCmd`): `applyTile` (dig, sell, rooms, traps; dig marks show on the guest at once), `endPaint`, `pickUp`, `dropAt`, `slap`, `castSpell`. The host runs them in `netExec`: in co-op with the guest's own hand (`NET.gheld`) and paint state swapped in, in versus as keeper 2 (`useK(2)`).
+- Rules: only the host pauses or changes speed; the host's menus don't stop the game; the guest can't possess yet; nothing is saved (`save` returns while `NET.role` or `K` is set); the end screen is `mpEnd`.
+  - Co-op: if the guest leaves, the host keeps playing alone (the guest's held creatures drop by the fire) and saving starts again. If the host leaves, the guest goes back to the main menu.
+  - Versus: whoever stays wins.
+- Messages use PeerJS `binary` serialization. Its `json` mode refuses messages over about 16 KB, and the starting game is about 100 KB. Bump `NET_V` when the messages change.
+
+## Keepers and versus (`K`, `useK`)
+- Versus (`cfg.vs`, `startVersus`, `versusCfg`) puts two keepers on a "both" map (heroes and a rival base). Keeper 1 is owner 1 with sides `imp`/`cr`. Keeper 2 takes the rival's slot: owner 3, sides `rimp`/`rcr`, the `S_RHEART` fire and `S_RPORTAL` portal. In versus its base is 5x5 like player 1's, with no fortified ring, and the rival AI is off (`rv = null`).
+- **The game code is written for "the current keeper"**: `ME` and `OTH` (owner numbers), `CR`/`IMP` and `OCR`/`OIMP` (sides), `MYTEAM` (`foreign` uses it), plus the globals in `kSave`/`kLoad` (gold, mana, research, fire, portal, raids, hand, room counts, fog, dig marks, job reservations, occupancy). `rheart`, `rportalTile`, `rmark`, `rres` and `occR` are always the *other* keeper's. `useK(k)` swaps all of them. Outside versus `K` is null and the current keeper is always player 1, so solo play works as before.
+  - Write new code with `ME`/`CR`/`IMP` and the globals, not literal `1`, `"cr"` or `"imp"`. Literal owner numbers and sides belong only in `teamOf`, `doorBlocks`, map building, saving, the network code and the rival AI (which only runs outside versus).
+  - `teamOf` stays fixed (P, H, R), so code that needs teams whichever keeper is current uses fixed arrays: `K[1].occP` is team P's occupancy and `K[2].occP` team R's (see `findFoe`). `fort` is shared (it belongs to the wall).
+  - `UT[...].side` is the type's side ("cr", "imp"); `spawnUnit` turns it into the current keeper's side and tags `e.k` (heroes keep `k`, the keeper they raid).
+- `simStepVS` runs each entity as its own keeper (`kOf`), then each keeper's own timers: mana, fire healing, research, its own raids from the hero gate (each keeper has its own raid timer and waves), Scuttler rescue, payday, portal arrivals and War Horn. `hit` runs as the attacker's keeper and marks `killK`, so the killer gets the gold and the victim gets the "slain" message. Traps fire on that keeper's foes, heroes or the other keeper's creatures. A fire at 0 ends the game.
+- Each page draws from its own keeper's view (`LOCALK`: 1 on the host, 2 on the guest): every player sees their own dungeon in ember and the other keeper in teal, with teal rings and bar colours set in `updateEntityMeshes`. Messages belong to the keeper they're about (the `toast` wrapper). Screen code that runs while the other keeper is current is put off (`uiOk`, `uiFlush`).
+- Test hooks: `__ed.versus(seed)` starts versus on one page, `__ed.keeper(k)` switches keeper and reports its state (switch back to 1 before rendering).
+- Not done yet: more than 2 keepers (the swap would need K[3], K[4], more owner numbers and map starts), possession by the guest, and saving versus games.
 
 ## Creature viewer
 - Main menu > Creature viewer (`VW`, `vwOpen`, `vwBuild`, `vwTick`, `vwUi`), listed after Tutorial.
