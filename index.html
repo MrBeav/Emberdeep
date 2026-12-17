@@ -1217,6 +1217,27 @@ function genMap(s) {
     struct[idx(RX, RY)] = S_RHEART;
     for (y = PYr - 1; y <= PYr + 1; y++) for (x = PXr - 1; x <= PXr + 1; x++) { tiles[idx(x, y)] = T_FLOOR; owner[idx(x, y)] = 0; }
     struct[idx(PXr, PYr)] = S_RPORTAL;
+    /* the bot keeper gets the same starting gold and gem pair near its fire as the player, mirrored to face the
+       middle of the map (the player's are 3 to 10 tiles up and right of the fire) */
+    if (cfg.bot) {
+      var gsx = -1, gsy = RY >= H / 2 ? 1 : -1;
+      var rOk = function (x, y) {
+        if (x < 2 || y < 2 || x > W - 3 || y > H - 3) return false;
+        var n = idx(x, y); if (tiles[n] !== T_ROCK || struct[n] || owner[n]) return false;
+        if (Math.max(Math.abs(x - RX), Math.abs(y - RY)) <= 3 || Math.max(Math.abs(x - PXr), Math.abs(y - PYr)) <= 2) return false;
+        return true;
+      };
+      var rWalk = function (x, y, len) { for (var k = 0; k < len; k++) { if (rOk(x, y)) tiles[idx(x, y)] = T_GOLD; var d = DIRS[Math.floor(r() * 4)]; x += d[0]; y += d[1]; } };
+      rWalk(RX + 5 * gsx, RY - 5 * gsy, 6); rWalk(RX - 3 * gsx, RY - 6 * gsy, 5); rWalk(RX + 6 * gsx, RY - 10 * gsy, 5);
+      /* the gem pair goes off the plan, so it never blocks a room or corridor */
+      var gBest = -1, gBd = 1e9, gc = RX + gsx * 7;
+      for (var gy = RY - 12; gy <= RY + 12; gy++) for (var gx = RX - 12; gx <= RX + 12; gx++) {
+        if (!rOk(gx, gy) || !rOk(gx + 1, gy) || rbp[idx(gx, gy)] || rbp[idx(gx + 1, gy)]) continue;
+        if (Math.max(Math.abs(gx - RX), Math.abs(gy - RY)) < 5) continue;
+        var gd = Math.hypot(gx - gc, gy - RY) + r() * 2; if (gd < gBd) { gBd = gd; gBest = idx(gx, gy); }
+      }
+      if (gBest >= 0) { tiles[gBest] = T_GEM; tiles[gBest + 1] = T_GEM; }
+    }
   }
   for (y = 30 + DY; y <= 34 + DY; y++) for (x = 5; x <= 9; x++) { tiles[idx(x, y)] = T_FLOOR; owner[idx(x, y)] = 1; }
   struct[idx(7, 32 + DY)] = S_HEART;
@@ -7769,7 +7790,11 @@ function boot(data) {
   last = performance.now();
   requestAnimationFrame(frame);
 }
-window.__ed = { heavy: function () { /* the meshes that draw the most triangles, for tuning */
+window.__ed = { goldNear: function (who) { /* gold and gem tiles within 12 tiles of a fire: who 1 = player, 2 = rival */
+    var f = who === 2 ? (K ? K[2].heart : rheart) : (K ? K[1].heart : heart); if (!f) return null; var g = 0, gm = 0, fx = f.tile % W, fy = (f.tile / W) | 0;
+    for (var n = 0; n < N; n++) { var x = n % W, y = (n / W) | 0; if (Math.max(Math.abs(x - fx), Math.abs(y - fy)) > 12) continue; if (tiles[n] === T_GOLD) g++; else if (tiles[n] === T_GEM) gm++; }
+    return { gold: g, gems: gm };
+  }, heavy: function () { /* the meshes that draw the most triangles, for tuning */
     var o = []; scene.traverse(function (m) { if (!m.isMesh || !m.visible) return; var t = (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3, c = m.isInstancedMesh ? m.count : 1; o.push([m.name || m.geometry.type, Math.round(t), c, Math.round(t * c)]); });
     return o.sort(function (a, b) { return b[3] - a[3]; }).slice(0, 15);
   }, cfgOf: function () { return { mode: mode, opp: cfg.opp, vs: !!cfg.vs, bot: !!cfg.bot, skill: cfg.botSkill }; }, over: function () { return gameOver ? (endWin ? "win" : "lose") + " at " + Math.round(elapsed) : ""; }, bot: function () {
