@@ -2101,7 +2101,7 @@ function buildCreatureModel(M) {
 var GEAR = {}, gearLoading = false;
 var CR_HANDS = { cinderwisp: ["Bone_023", "Bone_019"], gravewight: ["Bone_020", "Bone_025"], ashdrake: ["Bone_024", "Bone_024"] }; /* [right, left] for the numbered rigs */
 var CR_GEAR = {
-  scuttler: [{ g: "hpick", h: 0, on: ["dig"], s: 0.21, r: [1.5708, 0, 0] }],
+  scuttler: [{ g: "hpick", h: 0, on: ["dig"], s: 0.21, basis: [[0, -1, 0], [0, 0, 1]] }],
   gnarl: [{ g: "Spellbook_open", h: 1, on: ["research"], s: 0.42, r: [-1.1, 0, 0] }, { g: "food", h: 0, on: ["eat"], s: 1.1 }],
   cinderwisp: [{ g: "Spellbook_open", h: -1, on: ["research"], s: 0.34, at: [0, 0.42, 0.34], r: [-0.9, 0, 0], bob: 1 }, { g: "food", h: 0, on: ["eat"], s: 0.9 }],
   mothwitch: [{ g: "1H_Wand", h: 0, off: ["research", "eat", "pray", "sleep", "lie"], s: 0.4, r: [1.5708, 0, 0] }, { g: "Spellbook_open", h: 1, on: ["research"], s: 0.34, r: [-1.1, 0, 0] }, { g: "food", h: 0, on: ["eat"], s: 0.8 }],
@@ -2202,6 +2202,22 @@ function crPalm(b, out) {
   if (b.parent && b.parent.isBone) { b.parent.getWorldPosition(_gv2); out.add(_gv2.subVectors(out, _gv2).multiplyScalar(0.35)); }
   return out;
 }
+/* the middle of the skin the hand bone moves (weight 0.5 or more), in the rest pose: the hand bones of these rigs sit at the
+   wrist with no finger bones under them, so this is the only good way to find the palm */
+function crHandMid(inner, bone, out) {
+  var n = 0, v = new THREE.Vector3(); out.set(0, 0, 0);
+  inner.traverse(function (o) {
+    if (!o.isSkinnedMesh) return;
+    var bi = o.skeleton.bones.indexOf(bone); if (bi < 0) return;
+    var g = o.geometry, P = g.attributes.position, SI = g.attributes.skinIndex, SW = g.attributes.skinWeight;
+    for (var i = 0; i < P.count; i++) {
+      var w = (SI.getX(i) === bi ? SW.getX(i) : 0) + (SI.getY(i) === bi ? SW.getY(i) : 0) + (SI.getZ(i) === bi ? SW.getZ(i) : 0) + (SI.getW(i) === bi ? SW.getW(i) : 0);
+      if (w < 0.5) continue;
+      o.boneTransform(i, v); o.localToWorld(v); out.add(v); n++; /* skinned as the GPU does, in the current (rest) pose */
+    }
+  });
+  return n > 8 ? out.multiplyScalar(1 / n) : null;
+}
 function crGearAttach(ud, g) {
   var L = CR_GEAR[ud.type]; if (!L || !ud.inner) return false;
   for (var i = 0; i < L.length; i++) if (L[i].g !== "food" && !GEAR[L[i].g]) return false;
@@ -2217,10 +2233,11 @@ function crGearAttach(ud, g) {
     if (it.h >= 0 && !bone) return;
     var parent = bone || g;
     parent.updateMatrixWorld(true);
-    if (bone) crPalm(bone, _gv); else _gv.set(it.at[0], it.at[1], it.at[2]);
+    if (bone) { if (!crHandMid(ud.inner, bone, _gv)) crPalm(bone, _gv); } else _gv.set(it.at[0], it.at[1], it.at[2]);
     parent.getWorldScale(_gs); parent.getWorldQuaternion(_gq);
     holder.position.copy(bone ? bone.worldToLocal(_gv.clone()) : _gv);
-    if (it.dir) _gq2.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(it.dir[0], it.dir[1], it.dir[2]).normalize());
+    if (it.basis) { var bx = new THREE.Vector3().fromArray(it.basis[0]).normalize(), by = new THREE.Vector3().fromArray(it.basis[1]).normalize(); _gq2.setFromRotationMatrix(new THREE.Matrix4().makeBasis(bx, by, new THREE.Vector3().crossVectors(bx, by))); }
+    else if (it.dir) _gq2.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(it.dir[0], it.dir[1], it.dir[2]).normalize());
     else _gq2.setFromEuler(new THREE.Euler(it.r ? it.r[0] : 0, it.r ? it.r[1] : 0, it.r ? it.r[2] : 0));
     holder.quaternion.copy(_gq.clone().invert().multiply(_gq2));
     holder.scale.setScalar(it.s / _gs.x);
@@ -8203,7 +8220,7 @@ function boot(data) {
   last = performance.now();
   requestAnimationFrame(frame);
 }
-window.__ed = { vwObj: function () { return VW.obj; }, gearCfg: function () { return CR_GEAR; }, vwRebuild: function () { vwBuild(); vwPlay(); }, gearDbg: function (ud, side) { var b = crBone(ud.inner, ud.type, side || 0), v = new THREE.Vector3(), out = [ud.type, b && b.name]; if (b) { b.getWorldScale(v); out.push(v.x.toFixed(4)); var p = b; while (p) { out.push(p.name + ":" + p.scale.x.toFixed(3)); p = p.parent; } } return out.join(" "); }, duel: function (terr) { startDuel(terr); return cfg.terrain; }, goldNear: function (who) { /* gold and gem tiles within 12 tiles of a fire: who 1 = player, 2 = rival */
+window.__ed = { handDbg: function () { var ud = VW.obj.userData, out = []; [0, 1].forEach(function (sd) { var b = crBone(ud.inner, ud.type, sd), a = new THREE.Vector3(), c = new THREE.Vector3(), p = new THREE.Vector3(); b.getWorldPosition(a); b.parent.getWorldPosition(p); var r = crHandMid(ud.inner, b, c); out.push(b.name + " bone " + a.toArray().map(function (x) { return x.toFixed(3); }) + " mid " + (r ? c.toArray().map(function (x) { return x.toFixed(3); }) : "none") + " forearm " + a.distanceTo(p).toFixed(3) + " gear " + (ud.gear ? ud.gear.map(function (g) { var q = new THREE.Vector3(); g.o.getWorldPosition(q); return g.it.g + ":" + q.toArray().map(function (x) { return x.toFixed(3); }); }).join(" ") : "")); }); return out.join("\n"); }, vwCam: function (yaw, dist, pitch) { VW.spin = false; VW.yaw = yaw; if (dist) VW.dist = VW.distT = dist; if (pitch !== undefined) VW.pitch = pitch; }, vwObj: function () { return VW.obj; }, gearCfg: function () { return CR_GEAR; }, vwRebuild: function () { vwBuild(); vwPlay(); }, gearDbg: function (ud, side) { var b = crBone(ud.inner, ud.type, side || 0), v = new THREE.Vector3(), out = [ud.type, b && b.name]; if (b) { b.getWorldScale(v); out.push(v.x.toFixed(4)); var p = b; while (p) { out.push(p.name + ":" + p.scale.x.toFixed(3)); p = p.parent; } } return out.join(" "); }, duel: function (terr) { startDuel(terr); return cfg.terrain; }, goldNear: function (who) { /* gold and gem tiles within 12 tiles of a fire: who 1 = player, 2 = rival */
     var f = who === 2 ? (K ? K[2].heart : rheart) : (K ? K[1].heart : heart); if (!f) return null; var g = 0, gm = 0, fx = f.tile % W, fy = (f.tile / W) | 0;
     for (var n = 0; n < N; n++) { var x = n % W, y = (n / W) | 0; if (Math.max(Math.abs(x - fx), Math.abs(y - fy)) > 12) continue; if (tiles[n] === T_GOLD) g++; else if (tiles[n] === T_GEM) gm++; }
     return { gold: g, gems: gm };
