@@ -1672,7 +1672,8 @@ var SC = {}, SC_FILES = ["nest_gnarl", "nest_cinderwisp", "nest_mothwitch", "nes
   "hearth", "rhearth", "altar", "gate", "portal_stones", "trough", "dummy", "fence", "shackles", "hay", "bones", "obelisk", "shards",
   "grave_a", "grave_b", "grave_c", "crypt", "temple_altar", "temple_pillar", "hen", "piglet", "feed_sacks", "ham_rack",
   "bookcase_a", "bookcase_b", "bookcase_c", "book_pile", "reading_desk", "reading_stand", "candles", "bookcase_mid_a", "bookcase_mid_b", "globe", "scroll_basket",
-  "dummy_pell", "dummy_target", "weapon_rack", "shield_pile", "weights"];
+  "dummy_pell", "dummy_target", "weapon_rack", "shield_pile", "weights",
+  "rune_stone_a", "rune_stone_b", "ember_cluster", "ember_crack"];
 var scLit = new THREE.MeshLambertMaterial({ vertexColors: true }), scGlow = new THREE.MeshBasicMaterial({ vertexColors: true });
 function scMerge(root) {
   var L = { lit: [], glow: [] }, out = {};
@@ -2395,6 +2396,19 @@ function rebuildDecor() {
         break;
       case R_SHRINE:
         var se = edgeDirs(n);
+        if (SC.rune_stone_a && SC.ember_cluster) { /* Sculta layout: loose and scattered, with the Library's rules (libRoom works for any room) */
+          if (cpNear[n]) break;
+          var sb = libRoom(n), ssol = se.filter(function (d) { var ex = x + DIRS[d][0], ey = y + DIRS[d][1]; return !inb(ex, ey) || tiles[ey * W + ex] <= T_HWALL; });
+          if (ssol.length < se.length && sb.walled) break; /* keep a walled room's ways in clear */
+          if (ssol.length && hash(x, y, 85) < 0.45) { var sw = DIRS[ssol[0]], ssl = (hash(x, y, 86) - 0.5) * 0.35; treasBits.push([cx + sw[0] * 0.3 - sw[1] * ssl, cz + sw[1] * 0.3 + sw[0] * ssl, hash(x, y, 87) < 0.55 ? "rune_stone_a" : "rune_stone_b", faceIn(ssol[0]) + (hash(x, y, 88) - 0.5) * 0.7]); break; }
+          var sh2 = hash(x, y, 89) * (sb.walled ? 1 : 0.8), sox = (hash(x, y, 90) - 0.5) * 0.34, soz = (hash(x, y, 91) - 0.5) * 0.34;
+          se.forEach(function (d) { sox -= DIRS[d][0] * 0.12; soz -= DIRS[d][1] * 0.12; }); /* in from the edge */
+          if (sh2 < 0.2) { if ((x + y) % 2 === 0) { var bs = 0.17 + hash(x, y, 92) * 0.06; put(imBrazier, cbr++, cx + sox, 0, cz + soz, bs, bs * 1.5, bs, rot); flameList.push([cx + sox, bs * 1.5, cz + soz, bs * 0.85]); } } /* never two side by side */
+          else if (sh2 < 0.44) treasBits.push([cx + sox, cz + soz, "ember_cluster", rot]);
+          else if (sh2 < 0.58) treasBits.push([cx + sox * 0.5, cz + soz * 0.5, "ember_crack", rot]);
+          else if (sh2 < 0.66 && SC.candles) { treasBits.push([cx + sox, cz + soz, "candles", rot]); scFlame(cx + sox, cz + soz, rot, 0.05, 0.03, 0.305, 0.032); scFlame(cx + sox, cz + soz, rot, -0.06, 0.04, 0.215, 0.03); scFlame(cx + sox, cz + soz, rot, 0, -0.07, 0.145, 0.028); }
+          break;
+        }
         if ((x + y) % 3 === 0 && !se.length) { put(imBrazier, cbr++, cx, 0, cz, 0.2, 0.3, 0.2); flameList.push([cx, 0.3, cz, 0.17]); }
         else if (se.length && (x + y) % 2 === 0) shrineBits.push([cx + DIRS[se[0]][0] * 0.3, cz + DIRS[se[0]][1] * 0.3, 0, faceIn(se[0])]);
         else if (hash(x, y, 78) < 0.35) shrineBits.push([cx + (hash(x, y, 79) - 0.5) * 0.4, cz + (hash(x, y, 80) - 0.5) * 0.4, 1, rot]);
