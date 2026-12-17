@@ -173,7 +173,7 @@ Play with a friend, each on your own device. There's nothing to install and no a
 - Planned: race to the altar, and up to 4 keepers.
 
 ## Showcase and Creature viewer
-- **Showcase:** a peaceful dungeon with every room built at Grand size and every creature living in it, with no heroes or rival. Good for looking at rooms, centerpieces and creatures up close.
+- **Showcase:** pick **All rooms**, a peaceful dungeon with every room built at Grand size and every creature living in it, with no heroes or rival, good for looking at rooms, centerpieces and creatures up close. Or pick **AI duel**: two AI keepers play a whole game against each other (and the heroes) by the same rules as you, filmed with black bars top and bottom. The camera cuts to the fights by itself; drag, pinch or tap the minimap to look around, and it picks up again after a few seconds. The fog shows what either keeper has seen. Only pause, speed, the minimap and the menu are on screen, and watching never touches your saved game.
 - **Creature viewer:** spin and zoom every creature and hero model and play each of its animations, including their special moves.
 
 ## Options

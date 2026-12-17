@@ -49,6 +49,22 @@ button:focus-visible, .card:focus-visible { outline: 2px solid var(--gold); outl
 }
 #hud button, #minimap, #dock, #curTool, .objective { pointer-events: auto; }
 
+/* The AI duel (Showcase > AI duel): a letterboxed film of two bot keepers. Only the minimap, pause, speed and the menu stay. */
+.cine-bar { display: none; position: absolute; left: 0; right: 0; height: max(44px, 9vh); background: #000; pointer-events: none; z-index: 2; }
+#cineTop { top: 0; }
+#cineBot { bottom: 0; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #d8c8ae; text-align: center; padding: 0 12px; }
+#cineScore { display: flex; align-items: center; justify-content: center; gap: 14px; width: 100%; max-width: 640px; }
+#cineScore > span { display: flex; flex-direction: column; flex: 1; }
+#cineScore b { font: 400 18px/1 var(--font-display); letter-spacing: .03em; font-weight: 400; }
+#cineScore small { font-size: 11px; opacity: .8; margin-top: 2px; }
+#cineScore .ek { color: #ff9a4a; text-align: right; } #cineScore .tk { color: #5fe0d0; text-align: left; } #cineScore .vs { flex: 0 0 auto; color: #a89880; font-size: 13px; }
+#cineCap { font-size: 13px; color: #efe2cc; opacity: 0; transition: opacity .5s; min-height: 1.2em; }
+#cineCap.on { opacity: 1; }
+body.cine .cine-bar { display: flex; }
+body.cine #hud { z-index: 3; }
+body.cine #hud .res, body.cine #hud .objective, body.cine #hud .top-left, body.cine #hud .bottom, body.cine #btnLog, body.cine #btnHelp, body.cine #hud .top-right > .row:last-child { display: none !important; }
+body.cine #hud .top-right { position: absolute; top: max(4px, calc((max(44px, 9vh) - 44px) / 2)); right: max(10px, env(safe-area-inset-right, 0px)); }
+
 /* Top area: a grid so the resource bar, the objective banner and the button column can be rearranged per screen shape. */
 .top { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto 1fr; grid-template-areas: "res right" "obj right" "left right"; column-gap: 10px; row-gap: 6px; align-items: start; min-width: 0; }
 .top > .res { grid-area: res; }
@@ -455,6 +471,8 @@ button.choice:hover { border-color: var(--ember); box-shadow: var(--carve), inse
 <div id="app">
   <div id="view"></div>
   <div id="vignette" aria-hidden="true"></div>
+  <div id="cineTop" class="cine-bar" aria-hidden="true"></div>
+  <div id="cineBot" class="cine-bar"><div id="cineScore"></div><div id="cineCap" aria-live="polite"></div></div>
   <div id="floaters"></div>
   <div id="hud">
     <div class="top">
@@ -1090,6 +1108,51 @@ function showcaseCfg() {
 }
 /* which room each creature starts in, so every room has someone in it */
 var SHOW_HOME = { gnarl: "5", cinderwisp: "6", mothwitch: "4", gravewight: "G", cindermonk: "T", bonewarden: "7", ashdrake: "2", scuttler: "8" };
+/* Showcase > AI duel: both keepers are bots (botTick) on a normal map with heroes, filmed with letterbox bars and a
+   camera that cuts to the action. Fog shows what either keeper has seen. It never saves. */
+function duelCfg(force) {
+  var terr = force || ["caverns", "caverns", "water", "lava", "flooded"][Math.floor(Math.random() * 5)];
+  var c = skirmishCfg({ diff: "normal", gold: "normal", map: "normal", win: "altar", fog: "on", terrain: terr, layout: "random", opp: "both" });
+  c.duel = true; c.label = "AI duel"; c.firstRaid = Math.max(c.firstRaid, 420);
+  return c;
+}
+function startDuel(terr) {
+  mode = "skirmish"; run = null; freePlay = false; cfg = duelCfg(terr);
+  hideMenu(); newGame(rand());
+  focusOn(heart.x, heart.z - 2); cam.dist = cam.distT = 18;
+  CINE.t = 6; CINE.user = 0; CINE.cap = 0; duelCaption("Two keepers wake in the deep. Each must dig, build and raise an army.");
+}
+var CINE = { t: 0, user: 0, cap: 0, tx: null, tz: null, pick: 0 };
+function setCine(on) { document.body.classList.toggle("cine", !!on); if (on) { setDock(false); if (possessed) stopPossess(); } }
+function duelCaption(msg) { var el = $("cineCap"); if (!el) return; el.textContent = msg; el.classList.add("on"); CINE.cap = 6; }
+/* the director: every few seconds, unless the viewer moved the camera, cut to a fight, a War Horn, or one of the dungeons */
+function cineTick(dt) {
+  if (!cfg.duel || !K) return;
+  if (CINE.cap > 0 && (CINE.cap -= dt) <= 0) $("cineCap").classList.remove("on");
+  CINE.user -= dt; CINE.t -= dt;
+  if (CINE.tx !== null && CINE.user <= 0) { var k = Math.min(1, dt * 1.6); cam.tx += (CINE.tx - cam.tx) * k; cam.tz += (CINE.tz - cam.tz) * k; }
+  if (CINE.t > 0 || CINE.user > 0) return;
+  CINE.t = 9 + Math.random() * 5;
+  var spots = [], i, e;
+  for (i = 0; i < ents.length; i++) { e = ents[i]; if (!e.dead && !e.held && e.st === "fight") spots.push([e.x, e.z, 3]); }
+  [K[1].rally, K[2].rally].forEach(function (r) { if (r && r.x !== undefined) spots.push([r.x, r.z, 4]); else if (r && typeof r.tile === "number") spots.push([tcx(r.tile), tcz(r.tile), 4]); });
+  var pick;
+  if (spots.length && Math.random() < 0.75) pick = spots[Math.floor(Math.random() * spots.length)];
+  else {
+    CINE.pick = (CINE.pick + 1) % 4; var kk = K[1 + (CINE.pick & 1)], h = kk.heart;
+    if (CINE.pick < 2 || !h) pick = h ? [h.x, h.z - 2] : null;
+    else { var own = [], o = kk.own; for (var n = 0; n < N; n += 3) if (owner[n] === o && room[n]) own.push(n); var t = own.length ? own[Math.floor(Math.random() * own.length)] : h.tile; pick = [tcx(t), tcz(t)]; }
+  }
+  if (!pick) return;
+  CINE.tx = pick[0]; CINE.tz = pick[1];
+  cam.distT = 12 + Math.random() * 8; cam.yawT += (Math.random() - 0.5) * 0.8;
+}
+function cineScore() {
+  if (!cfg.duel || !K) return;
+  var c1 = 0, c2 = 0; ents.forEach(function (e) { if (e.dead) return; if (e.side === "cr") c1++; else if (e.side === "rcr") c2++; });
+  var g1 = Math.round(K[1].heart.hp / K[1].heart.maxhp * 100), g2 = Math.round(K[2].heart.hp / K[2].heart.maxhp * 100);
+  $("cineScore").innerHTML = '<span class="ek"><b>Ember keeper</b><small>' + c1 + " creatures \u00b7 fire " + g1 + '%</small></span><span class="vs">' + fmtTime(elapsed) + '</span><span class="tk"><b>Teal keeper</b><small>' + c2 + " creatures \u00b7 fire " + g2 + "%</small></span>";
+}
 function startShowcase() {
   mode = "skirmish"; run = null; freePlay = false; cfg = showcaseCfg();
   hideMenu(); newGame(rand());
@@ -1258,11 +1321,37 @@ function genMap(s) {
       if (u < -2 || u > 1) continue;
       if (Math.abs(sum - fords[0]) < 1.5 || Math.abs(sum - fords[1]) < 1.5) continue;
       var tl = tiles[idx(x, y)];
+      if (rbp && (rbp[idx(x, y)] || Math.max(Math.abs(x - RX), Math.abs(y - RY)) <= RV_REACH)) continue; /* the river parts round the rival's dungeon */
       if (tl === T_ROCK || tl === T_GOLD || tl === T_WATER) tiles[idx(x, y)] = T_LAVA;
     }
   }
   for (y = PY - 1; y <= PY + 1; y++) for (x = PX - 1; x <= PX + 1; x++) { tiles[idx(x, y)] = T_FLOOR; owner[idx(x, y)] = 0; }
   struct[idx(PX, PY)] = S_PORTAL;
+  /* the AI duel: keeper 1 is a bot too, so it gets a plan round its fire like the rival's (gold stays to be mined; water,
+     lava, gems and open patches in it become rock), and its gem pair moves off the plan */
+  pbp = null;
+  if (cfg.duel) {
+    pbp = buildBlueprint(HX, HY, Math.floor(r() * 4294967295), function (x, y) {
+      var n = idx(x, y);
+      if (tiles[n] === T_BED || tiles[n] === T_HWALL || liquid(tiles[n]) || owner[n] === 2 || owner[n] === 3) return false;
+      if (struct[n] && struct[n] !== S_HEART) return false;
+      if (Math.max(Math.abs(x - PX), Math.abs(y - PY)) <= 2) return false;
+      if (rbp && (rbp[n] || Math.max(Math.abs(x - RX), Math.abs(y - RY)) <= 14)) return false;
+      return true;
+    });
+    var pGems = 0;
+    for (var pk in pbp) { var pn = +pk, pt = tiles[pn]; if (owner[pn] === 1 || pt === T_BED) continue; if (pt === T_GEM) pGems++; if (pt !== T_GOLD) { tiles[pn] = T_ROCK; owner[pn] = 0; } }
+    if (pGems) {
+      var pBest = -1, pBd = 1e9;
+      for (y = HY - 12; y <= HY + 12; y++) for (x = HX - 12; x <= HX + 12; x++) {
+        if (x < 2 || y < 2 || x > W - 4 || y > H - 3) continue;
+        var q0 = idx(x, y); if (pbp[q0] || pbp[q0 + 1] || tiles[q0] !== T_ROCK || tiles[q0 + 1] !== T_ROCK || owner[q0] || owner[q0 + 1]) continue;
+        if (Math.max(Math.abs(x - HX), Math.abs(y - HY)) < 5) continue;
+        var pd = Math.hypot(x - HX - 7, y - HY) + r() * 2; if (pd < pBd) { pBd = pd; pBest = q0; }
+      }
+      if (pBest >= 0) { tiles[pBest] = T_GEM; tiles[pBest + 1] = T_GEM; }
+    }
+  }
   if (cfg.vs) {
     /* versus: the right half is the left half mirrored, so keeper 2's fire, portal, gold and gems are keeper 1's turned
        round. The hero fortress sits in the middle at the top, 14 wide so it is even between them */
@@ -1285,6 +1374,7 @@ function genMap(s) {
     var dest = new Int32Array(N); for (y = 0; y < H; y++) for (x = 0; x < W; x++) dest[y * W + x] = map(x, y);
     [tiles, owner, room, struct, fort, rfort, mark, rmark].forEach(function (A) { var c = A.slice(); for (var k = 0; k < N; k++) A[dest[k]] = c[k]; });
     if (rbp) { var nb = {}; for (var k2 in rbp) nb[dest[+k2]] = rbp[k2]; rbp = nb; }
+    if (pbp) { var nb2 = {}; for (var k3 in pbp) nb2[dest[+k3]] = pbp[k3]; pbp = nb2; }
   }
 }
 function findStructs() {
@@ -4688,7 +4778,7 @@ function rivalTick(dt) {
    couple of seconds, using the player's own actions: dig marks, painting rooms (buildTile), placing traps and doors
    (placeTrap) and casting spells (castSpell). Its layout is the plan from buildBlueprint (rbp). It runs as keeper 2, so
    ME, CR, IMP, mark, heart (its fire), rheart (the player's fire), gold and research are all its own. */
-var BOT = null;
+var BOT = null, BOT1 = null, pbp = null, duelEx = null, duelVis = null; /* BOT1 and pbp: keeper 1's bot and plan, in the AI duel */
 var BOT_MIN = {}; BOT_MIN[R_LAIR] = 9; BOT_MIN[R_HATCH] = 6; BOT_MIN[R_LIB] = 6; BOT_MIN[R_TRAIN] = 9; BOT_MIN[R_TREAS] = 4; BOT_MIN[R_WORK] = 4; BOT_MIN[R_PRISON] = 4; BOT_MIN[R_GRAVE] = 6; BOT_MIN[R_TEMPLE] = 6; BOT_MIN[R_SHRINE] = 4;
 var BOT_WANT = {}; BOT_WANT[R_LAIR] = 12; BOT_WANT[R_HATCH] = 9; BOT_WANT[R_LIB] = 9; BOT_WANT[R_TREAS] = 9; BOT_WANT[R_TRAIN] = 9; BOT_WANT[R_WORK] = 6;
 var BOT_RESEARCH = { 5: "train", 6: "shrine", 7: "prison", 8: "workshop", 11: "graveyard", 12: "temple" };
@@ -4704,7 +4794,7 @@ function botStart() {
 }
 function botInit() {
   var sk = cfg.botSkill || 1;
-  BOT = { skill: sk, t: 3, atkT: Math.round(520 / sk), wave: 0, portalT: 0, goldT: 0, tunT: 0, types: {}, defT: 0 };
+  BOT = { skill: sk, t: 3, atkT: Math.round((cfg.duel ? 840 : 520) / sk), wave: 0, portalT: 0, goldT: 0, tunT: 0, types: {}, defT: 0 };
 }
 /* the plan's rooms, nearest the fire first; each has its tiles and its doorway */
 function botSlots() {
@@ -4794,7 +4884,12 @@ function botThink() {
     if (d0 < 9 || (on && d0 < 16)) { foes++; if (d0 < fd) { fd = d0; foe = e; } }
   }
   if (foe) {
-    if (!rally && crs > 0 && BOT.defT <= 0 && mana >= SPELLS.rally.cost() && passable(ti(foe))) { castSpell("rally", ti(foe)); BOT.defT = 30; }
+    /* the banner is out on an attack but the fire is in danger: call the army home, as a player would */
+    var away = rally && Math.hypot(rally.x - heart.x, rally.z - heart.z) > 10 && foes >= 2;
+    if ((!rally || away) && crs > 0 && BOT.defT <= 0 && mana >= SPELLS.rally.cost() && passable(ti(foe))) {
+      castSpell("rally", ti(foe)); BOT.defT = 30;
+      if (away && cfg.duel) duelCaption((ME === 1 ? "The ember keeper" : "The teal keeper") + " calls its army home to defend its fire!");
+    }
     else if (unlocked.lash && foes >= 2 && mana >= SPELLS.lash.cost() + 40 && passable(ti(foe))) castSpell("lash", ti(foe));
   }
   /* 2. more Scuttlers as the dungeon grows */
@@ -4854,17 +4949,25 @@ function botThink() {
     if (spot < 0 && gold > reserve + 400) { kind = 1; for (k in rbp) { n = +k; var bb = rbp[k]; if (bb.k === "F" && !(bb.r > 0) && bb.order <= 1 && botOwned(n) && !trap[n] && !room[n] && Math.max(Math.abs(n % W - hx), Math.abs(((n / W) | 0) - hy)) >= 5 && hash(n % W, (n / W) | 0, 77) < 0.25) { spot = n; break; } } }
     if (spot >= 0 && gold - TRAPS[kind].cost >= reserve) placeTrap(spot, kind, false);
   }
+  /* a beaten attack falls back: under 40% of the army it set out with, the War Horn calls the rest home */
+  if (BOT.atkArmy && rally && Math.hypot(rally.x - heart.x, rally.z - heart.z) > 10) {
+    var left2 = 0; ents.forEach(function (c) { if (!c.dead && c.side === CR && !c.held && c.hp > c.maxhp * 0.3) left2++; });
+    if (left2 < BOT.atkArmy * 0.4 && mana >= SPELLS.rally.cost()) {
+      var home = -1; for (var hd = 0; hd < 8 && home < 0; hd++) { var hc = heart.tile + [1, -1, W, -W, W + 1, W - 1, -W + 1, -W - 1][hd]; if (passable(hc)) home = hc; }
+      if (home >= 0) { castSpell("rally", home); BOT.atkArmy = 0; if (cfg.duel) duelCaption((ME === 1 ? "The ember keeper" : "The teal keeper") + "'s attack is broken. It calls the survivors home."); }
+    }
+  } else if (!rally) BOT.atkArmy = 0;
   /* 8. attack: once it has an army, tunnel towards the player and sound the War Horn on their ground */
   if (BOT.atkT <= 0 && !rally && rheart && rheart.hp > 0) {
     var army = 0; ents.forEach(function (c) { if (!c.dead && c.side === CR && !c.held && c.hp > c.maxhp * 0.6) army++; });
-    var needArmy = Math.min(10, 4 + BOT.wave);
+    var needArmy = cfg.duel ? Math.min(16, 9 + 2 * BOT.wave) : Math.min(10, 4 + BOT.wave);
     if (army >= needArmy) {
       var start = -1; for (var dd2 = 0; dd2 < 24 && start < 0; dd2++) { var c3 = heart.tile + [1, -1, W, -W, W + 1, W - 1, -W + 1, -W - 1][dd2 % 8] * (1 + (dd2 >> 3)); if (passable(c3) && owner[c3] === ME) start = c3; }
       var tgt = start >= 0 ? bfsFrom(start, function (c) { return Math.hypot(tcx(c) - rheart.x, tcz(c) - rheart.z) < 2.6; }, 400) : -1;
       if (tgt < 0 && start >= 0) tgt = bfsFrom(start, function (c) { return owner[c] === OTH; }, 400);
       if (tgt >= 0 && mana >= SPELLS.rally.cost()) {
-        castSpell("rally", tgt); BOT.wave++; BOT.atkT = Math.round(240 / BOT.skill);
-        var k0 = KI; useK(1); snd("horn"); toast("The rival keeper sounds its War Horn. Its creatures are coming for you!", "warn"); useK(k0);
+        castSpell("rally", tgt); BOT.wave++; BOT.atkT = Math.round(240 / BOT.skill); BOT.atkArmy = army;
+        var k0 = KI; useK(1); snd("horn"); if (cfg.duel) duelCaption((k0 === 1 ? "The ember keeper" : "The teal keeper") + " sounds its War Horn and attacks!"); else toast("The rival keeper sounds its War Horn. Its creatures are coming for you!", "warn"); useK(k0);
       } else if (tgt < 0) {
         BOT.tunT -= 1; if (BOT.tunT <= 0) { BOT.tunT = 10; botTunnel(function (c) { return owner[c] === OTH && tiles[c] === T_FLOOR; }, 300, true); }
       }
@@ -5515,6 +5618,7 @@ function endGame(win) {
   if (mpGame && mpGame !== "guest" && !NET.keep) removeKey(MP_KEY); /* the online game is over: nothing to resume */
   if (NET.role === "host") { netSend({ t: "end", win: cfg.vs ? !win : win }); netClose(true); showScreen("mpEnd", win); return; }
   if (cfg.vs) { showScreen("mpEnd", win); return; }
+  if (cfg.duel) { showScreen("duelEnd", win); return; } /* a film: the player's own save is untouched */
   try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
   if (mode === "campaign" && run && freePlay) { showScreen("cleared"); return; }
   if (mode === "campaign" && run) { if (win) depthCleared(); else runOver(false); return; }
@@ -5890,6 +5994,7 @@ function objective() {
   return pre + objectiveBase() + sv;
 }
 function updateHud() {
+  if (cfg.duel) cineScore();
   if (possessed) $("phHp").style.width = (Math.max(0, possessed.hp) / possessed.maxhp * 100).toFixed(1) + "%";
   goldEl.textContent = fmt(totalGold()); goldCapEl.textContent = "/ " + fmt(goldCap()); $("pGold").classList.toggle("full", totalGold() >= goldCap());
   manaEl.textContent = fmt(mana); manaMaxEl.textContent = "/ " + fmt(maxMana);
@@ -5949,6 +6054,7 @@ function drawMinimap() {
 }
 function mmJump(ev) {
   var r = mm.getBoundingClientRect();
+  if (cfg.duel) { CINE.user = 10; CINE.tx = null; }
   focusOn(clamp((ev.clientX - r.left) / r.width * W, 0, W), clamp((ev.clientY - r.top) / r.height * H, 0, H));
 }
 mm.addEventListener("pointerdown", function (ev) { ev.preventDefault(); ev.stopPropagation(); try { mm.setPointerCapture(ev.pointerId); } catch (e) {} mm._down = true; mmJump(ev); });
@@ -6101,7 +6207,7 @@ cv.addEventListener("pointerdown", function (ev) {
   try { cv.setPointerCapture(ev.pointerId); } catch (e) {}
   ptrs[ev.pointerId] = { x: ev.clientX, y: ev.clientY, sx: ev.clientX, sy: ev.clientY, moved: false, type: type };
   var count = Object.keys(ptrs).length, lp = local(ev);
-  if (type === "touch" && count === 2) { endPaint(); drag = null; startGesture(); return; }
+  if (type === "touch" && count === 2) { endPaint(); drag = null; startGesture(); if (cfg.duel) { CINE.user = 10; CINE.tx = null; } return; }
   if (count > 1) return;
   camBasis();
   if (possessed) {
@@ -6112,6 +6218,7 @@ cv.addEventListener("pointerdown", function (ev) {
   if (type === "mouse" && ev.button === 2) { drag = { kind: "rmb", g: groundAt(lp[0], lp[1]) }; return; }
   if (type === "mouse" && ev.button !== 0) return;
   if (type === "mouse" && ev.altKey) { drag = { kind: "rotate", x: lp[0] }; return; }
+  if (cfg.duel) { CINE.user = 10; CINE.tx = null; drag = { kind: "tap", g: groundAt(lp[0], lp[1]) }; return; } /* the duel: the viewer only moves the camera */
   if (isPaintTool(tool)) { startPaint(lp); return; }
   drag = { kind: "tap", g: groundAt(lp[0], lp[1]) };
 });
@@ -6139,6 +6246,7 @@ function onUp(ev) {
   if (!d || !p || ev.type === "pointercancel") return;
   var lp = local(ev);
   if (possessed && d.kind === "rotate" && p.type === "touch" && !p.moved) { pAttack = true; return; }
+  if (cfg.duel) return;
   if (d.kind === "tap") primaryAction(lp, p.type);
   else if (d.kind === "rmb") secondaryAction(lp);
 }
@@ -6146,7 +6254,7 @@ cv.addEventListener("pointerup", onUp);
 cv.addEventListener("pointercancel", onUp);
 cv.addEventListener("pointerleave", function (ev) { if (ev.pointerType === "mouse") hoverOn = false; });
 cv.addEventListener("contextmenu", function (ev) { ev.preventDefault(); });
-cv.addEventListener("wheel", function (ev) { ev.preventDefault(); cam.distT = clamp(cam.distT * (1 + Math.sign(ev.deltaY) * 0.12), 7, 34); }, { passive: false });
+cv.addEventListener("wheel", function (ev) { ev.preventDefault(); if (cfg.duel) CINE.user = 10; cam.distT = clamp(cam.distT * (1 + Math.sign(ev.deltaY) * 0.12), 7, 34); }, { passive: false });
 
 var keys = {};
 function overlayOpen() { return (VW && VW.open) || !$("logOv").hidden || !$("help").hidden || !$("confirm").hidden || !$("end").hidden || !$("menuOv").hidden; }
@@ -6161,6 +6269,8 @@ window.addEventListener("keydown", function (ev) {
     return;
   }
   var c = ev.code;
+  if (cfg.duel && !/^(Space|Period|NumpadDecimal|Escape|Arrow|KeyW|KeyA|KeyS|KeyD|KeyQ|KeyE|KeyM)/.test(c)) return; /* the duel: camera, pause, speed and the menu only */
+  if (cfg.duel && /^(Arrow|KeyW|KeyA|KeyS|KeyD|KeyQ|KeyE)/.test(c)) { CINE.user = 10; CINE.tx = null; }
   keys[c] = true;
   if (c === "KeyL") { openLog(); return; }
   if (c === "Tab") { ev.preventDefault(); var order = ["rooms", "spells", "traps", "creatures"]; setTab(order[(order.indexOf(tab) + (ev.shiftKey ? 3 : 1)) % 4]); setDock(true); return; }
@@ -6890,14 +7000,28 @@ var SCREENS = {
       '<button class="mbtn" data-act="skirmish">Skirmish<small>One dungeon, your rules</small></button>' +
       '<button class="mbtn" data-act="tutorial">Tutorial<small>Learn the basics step by step</small></button>' +
       '<button class="mbtn" data-act="viewer">Creature viewer<small>Models and animations</small></button>' +
-      '<button class="mbtn" data-act="showcase">Showcase<small>Every room and creature, no enemies</small></button>' +
+      '<button class="mbtn" data-act="showcaseMenu">Showcase<small>All rooms, or watch two AI keepers duel</small></button>' +
       (anySlots() ? '<button class="mbtn" data-act="slots" data-arg="load">Load game<small>' + slotCount() + ' saved</small></button>' : "") +
       '<button class="mbtn" data-act="multiplayer">Multiplayer<small>Versus or co-op with a friend online</small></button>' +
       '<button class="mbtn" data-act="options">Options</button>' +
       '<button class="mbtn" data-act="help">How to play</button></div>' +
       '<p class="menu-foot">' + shardsHtml(meta.shards) + " embershards</p>";
   },
+  showcaseMenu: function () {
+    return '<h2>Showcase</h2><p class="dim-p">Look around a finished dungeon, or sit back and watch.</p><div class="menu-list">' +
+      '<button class="mbtn primary" data-act="showcase">All rooms<small>Every room at Grand size and every creature, no enemies</small></button>' +
+      '<button class="mbtn" data-act="duel">AI duel<small>Two AI keepers play a whole game while you watch, like a film</small></button></div>' +
+      '<div class="sheet-actions"><button class="btn-sec" data-act="main">Back</button></div>';
+  },
+  duelEnd: function (win) {
+    return "<h2>" + (win ? "The ember keeper wins" : "The teal keeper wins") + "</h2><p>" + (win ? "The teal fire is out. The ember keeper rules the deep." : "The ember fire is out. The teal keeper rules the deep.") + "</p>" +
+      statsHtml([["Time", fmtTime(elapsed)], ["Ember creatures at most", !K || KI === 1 ? peakCr : K[1].peakCr], ["Teal creatures at most", K ? (KI === 2 ? peakCr : K[2].peakCr) : 0]]) +
+      '<div class="sheet-actions"><button class="btn-sec" data-act="main">Main menu</button><button class="btn-main" data-act="duel">Watch another</button></div>';
+  },
   pause: function () {
+    if (cfg.duel) return '<h2>Paused</h2><p class="dim-p">AI duel. Two AI keepers play by the same rules as you.</p><div class="menu-list">' +
+      '<button class="mbtn primary" data-act="resume">Resume</button><button class="mbtn" data-act="duel">Watch another duel<small>A new map</small></button>' +
+      '<button class="mbtn" data-act="options">Options</button><button class="mbtn" data-act="main">Leave the duel</button></div>';
     return '<h2>Paused</h2><p class="dim-p">' + (NET.role ? (NET.role === "host" ? "Co-op, you're the host. The game keeps running for your friend." : "Co-op, playing in your friend's dungeon. The game keeps running.") : mode === "campaign" && run ? "Campaign, depth " + run.depth + " of " + RUN_DEPTHS + ": " + cfg.label : "Skirmish") + '</p><div class="menu-list">' +
       '<button class="mbtn primary" data-act="resume">Resume</button>' +
       (freePlay ? '<button class="mbtn" data-act="' + (mode === "campaign" ? "nextdepth" : "nextmap") + '">' + (mode === "campaign" ? "Next depth" : "Next map") + '<small>You already won this one</small></button>' : "") +
@@ -7080,6 +7204,8 @@ var ACTS = {
   mpBack: function () { netClose(); showScreen("multiplayer"); },
   viewer: function () { hideMenu(); vwOpen(); },
   showcase: function () { if (resizeTo(SHOW_W, SHOW_H, "showcase")) return; startShowcase(); },
+  showcaseMenu: function () { showScreen("showcaseMenu"); },
+  duel: function () { if (resizeTo(DEF_W, DEF_H, "duel")) return; startDuel(); },
   options: function () { showScreen("options"); },
   help: function () { openHelp(); },
   resume: function () { hideMenu(); },
@@ -7172,6 +7298,8 @@ function newGame(s, carry) {
   if (altar.tile >= 0) spawnGarrison();
   rivalInit();
   if (cfg.bot && rheart) botStart();
+  BOT1 = null; if (cfg.duel && cfg.bot) { var b2n = BOT; botInit(); BOT1 = BOT; BOT = b2n; } /* the AI duel: keeper 1 gets a bot of its own */
+  setCine(cfg.duel);
   explored.fill(0); toldAltar = false;
   revealAround(heart.tile % W, (heart.tile / W) | 0, 5, explored);
   revealAround(portalTile % W, (portalTile / W) | 0, 1, explored);
@@ -7253,7 +7381,7 @@ function load(d) {
 }
 function save() {
   if (mpGame) { if (mpGame !== "guest" && !gameOver && mode !== "none") writeJSON(MP_KEY, serialize()); return; } /* an online game: the host keeps it apart */
-  if (NET.role || (K && !cfg.bot) || gameOver || mode === "none") return; try { localStorage.setItem(SAVE_KEY, JSON.stringify(serialize())); } catch (e) {} }
+  if (NET.role || (K && !cfg.bot) || cfg.duel || gameOver || mode === "none") return; try { localStorage.setItem(SAVE_KEY, JSON.stringify(serialize())); } catch (e) {} }
 function readSave() { try { var s = localStorage.getItem(SAVE_KEY); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
 
 /* =========================================================
@@ -7722,8 +7850,10 @@ function simStepVS(dt) {
   }
   if (cfg.bot) { useK(2); botTick(dt); }
   useK(1);
+  if (cfg.duel && BOT1) { var b2s = BOT, p2s = rbp; BOT = BOT1; rbp = pbp; try { botTick(dt); } finally { BOT = b2s; rbp = p2s; } } /* keeper 1 is a bot too */
   syncNests();
-  if (K[1].heart.hp <= 0) endGame(false);
+  if (cfg.duel) { if (K[1].heart.hp <= 0 || K[2].heart.hp <= 0) endGame(K[2].heart.hp <= 0); }
+  else if (K[1].heart.hp <= 0) endGame(false);
   else if (cfg.bot) { if (!freePlay && (cfg.opp === "rival" || altar.hp <= 0) && K[2].heart.hp <= 0 && !altarAlive && altarBoom < 0.2) endGame(true); }
   else if (K[2].heart.hp <= 0) endGame(true);
 }
@@ -7748,6 +7878,17 @@ function frame(now) {
     NET.inSim = false;
     updateParts(rdt); updateBeams(rdt); updateFloats(rdt);
   } else updateFloats(0);
+  /* the duel shows what either keeper has seen: the drawing below uses the union of both keepers' fog, put back at the end of the frame */
+  var exSv = null, visSv = null;
+  if (cfg.duel && K && KI === 1 && cfg.fog) {
+    exSv = explored; visSv = vis; var e1 = K[2].explored, v1 = K[2].vis;
+    if (!duelEx || duelEx.length !== N) { duelEx = new Uint8Array(N); duelVis = new Uint8Array(N); }
+    var fogCh = false;
+    for (var fi = 0; fi < N; fi++) { var ue = explored[fi] | e1[fi]; if (ue !== duelEx[fi]) { duelEx[fi] = ue; fogCh = true; } duelVis[fi] = vis[fi] | v1[fi]; }
+    if (fogCh) wallDirty = floorDirty = decorDirty = true;
+    explored = duelEx; vis = duelVis;
+  }
+  cineTick(rdt);
   if (mapDirty) { recount(); floorDirty = wallDirty = decorDirty = true; mapDirty = false; }
   if (wallDirty) { rebuildWalls(); wallDirty = false; }
   if (floorDirty) { rebuildFloors(); floorDirty = false; decorDirty = true; }
@@ -7761,6 +7902,7 @@ function frame(now) {
   gfxRender(rdt);
   hudT -= rdt; if (hudT <= 0) { hudT = 0.25; updateHud(); updateCards(); }
   mmT -= rdt; if (mmT <= 0) { mmT = 0.4; drawMinimap(); }
+  if (exSv) { explored = exSv; vis = visSv; }
   saveT -= rdt; if (saveT <= 0) { saveT = 15; save(); }
   if (firstFrame) { firstFrame = false; loadingEl.hidden = true; }
   requestAnimationFrame(frame);
@@ -7777,6 +7919,7 @@ function boot(data) {
   if (!resumed) showScreen("main");
   var auto = ""; try { auto = sessionStorage.getItem(AUTO_KEY) || ""; sessionStorage.removeItem(AUTO_KEY); } catch (e) {}
   if (auto === "showcase") startShowcase();
+  else if (auto === "duel") startDuel();
   else if (auto === "skirmish") startSkirmish();
   else if (auto === "newrun") startRun();
   else if (auto === "tutorial") ACTS.tutorial();
@@ -7790,7 +7933,7 @@ function boot(data) {
   last = performance.now();
   requestAnimationFrame(frame);
 }
-window.__ed = { goldNear: function (who) { /* gold and gem tiles within 12 tiles of a fire: who 1 = player, 2 = rival */
+window.__ed = { duel: function (terr) { startDuel(terr); return cfg.terrain; }, goldNear: function (who) { /* gold and gem tiles within 12 tiles of a fire: who 1 = player, 2 = rival */
     var f = who === 2 ? (K ? K[2].heart : rheart) : (K ? K[1].heart : heart); if (!f) return null; var g = 0, gm = 0, fx = f.tile % W, fy = (f.tile / W) | 0;
     for (var n = 0; n < N; n++) { var x = n % W, y = (n / W) | 0; if (Math.max(Math.abs(x - fx), Math.abs(y - fy)) > 12) continue; if (tiles[n] === T_GOLD) g++; else if (tiles[n] === T_GEM) gm++; }
     return { gold: g, gems: gm };
