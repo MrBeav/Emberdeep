@@ -2,7 +2,7 @@
 
 A 3D dungeon-building and management game for the browser. You are a dungeon keeper: dig out the rock, claim it with ember, build rooms, attract creatures and fight off the heroes who come to put your fire out. Everything in it is original: the creatures, heroes, names and art. It plays with mouse and keyboard or touch, and runs on Android phones in Chrome.
 
-**Play:** https://mrbeav.github.io/Emberdeep/ (once GitHub Pages is turned on).
+**Play:** https://mrbeav.github.io/Emberdeep/.
 
 ## Contents
 - [The twist: ember and lanterns](#the-twist-ember-and-lanterns)
