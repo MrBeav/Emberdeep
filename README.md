@@ -149,7 +149,9 @@ Place them from a **Workshop** (2 per Workshop tile, more for Great and Grand Wo
 Creatures in the Library earn research points and unlock things in this order: Ember Lash (120), Prison (170), Training Ground (200), Workshop (260), Mend (300), Rekindle (380), Temple (420), Ember Shrine (500), Graveyard (560), Quicken (650). On maps with lava, Stone Bridge (220) comes second. On maps with water, the Wooden Bridge is free.
 
 ## The rival keeper
-In Skirmish with **Rival keeper** or **Both** as opponents, and on some campaign depths, a computer keeper builds its own dungeon with a teal fire and its own creatures, and sends attacks at you. Put out its fire to win. You can claim its portal to cut off its supply of creatures.
+In Skirmish with **Rival keeper** or **Both** as opponents, and on some campaign depths, a computer keeper builds its own dungeon with a teal fire and its own creatures, and sends attacks at you. Put out its fire to win.
+
+The rival plays by your rules. It starts with the same gold, ember and Scuttlers as you, digs out its fire chamber and corridors, mines gold to pay for every room tile, pays its creatures on payday and researches in its Library. It gets no creatures until its Scuttlers claim a portal, it can only build doors and traps once it has a Workshop, and it only gets rooms its creatures need (a Den and Feastery first, then a Library and Treasury, then each room as it is researched). Once its army is big enough it sounds its War Horn on your dungeon. You can claim its portal to cut off its supply of creatures, and it will try to win the portal back.
 
 ## Campaign
 - 10 depths. Depths 1 to 4 are open caverns, 5 and 6 have water, 7 is a keep surrounded by water, and 8 to 10 are lava fields. Some depths have a rival keeper (3, 5 and 8) or a rival and heroes (6 and 9). Depth 10 is the **Grand Cathedral**.
