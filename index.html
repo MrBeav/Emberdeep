@@ -1200,13 +1200,20 @@ function genMap(s) {
   }
   if (OPP !== "heroes" && !cfg.vs) {
     rfort.fill(0);
-    for (y = RY - 8; y <= RY + 8; y++) for (x = RX - 8; x <= RX + 8; x++) if (tiles[idx(x, y)] !== T_BED) tiles[idx(x, y)] = T_ROCK;
+    var PXr = OPP === "rival" ? RX - 13 : RX + 8, PYr = OPP === "rival" ? RY - 6 : RY - 12;
+    /* the rival's plan (see buildBlueprint): keep clear of the hero fortress, both portals and the edge */
+    rbp = cfg.vs ? null : buildBlueprint(RX, RY, Math.floor(r() * 4294967295), function (x, y) {
+      var n = idx(x, y);
+      if (tiles[n] === T_BED || tiles[n] === T_HWALL || owner[n] === 2 || owner[n] === 1) return false;
+      if (Math.max(Math.abs(x - PXr), Math.abs(y - PYr)) <= 2 || Math.max(Math.abs(x - PX), Math.abs(y - PY)) <= 2) return false;
+      return true;
+    });
+    if (rbp) { for (var bk in rbp) { var bn = +bk; if (tiles[bn] !== T_BED) tiles[bn] = T_ROCK; owner[bn] = 0; } }
+    else for (y = RY - 8; y <= RY + 8; y++) for (x = RX - 8; x <= RX + 8; x++) if (tiles[idx(x, y)] !== T_BED) tiles[idx(x, y)] = T_ROCK;
     var RB = cfg.vs ? 2 : 1; /* versus: the second keeper starts like the first, on 5x5 floor with no fortified ring */
     for (y = RY - RB; y <= RY + RB; y++) for (x = RX - RB; x <= RX + RB; x++) { tiles[idx(x, y)] = T_FLOOR; owner[idx(x, y)] = 3; }
-    rbp = cfg.vs ? null : buildBlueprint(RX, RY, OPP === "rival" ? "N" : "E");
-    for (var bk in rbp) { var bq2 = rbp[bk]; if (bq2.ring === 2 && bq2.k === "W") { fort[+bk] = 1; rfort[+bk] = 1; } }
+    for (bk in rbp) { var bq2 = rbp[bk]; if (bq2.core && bq2.k === "W") { fort[+bk] = 1; rfort[+bk] = 1; } }
     struct[idx(RX, RY)] = S_RHEART;
-    var PXr = OPP === "rival" ? RX - 13 : RX + 8, PYr = OPP === "rival" ? RY - 6 : RY - 12;
     for (y = PYr - 1; y <= PYr + 1; y++) for (x = PXr - 1; x <= PXr + 1; x++) { tiles[idx(x, y)] = T_FLOOR; owner[idx(x, y)] = 0; }
     struct[idx(PXr, PYr)] = S_RPORTAL;
   }
@@ -4390,29 +4397,162 @@ function heroThink(e) {
 }
 
 
-/* Rival keep blueprint: 17x17, gate on the far side, two ring corridors with doors on opposite sides. */
+/* Rival keep blueprint, laid out the way a keeper would dig it: a walled 5x5 fire chamber with a door on each side, corridors
+   running out from the doors, and rooms 3 to 5 tiles a side set along the corridors, each with one way in and a wall of rock
+   between neighbours. Entries: k "H" the fire, "F" floor (r is the room type, 0 for corridor and doorway), "D" a door spot,
+   "W" a wall to fortify. core marks the chamber walls (fortified at the start), gate the corridor end facing the rest of the
+   map, and order the build stage: the chamber and gate corridor first, then the other corridors, then one room per stage.
+   ok(x, y) says whether a tile may be used (not the hero fortress, the portals or anyone else's ground). */
 var rbp = null, rfort = rfortA;
-function buildBlueprint(cx, cy, gateSide) {
-  var m = {}, L, x, y;
-  function room(lx, ly) {
-    var ring = Math.max(Math.abs(lx - 8), Math.abs(ly - 8));
-    if (ring <= 1) return R_TREAS;
-    if (ring <= 4) return (lx >= 11 && ly >= 7 && ly <= 9) ? R_TREAS : R_LAIR;
-    if (ly <= 2 || ly >= 14) return R_TRAIN;
-    return lx <= 2 ? R_HATCH : R_HATCH;
+var RV_ROOMS = [R_LAIR, R_HATCH, R_TREAS, R_TRAIN, R_LAIR, R_LIB, R_WORK, R_HATCH, R_PRISON, R_TRAIN, R_SHRINE, R_GRAVE, R_TEMPLE, R_LAIR, R_TREAS, R_LIB];
+var RV_REACH = 13;
+function buildBlueprint(cx, cy, seedN, ok) {
+  var rnd = mulberry(seedN >>> 0), m = {}, x, y, d;
+  var DS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  function inBox(x, y) { return x >= 2 && y >= 2 && x <= W - 3 && y <= H - 3 && Math.abs(x - cx) <= RV_REACH && Math.abs(y - cy) <= RV_REACH && ok(x, y); }
+  function at(x, y) { return m[y * W + x]; }
+  function isFloor(o) { return o && o.k !== "W"; }
+  function put(x, y, o) { m[y * W + x] = o; }
+  /* the fire chamber */
+  for (y = -3; y <= 3; y++) for (x = -3; x <= 3; x++) {
+    var ring = Math.max(Math.abs(x), Math.abs(y));
+    put(cx + x, cy + y, ring === 3 ? { k: "W", core: 1, order: 0 } : { k: x || y ? "F" : "H", r: 0, order: 0 });
   }
-  for (y = 0; y <= 16; y++) for (x = 0; x <= 16; x++) {
-    var ring = Math.max(Math.abs(x - 8), Math.abs(y - 8)), k;
-    if (ring === 8 || ring === 5 || ring === 2) k = "W"; else k = "F";
-    if (x === 8 && y === 8) k = "H";
-    if (x === 8 && y === 0) k = "D";
-    if (x === 8 && y === 13) k = "D";
-    if (x === 8 && y === 6) k = "D";
-    var gx, gy;
-    if (gateSide === "E") { gx = cx + (8 - y); gy = cy + (x - 8); } else { gx = cx + (x - 8); gy = cy + (y - 8); }
-    m[gy * W + gx] = { k: k, r: k === "F" ? room(x, y) : 0, ring: ring, order: (ring <= 1 ? 0 : ring <= 4 ? 1 : 2) };
+  /* the gate faces the middle of the map */
+  var mx = W / 2 - cx, my = H / 2 - cy, gateD = 0, bestDot = -1e9;
+  DS.forEach(function (v, i) { var dt = v[0] * mx + v[1] * my + rnd() * 0.01; if (dt > bestDot) { bestDot = dt; gateD = i; } });
+  var spines = [];
+  for (d = 0; d < 4; d++) {
+    var v = DS[d], len = 0, cells = [];
+    for (var t = 4; t <= RV_REACH; t++) {
+      var sx = cx + v[0] * t, sy = cy + v[1] * t;
+      if (!inBox(sx, sy)) break;
+      cells.push([sx, sy]); len++;
+    }
+    /* side corridors stop a little short, at random, so the outline is not a perfect cross */
+    if (d !== gateD && len > 5) { var cut = Math.floor(rnd() * 3); cells.length -= cut; len -= cut; }
+    var door = [cx + v[0] * 3, cy + v[1] * 3];
+    if (len < 3) continue;
+    put(door[0], door[1], { k: "D", r: 0, order: d === gateD ? 0 : 1 });
+    cells.forEach(function (c, ci) { put(c[0], c[1], { k: ci === cells.length - 1 && d === gateD ? "D" : "F", r: 0, order: d === gateD ? 0 : 1, gate: ci === cells.length - 1 && d === gateD ? 1 : 0 }); });
+    spines.push({ d: d, v: v, cells: cells });
   }
+  /* branch corridors: each side corridor turns both ways at its end, so the keep spreads out and corridors can meet in loops */
+  spines.slice().forEach(function (sp) {
+    if (sp.d === gateD || sp.cells.length < 4) return;
+    var end = sp.cells[sp.cells.length - 1], px = -sp.v[1], py = sp.v[0];
+    [-1, 1].forEach(function (side) {
+      var cells = [], bv = [px * side, py * side];
+      for (var t2 = 1; t2 <= 8; t2++) {
+        var nx = end[0] + bv[0] * t2, ny = end[1] + bv[1] * t2, o = at(nx, ny);
+        if (o || !inBox(nx, ny)) break;
+        if (t2 > 1 && (isFloor(at(nx + sp.v[0], ny + sp.v[1])) || isFloor(at(nx - sp.v[0], ny - sp.v[1])))) break;
+        cells.push([nx, ny]);
+      }
+      if (cells.length < 3) return;
+      cells.forEach(function (c) { put(c[0], c[1], { k: "F", r: 0, order: 1 }); });
+      spines.push({ d: -1, v: bv, cells: cells });
+    });
+  });
+  /* rooms along both sides of each corridor */
+  var rooms = [];
+  function fits(rx0, ry0, rw, rh) {
+    for (var yy = ry0 - 1; yy <= ry0 + rh; yy++) for (var xx = rx0 - 1; xx <= rx0 + rw; xx++) {
+      var inner = xx >= rx0 && xx < rx0 + rw && yy >= ry0 && yy < ry0 + rh;
+      if (inner) { if (!inBox(xx, yy) || at(xx, yy)) return false; }
+      else if (isFloor(at(xx, yy))) return false;
+    }
+    return true;
+  }
+  spines.forEach(function (sp) {
+    var v = sp.v, px = -v[1], py = v[0];
+    [-1, 1].forEach(function (side) {
+      var i = rnd() < 0.5 ? 0 : 1;
+      while (i < sp.cells.length - 1) {
+        var placed = false;
+        for (var tries = 0; tries < 6 && !placed; tries++) {
+          var along = 3 + Math.floor(rnd() * 3), deep = 3 + Math.floor(rnd() * 3);
+          if (i + along > sp.cells.length) along = sp.cells.length - i;
+          if (along < 3) break;
+          /* room cells: along the corridor from cell i, and out from it past a one-tile wall */
+          var c0 = sp.cells[i], c1 = sp.cells[i + along - 1];
+          var ax0 = Math.min(c0[0], c1[0]), ay0 = Math.min(c0[1], c1[1]), ax1 = Math.max(c0[0], c1[0]), ay1 = Math.max(c0[1], c1[1]);
+          var ox = px * side, oy = py * side, rx0, ry0, rw, rh;
+          if (ox) { rw = deep; rh = ay1 - ay0 + 1; rx0 = ox > 0 ? ax0 + 2 : ax0 - 1 - deep; ry0 = ay0; }
+          else { rh = deep; rw = ax1 - ax0 + 1; ry0 = oy > 0 ? ay0 + 2 : ay0 - 1 - deep; rx0 = ax0; }
+          if (!fits(rx0, ry0, rw, rh)) continue;
+          var mid = sp.cells[i + Math.floor(along / 2)], dx2 = mid[0] + ox, dy2 = mid[1] + oy;
+          if (at(dx2, dy2) || !inBox(dx2, dy2)) continue;
+          var R = { x0: rx0, y0: ry0, w: rw, h: rh, door: [dx2, dy2], dist: Math.hypot(rx0 + rw / 2 - cx, ry0 + rh / 2 - cy) };
+          rooms.push(R);
+          for (var yy = ry0; yy < ry0 + rh; yy++) for (var xx = rx0; xx < rx0 + rw; xx++) put(xx, yy, { k: "F", r: -1, order: 99, room: R });
+          put(dx2, dy2, { k: "F", r: 0, order: 99, room: R });
+          placed = true; i += along + 1;
+        }
+        if (!placed) i++;
+      }
+    });
+  });
+  /* a room straight ahead at the end of each corridor, past one tile of wall */
+  spines.forEach(function (sp) {
+    if (sp.d === gateD) return;
+    var end = sp.cells[sp.cells.length - 1], v = sp.v, dx3 = end[0] + v[0], dy3 = end[1] + v[1];
+    if (at(dx3, dy3) || !inBox(dx3, dy3)) return;
+    for (var tries = 0; tries < 8; tries++) {
+      var deep = 3 + Math.floor(rnd() * 3), wide = 3 + Math.floor(rnd() * 3), off = Math.floor(rnd() * wide), rx0, ry0, rw, rh;
+      if (v[0]) { rw = deep; rh = wide; rx0 = v[0] > 0 ? end[0] + 2 : end[0] - 1 - deep; ry0 = end[1] - off; }
+      else { rh = deep; rw = wide; ry0 = v[1] > 0 ? end[1] + 2 : end[1] - 1 - deep; rx0 = end[0] - off; }
+      if (!fits(rx0, ry0, rw, rh)) continue;
+      var R = { x0: rx0, y0: ry0, w: rw, h: rh, dist: Math.hypot(rx0 + rw / 2 - cx, ry0 + rh / 2 - cy) };
+      rooms.push(R);
+      for (var yy = ry0; yy < ry0 + rh; yy++) for (var xx = rx0; xx < rx0 + rw; xx++) put(xx, yy, { k: "F", r: -1, order: 99, room: R });
+      put(dx3, dy3, { k: "F", r: 0, order: 99, room: R });
+      break;
+    }
+  });
+  /* room types: nearest the fire first, in the order a keeper needs them */
+  rooms.sort(function (a, b) { return a.dist - b.dist; });
+  rooms.forEach(function (R, ri) { R.r = RV_ROOMS[ri % RV_ROOMS.length]; R.order = 2 + ri; });
+  for (var k in m) { var o = m[k]; if (o.room) { if (o.r === -1) o.r = o.room.r; o.order = o.room.order; delete o.room; } }
+  /* trim dead ends: corridor that leads to no room goes back to rock, and a chamber door with nothing behind it becomes wall */
+  for (var pass = 0; pass < 40; pass++) {
+    var cut = 0;
+    for (k in m) {
+      var o2 = m[k]; if (!isFloor(o2) || o2.k === "H" || o2.r > 0 || o2.gate) continue;
+      var kx = k % W, ky = (k / W) | 0, nb = 0;
+      if (Math.max(Math.abs(kx - cx), Math.abs(ky - cy)) <= 2) continue;
+      for (d = 0; d < 4; d++) if (isFloor(at(kx + DS[d][0], ky + DS[d][1]))) nb++;
+      if (nb <= 1) { if (o2.k === "D" && Math.max(Math.abs(kx - cx), Math.abs(ky - cy)) === 3) m[k] = { k: "W", core: 1, order: 0 }; else delete m[k]; cut++; }
+    }
+    if (!cut) break;
+  }
+  /* walls: every unplanned tile touching a floor tile */
+  var walls = [];
+  for (k in m) {
+    if (!isFloor(m[k])) continue;
+    var fx = k % W, fy = (k / W) | 0;
+    for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) {
+      var wx = fx + dx, wy = fy + dy;
+      if (wx < 1 || wy < 1 || wx > W - 2 || wy > H - 2 || at(wx, wy) || !ok(wx, wy)) continue;
+      walls.push([wx, wy, m[k].order]);
+    }
+  }
+  walls.forEach(function (w) { var o = at(w[0], w[1]); if (!o) put(w[0], w[1], { k: "W", order: w[2] }); else if (o.k === "W" && w[2] < o.order) o.order = w[2]; });
   return m;
+}
+/* Save and restore the blueprint, so a continued game keeps the same plan. */
+function packBp() { if (!rbp) return null; var a = []; for (var k in rbp) { var o = rbp[k]; a.push([+k, "HFDW".indexOf(o.k), o.r || 0, o.order || 0, (o.core ? 1 : 0) | (o.gate ? 2 : 0)]); } return a; }
+function unpackBp(a) { if (!a || !a.length) return null; var m = {}; a.forEach(function (e) { m[e[0]] = { k: "HFDW".charAt(e[1]), r: e[2], order: e[3], core: e[4] & 1, gate: (e[4] & 2) >> 1 }; }); return m; }
+/* At run time (an old save with no plan) the plan avoids ground that is already someone else's. */
+function rivalBpLive() {
+  var hx = rheart.tile % W, hy = (rheart.tile / W) | 0;
+  return buildBlueprint(hx, hy, rheart.tile * 7919 + 17, function (x, y) {
+    var n = y * W + x;
+    if (tiles[n] === T_BED || tiles[n] === T_HWALL || owner[n] === 1 || owner[n] === 2) return false;
+    if (struct[n] && struct[n] !== S_RHEART) return false;
+    if (rportalTile >= 0 && Math.max(Math.abs(x - rportalTile % W), Math.abs(y - ((rportalTile / W) | 0))) <= 2) return false;
+    return true;
+  });
 }
 /* ---------- Rival keeper ---------- */
 var rivalRingMat = new THREE.MeshBasicMaterial({ color: 0x3ad6c8, transparent: true, opacity: 0.75, depthWrite: false });
@@ -4438,14 +4578,17 @@ function rivalInit() {
 }
 function rivalCount(side, raid) { var c = 0; for (var i = 0; i < ents.length; i++) { var e = ents[i]; if (!e.dead && e.side === side && (raid === undefined || !!e.raid === raid)) c++; } return c; }
 function rivalPlan() {
-  if (!rbp) rbp = buildBlueprint(rheart.tile % W, (rheart.tile / W) | 0, cfg.opp === "rival" ? "N" : "E");
-  var n, k, b, terr = 0, gate = -1;
+  if (!rbp) rbp = rivalBpLive();
+  if (rv.stage === undefined) rv.stage = 1;
+  var n, k, b, terr = 0, gate = -1, pend = 0, unbuilt = 0;
   for (n = 0; n < N; n++) if (owner[n] === 3 && tiles[n] === T_FLOOR) terr++;
   for (k in rbp) {
     n = +k; b = rbp[k];
-    if ((b.k === "F" || b.k === "D") && (tiles[n] === T_ROCK || tiles[n] === T_GOLD) && !fort[n]) rmark[n] = 1;
-    if (b.k === "D" && b.ring === 8 && tiles[n] === T_FLOOR) gate = n;
-    if (b.k === "F" && owner[n] === 3 && tiles[n] === T_FLOOR && !room[n] && rv.gold >= 300) { room[n] = b.r; rv.gold -= 40; mapDirty = true; }
+    var due = (b.order || 0) <= rv.stage;
+    if (due && (b.k === "F" || b.k === "D") && (tiles[n] === T_ROCK || tiles[n] === T_GOLD) && !fort[n]) { rmark[n] = 1; pend++; }
+    if (due && (b.k === "F" || b.k === "D") && tiles[n] === T_FLOOR && owner[n] !== 3 && !occP[n] && !occH[n]) pend++;
+    if (b.k === "D" && b.gate && tiles[n] === T_FLOOR) gate = n;
+    if (b.k === "F" && b.r > 0 && owner[n] === 3 && tiles[n] === T_FLOOR && !room[n]) { if (rv.gold >= 60) { room[n] = b.r; rv.gold -= 10; mapDirty = true; } else unbuilt++; }
     if (b.k === "D" && owner[n] === 3 && tiles[n] === T_FLOOR && !trap[n] && rv.age > 90 && rv.gold >= 200 && !occP[n] && !occH[n]) {
       trap[n] = 3; doorHp[n] = 420; rv.gold -= 150; rebuildTrapList(); decorDirty = true; burst(tcx(n), 0.4, tcz(n), 8, 0x3ad6c8, 1.5);
     }
@@ -4456,6 +4599,9 @@ function rivalPlan() {
     while ((x0 !== px || y0 !== py) && gd++ < 80) { n = y0 * W + x0; if (!rbp[n] && (tiles[n] === T_ROCK || tiles[n] === T_GOLD) && !fort[n]) rmark[n] = 1; if (y0 !== py && Math.abs(y0 - py) >= Math.abs(x0 - px)) y0 += y0 < py ? 1 : -1; else x0 += x0 < px ? 1 : -1; }
   }
   if (rportalTile >= 0 && owner[rportalTile] !== 3) rv.portalPath = rv.portalPath && rv.age % 60 > 3;
+  /* the next stage (another corridor or room) once this one is dug out and claimed */
+  if (!pend && rv.age > rv.stage * 15) rv.stage++;
+  rv.unbuilt = unbuilt;
   rv.goldT -= 3;
   if (gate >= 0 && rv.goldT <= 0) {
     rv.goldT = 50;
@@ -4481,7 +4627,8 @@ function rivalTick(dt) {
     var free = 0; for (var n = 0; n < N; n++) if (owner[n] === 3 && room[n] === R_LAIR && complete(n) && !bedOwner[n]) free++;
     var rpOk = rportalTile >= 0 && owner[rportalTile] === 3;
     if (rportalTile >= 0 && !rpOk) free = 0;
-    if (free > 0 && rv.gold >= 100 && rivalCount("rcr") < (cfg.rvCap || 12)) {
+    /* rooms come first: with room tiles still to furnish, it keeps enough back to do so */
+    if (free > 0 && rv.gold >= (rv.unbuilt ? 100 + Math.min(200, rv.unbuilt * 10) : 100) && rivalCount("rcr") < (cfg.rvCap || 12)) {
       var pool = ["gnarl", "gnarl", "cinderwisp", "mothwitch", "bonewarden", "bonewarden", "cindermonk"]; if (rv.age > 300) pool.push("gravewight"); if (rv.age > 400) pool.push("ashdrake");
       var c2 = rpOk ? rportalTile : rivalSpot(), e = spawnRival(pool[Math.floor(Math.random() * pool.length)], tcx(c2), tcz(c2), (cfg.rvLvl || 1) + Math.floor(rv.age / 300), "rcr");
       rv.gold -= 100; burst(e.x, 0.6, e.z, 10, 0x3ad6c8, 2); if (rpOk) { e.reg = false; e.think = 0; if (seen(rportalTile)) pulsePortal(rportalFx); }
@@ -6802,7 +6949,7 @@ function serialize() {
     tgold: arr(tgold).map(function (v) { return Math.round(v); }), explored: arr(explored), fort: arr(fort), under: arr(under), trap: arr(trap), doorHp: arr(doorHp).map(function (v) { return Math.round(v); }), digP: arr(digP).map(function (v) { return Math.round(v * 100) / 100; }),
     heartGold: Math.round(heartGold), mana: Math.round(mana), researchIdx: researchIdx, researchPts: researchPts, unlocked: unlocked,
     graves: graves, loose: arr(looseGold).map(function (v) { return Math.round(v); }), waveNo: waveNo, raidT: raidT, payT: payT, portalT: portalT, kills: kills, peakCr: peakCr, elapsed: elapsed,
-    heartHp: heart.hp, altarHp: altar.hp, rally: rally, rv: rv, rheartHp: rheart ? rheart.hp : 0, rmark: arr(rmark), rfort: arr(rfort), cam: { tx: cam.tx, tz: cam.tz, yaw: cam.yawT, dist: cam.distT },
+    heartHp: heart.hp, altarHp: altar.hp, rally: rally, rv: rv, rheartHp: rheart ? rheart.hp : 0, rmark: arr(rmark), rfort: arr(rfort), rbp: packBp(), cam: { tx: cam.tx, tz: cam.tz, yaw: cam.yawT, dist: cam.distT },
     k2: K ? kPack(K[2]) : null, net: mpGame || "",
     ents: ents.filter(function (e) { return !e.dead; }).map(function (e) {
       return { k: e.k || 0, raid: !!e.raid, type: e.type, x: e.x, z: e.z, hp: e.hp, level: e.level, xp: e.xp, carry: e.carry, hunger: e.hunger, tired: e.tired, happy: e.happy, guard: e.guard, held: e.held, leaving: e.leaving, side: e.side, converted: e.converted, ko: e.ko, prison: e.prison, convert: e.convert, koT: e.koT };
@@ -6831,7 +6978,7 @@ function load(d) {
   heart.hp = d.heartHp > 0 ? d.heartHp : heart.maxhp; altar.hp = typeof d.altarHp === "number" ? d.altarHp : altar.maxhp;
   rally = d.rally || null; hintLair = true;
   if (d.rmark) for (n = 0; n < N; n++) rmark[n] = d.rmark[n] || 0;
-  rfort.fill(0); if (d.rfort) for (n = 0; n < N; n++) rfort[n] = d.rfort[n] || 0; rbp = null;
+  rfort.fill(0); if (d.rfort) for (n = 0; n < N; n++) rfort[n] = d.rfort[n] || 0; rbp = unpackBp(d.rbp);
   rv = null; if (rheart) { rv = d.rv || null; if (!rv && !cfg.vs) rivalInit(); rheart.hp = d.rheartHp > 0 ? d.rheartHp : rheart.maxhp; }
   placeStructs();
   (d.ents || []).forEach(function (s) {
@@ -7389,7 +7536,23 @@ function boot(data) {
   last = performance.now();
   requestAnimationFrame(frame);
 }
-window.__ed = { makeUnit: makeUnit, triCount: triCount, creatureModels: function (v) { if (v) { opts.creatures = v; loadCreatureModels(); swapModels(); } return opts.creatures; }, heroModels: function (v) { if (v) { opts.heroes = v; loadHeroModels(); pickHeroModels(); swapModels(); } return opts.heroes; }, loose: function () { var t = 0, c = 0; for (var n = 0; n < N; n++) if (looseGold[n] > 0) { t += looseGold[n]; c++; } return Math.round(t) + " on " + c + " tiles"; }, totalGold: function () { return Math.round(totalGold()); }, rdbg: function () { var a = []; for (var n = 0; n < N; n++) if (rmark[n]) a.push((n % W) + "," + ((n / W) | 0) + ":" + tiles[n] + (fort[n] ? "f" : "")); return { pp: rv && rv.portalPath, marks: a.slice(0, 30), tile441: tiles[3 * W + 44], tile442: tiles[2 * W + 44], own442: owner[2 * W + 44] }; }, rport: function () { return rportalTile >= 0 ? { owner: owner[rportalTile], x: tcx(rportalTile), z: tcz(rportalTile) } : null; }, win: function () { altar.hp = 0; if (rheart) rheart.hp = 0; }, keepPath: function () { var hx = rheart.tile % W, hy = (rheart.tile / W) | 0, gate = (hy - 8) * W + hx; if (cfg.opp !== "rival") gate = hy * W + hx + 8; var g = bfsFrom(gate, function (c) { return adj4(c, rheart.tile); }, 400); var len = 0; while (g >= 0 && bprev[g] >= 0) { len++; g = bprev[g]; } return { gateFloor: tiles[gate] === T_FLOOR, door: trap[gate] === 3, steps: len }; }, abil: function () { return abilUses; }, rv: function () { return rv && { gold: Math.round(rv.gold), terr: rv.terr, atk: Math.round(rv.atkT), hp: Math.round(rheart.hp), x: rheart.x, z: rheart.z, forts: (function () { var a = 0; for (var n = 0; n < N; n++) if (rfort[n]) a++; return a; })(), doors: (function () { var a = 0; for (var n = 0; n < N; n++) if (trap[n] === 3 && owner[n] === 3) a++; return a; })(), lair: (function () { var a = 0, b = 0; for (var n = 0; n < N; n++) if (owner[n] === 3 && room[n] === R_LAIR) { a++; if (complete(n)) b++; } return a + '/' + b; })() }; }, BUILD: BUILD, THREE: THREE, portalFx: function (open) { if (open) { owner[portalTile] = 1; mapDirty = true; } pulsePortal(portalFx); return [tcx(portalTile), tcz(portalTile)]; }, shock: shock, killAltar: function () { altar.hp = 0; }, where: function (k, rx, rz) { if (rx === undefined) { rx = heart.x; rz = heart.z; } if (k === "portal") return [tcx(portalTile), tcz(portalTile)]; if (k === "lava" || k === "water" || k === "gold" || k === "gem") { var tt = { lava: T_LAVA, water: T_WATER, gold: T_GOLD, gem: T_GEM }[k], best = -1, bd = 1e9; for (var n = 0; n < N; n++) if (tiles[n] === tt) { var d = Math.hypot(tcx(n) - rx, tcz(n) - rz); if (d < bd) { bd = d; best = n; } } return best < 0 ? null : [tcx(best), tcz(best)]; } return k === "altar" ? [altar.x, altar.z] : k === "gate" ? [tcx(gateTile), tcz(gateTile)] : [heart.x, heart.z]; }, sc: function () { return Object.keys(SC); },
+window.__ed = { rvBp: function () { var a = packBp(); return a ? a.length + ":" + a.reduce(function (h, e) { return (h * 31 + e[0] * 7 + e[1] * 3 + e[2] + e[3] * 11) % 1000000007; }, 7) : "none"; }, saveNow: function () { save(); }, rvPend: function () { var o = []; for (var k in rbp) { var n = +k, b = rbp[k]; if ((b.order || 0) > rv.stage || (b.k !== "F" && b.k !== "D")) continue; if (tiles[n] === T_ROCK || tiles[n] === T_GOLD || (tiles[n] === T_FLOOR && owner[n] !== 3)) o.push([n % W, (n / W) | 0, tiles[n], owner[n], fort[n], b.k, b.order]); } return { stage: rv.stage, gold: Math.round(rv.gold), pend: o.slice(0, 10), n: o.length }; }, rvMap: function () {
+    /* text map of the rival's area: # rock, % fortified, . claimed floor, , unclaimed floor, + door, H fire, letters rooms, : planned but not dug */
+    if (!rheart) return "no rival";
+    var hx = rheart.tile % W, hy = (rheart.tile / W) | 0, L = "", RL = " TDFLRSPWbsGM";
+    for (var y = Math.max(0, hy - RV_REACH - 1); y <= Math.min(H - 1, hy + RV_REACH + 1); y++) {
+      for (var x = Math.max(0, hx - RV_REACH - 1); x <= Math.min(W - 1, hx + RV_REACH + 1); x++) {
+        var n = y * W + x, t = tiles[n], c;
+        if (n === rheart.tile) c = "H";
+        else if (t === T_FLOOR) c = trap[n] === 3 ? "+" : room[n] ? RL.charAt(room[n]) : owner[n] === 3 ? "." : ",";
+        else if (t === T_ROCK || t === T_GOLD) c = fort[n] ? "%" : rbp && rbp[n] && rbp[n].k !== "W" ? ":" : t === T_GOLD ? "$" : "#";
+        else c = t === T_WATER ? "~" : t === T_LAVA ? "^" : t === T_BED ? "@" : "?";
+        L += c;
+      }
+      L += "\n";
+    }
+    return L;
+  }, makeUnit: makeUnit, triCount: triCount, creatureModels: function (v) { if (v) { opts.creatures = v; loadCreatureModels(); swapModels(); } return opts.creatures; }, heroModels: function (v) { if (v) { opts.heroes = v; loadHeroModels(); pickHeroModels(); swapModels(); } return opts.heroes; }, loose: function () { var t = 0, c = 0; for (var n = 0; n < N; n++) if (looseGold[n] > 0) { t += looseGold[n]; c++; } return Math.round(t) + " on " + c + " tiles"; }, totalGold: function () { return Math.round(totalGold()); }, rdbg: function () { var a = []; for (var n = 0; n < N; n++) if (rmark[n]) a.push((n % W) + "," + ((n / W) | 0) + ":" + tiles[n] + (fort[n] ? "f" : "")); return { pp: rv && rv.portalPath, marks: a.slice(0, 30), tile441: tiles[3 * W + 44], tile442: tiles[2 * W + 44], own442: owner[2 * W + 44] }; }, rport: function () { return rportalTile >= 0 ? { owner: owner[rportalTile], x: tcx(rportalTile), z: tcz(rportalTile) } : null; }, win: function () { altar.hp = 0; if (rheart) rheart.hp = 0; }, keepPath: function () { var hx = rheart.tile % W, hy = (rheart.tile / W) | 0, gate = (hy - 8) * W + hx; if (cfg.opp !== "rival") gate = hy * W + hx + 8; var g = bfsFrom(gate, function (c) { return adj4(c, rheart.tile); }, 400); var len = 0; while (g >= 0 && bprev[g] >= 0) { len++; g = bprev[g]; } return { gateFloor: tiles[gate] === T_FLOOR, door: trap[gate] === 3, steps: len }; }, abil: function () { return abilUses; }, rv: function () { return rv && { gold: Math.round(rv.gold), terr: rv.terr, atk: Math.round(rv.atkT), hp: Math.round(rheart.hp), x: rheart.x, z: rheart.z, forts: (function () { var a = 0; for (var n = 0; n < N; n++) if (rfort[n]) a++; return a; })(), doors: (function () { var a = 0; for (var n = 0; n < N; n++) if (trap[n] === 3 && owner[n] === 3) a++; return a; })(), lair: (function () { var a = 0, b = 0; for (var n = 0; n < N; n++) if (owner[n] === 3 && room[n] === R_LAIR) { a++; if (complete(n)) b++; } return a + '/' + b; })() }; }, BUILD: BUILD, THREE: THREE, portalFx: function (open) { if (open) { owner[portalTile] = 1; mapDirty = true; } pulsePortal(portalFx); return [tcx(portalTile), tcz(portalTile)]; }, shock: shock, killAltar: function () { altar.hp = 0; }, where: function (k, rx, rz) { if (rx === undefined) { rx = heart.x; rz = heart.z; } if (k === "portal") return [tcx(portalTile), tcz(portalTile)]; if (k === "lava" || k === "water" || k === "gold" || k === "gem") { var tt = { lava: T_LAVA, water: T_WATER, gold: T_GOLD, gem: T_GEM }[k], best = -1, bd = 1e9; for (var n = 0; n < N; n++) if (tiles[n] === tt) { var d = Math.hypot(tcx(n) - rx, tcz(n) - rz); if (d < bd) { bd = d; best = n; } } return best < 0 ? null : [tcx(best), tcz(best)]; } return k === "altar" ? [altar.x, altar.z] : k === "gate" ? [tcx(gateTile), tcz(gateTile)] : [heart.x, heart.z]; }, sc: function () { return Object.keys(SC); },
   rooms: function () { return compTiles.filter(function (l) { return l.length && room[l[0]]; }).map(function (l) { var x = 0, z = 0; l.forEach(function (t) { x += tcx(t); z += tcz(t); }); return { r: room[l[0]], name: ROOMS[room[l[0]]].name, tiles: l.length, tier: roomTier(l[0]), x: x / l.length, z: z / l.length }; }); },
   gfx: function (q) { if (q) { opts.quality = q; saveOpts(); applyOpts(); } var ri = renderer.info.render; return { quality: opts.quality, ultra: GFX.ultra, post: !!GFX.composer, calls: ri.calls, tris: ri.triangles, programs: renderer.info.programs.length }; }, nests: function () { return Object.keys(nests).length; }, buildNest: buildNest,
   run: function (sec) { var steps = Math.round(sec / 0.05); for (var i = 0; i < steps && !gameOver; i++) simStep(0.05); },

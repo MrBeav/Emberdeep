@@ -47,6 +47,19 @@ These notes hand the project over from a long claude.ai chat, so a new session c
 - **Units:**
   - Update logic: `updateImp`, `updateCreature`, `updateHero`, `updateRImp` and `updateRCr` (the rival keeper is owner 3, with sides `rimp` and `rcr`).
   - `rivalTick` runs the rival keeper.
+  - **The rival's base plan** (`buildBlueprint`, rewritten December 2026 from the owner's example layouts) works like a keeper digging a dungeon:
+    - A walled 5x5 fire chamber. Its walls are fortified from the start (`core`), and it has a door on each side.
+    - Corridors run out from the doors. The one facing the middle of the map ends in the gate (`gate`), which the portal and gold tunnels start from. Side corridors turn both ways at their ends.
+    - Rooms 3 to 5 tiles a side sit along both sides of each corridor and at corridor ends. Each has one doorway and rock between neighbours.
+    - Dead-end corridors are trimmed. Every tile next to the plan's floor becomes a wall for the rival's Scuttlers to fortify.
+    - Room types go nearest the fire first, in `RV_ROOMS` order. The plan reaches `RV_REACH` (13) tiles from the fire.
+    - `ok(x, y)` keeps the plan off the hero fortress, the portals and other keepers' ground. Map generation clears the plan's tiles to rock.
+    - Entries: `k` is "H", "F", "D" or "W"; `r` is the room type; `order` is the build stage.
+  - **Building it:** `rivalPlan` marks digging only up to `rv.stage`. The chamber and gate corridor come first, then the side corridors, then one room per stage. The stage moves on once everything due is dug and claimed.
+    - Room tiles are furnished at 10 gold each.
+    - While any room tile is unfurnished (`rv.unbuilt`), new rival creatures wait for more gold.
+  - **Saving:** the plan is saved with the game (`packBp`/`unpackBp`, `rbp` in the save). An old save without one gets a new plan around the current map (`rivalBpLive`).
+  - **Debug hooks:** `__ed.rvMap()` prints a text map of the rival's area, `__ed.rvPend()` lists the plan tiles still due, and `__ed.rvBp()` gives a hash of the plan.
   - `teamOf` returns P, H or R.
 - **Atmosphere:** `torchPool` (8 PointLights), `glowPool`, `ambientTick`, `voice`, `camShake`.
 - **Debug hooks:** `window.__ed`, including `rich`, `unlockAll`, `setRaid`, `run(n)`, `heart`, `spawn(type, x, z)`, `ents`, `focus`, `buildRect`, `markRect`, `paint`, `makeUnit`, `triCount`, `BUILD`.
