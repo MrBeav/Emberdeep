@@ -1808,15 +1808,15 @@ var CHAR_FILES = {
    s = the same metres-to-world scale the built-in BUILD model uses, sh = its shadow size.
    Clips: walk, attack, work (training), lie (sleep and knocked out: the end of Death), special (ABIL move).
    Options > Creature models > Classic switches back to the built-in BUILD models. */
-var CREATURE_FILES = {
-  scuttler: { file: "GoblinMinerRig", s: 1, sh: 0.5, walk: "Walk", special: null, dig: "Mine", claim: "Claim", fortify: "Fortify", carry: [0, 0.3, -0.17], lit: [1.35, 0x3a3228] }, /* the owner's goblin miner: 5.5k triangles, rigged and animated by tools/rig/goblin_rig.py */
-  gnarl: { file: "Gnarl", s: 0.36, sh: 0.85, walk: "Walk", special: "GroundSlam" },
-  cinderwisp: { file: "Cinderwisp", s: 0.46, sh: 0.45, walk: "Move", special: "FireBurst" },
-  mothwitch: { file: "Mothwitch", s: 0.44, sh: 0.55, walk: "Walk", special: "SleepDust" },
-  gravewight: { file: "Gravewight", s: 0.4, sh: 0.55, walk: "Move", special: "SoulDrain" },
-  cindermonk: { file: "Cindermonk", s: 0.42, sh: 0.5, walk: "Walk", special: "Kindle" },
-  bonewarden: { file: "Bonewarden", s: 0.4, sh: 0.6, walk: "Walk", special: "BoneGuard" },
-  ashdrake: { file: "Ashdrake", s: 0.42, sh: 0.9, walk: "Walk", special: "FireBreath" }
+var CREATURE_FILES = { /* the owner's Meshy-rigged models (December 2026), animated by tools/rig/meshy_anim.py: about 6k triangles, one 1024 JPEG */
+  scuttler: { file: "Scuttler_v2", s: 0.396, sh: 0.5, walk: "Walk", special: null, dig: "Mine", claim: "Claim", fortify: "Fortify", carry: [0, 0.27, -0.12], lit: [1.3, 0x302820] },
+  gnarl: { file: "Gnarl_v2", s: 0.458, sh: 0.85, walk: "Walk", special: "GroundSlam", lit: [1.3, 0x302820] },
+  cinderwisp: { file: "Cinderwisp_v2", s: 0.433, sh: 0.45, walk: "Walk", special: "FireBurst", lit: [1.3, 0x302820] },
+  mothwitch: { file: "Mothwitch_v2", s: 0.466, sh: 0.55, walk: "Walk", special: "SleepDust", lit: [1.3, 0x302820] },
+  gravewight: { file: "Gravewight_v2", s: 0.494, sh: 0.55, walk: "Walk", special: "SoulDrain", lit: [1.3, 0x302820] },
+  cindermonk: { file: "Cindermonk_v2", s: 0.469, sh: 0.5, walk: "Walk", special: "Kindle", lit: [1.3, 0x302820] },
+  bonewarden: { file: "Bonewarden_v2", s: 0.467, sh: 0.6, walk: "Walk", special: "BoneGuard", lit: [1.3, 0x302820] },
+  ashdrake: { file: "Ashdrake_v2", s: 0.3, sh: 0.9, walk: "Walk", special: "FireBreath", lit: [1.3, 0x302820] }
 };
 /* Rigged and animated hero models (assets/models/heroes, 3.2k-5.2k triangles, one draw call, made from the owner's hero sheets).
    h = the model's height in metres (scaled to 0.9 like the KayKit heroes). special plays now and then in a fight and when
@@ -6873,7 +6873,15 @@ function vwBuild() {
   VW.obj = g; VW.scene.add(g); g.rotation.y = 0;
   /* frame it: height from the bounding box, ignoring the flat shadow disc */
   g.updateMatrixWorld(true);
-  var box = new THREE.Box3().setFromObject(g), h = Math.max(0.2, box.max.y), w = Math.max(box.max.x - box.min.x, box.max.z - box.min.z, 0.2);
+  var box = new THREE.Box3().setFromObject(g);
+  /* a skinned model's box comes from its unposed data (centimetres in some rigs), so measure its bones instead */
+  var sk = null; g.traverse(function (o) { if (o.isSkinnedMesh && !sk) sk = o.skeleton; });
+  if (sk) {
+    box.makeEmpty(); var v = new THREE.Vector3();
+    sk.bones.forEach(function (b) { box.expandByPoint(b.getWorldPosition(v)); });
+    var pad = (box.max.y - box.min.y) * 0.12; box.expandByScalar(pad); box.min.y = 0;
+  }
+  var h = Math.max(0.2, box.max.y), w = Math.max(box.max.x - box.min.x, box.max.z - box.min.z, 0.2);
   VW.fit = Math.max(h, w * 0.8); VW.cy = h * 0.5; VW.distT = VW.dist = vwFitDist();
   var rs = Math.max(0.35, w * 0.75); VW.ring.scale.set(rs, rs, 0.2 * VW.fit); VW.floor.scale.setScalar(rs * 2);
   if (g.userData.acts && !g.userData.acts[VW.act]) VW.act = "idle";
