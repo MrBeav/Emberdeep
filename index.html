@@ -338,6 +338,32 @@ body.possessing #dock, body.possessing #handTray, body.possessing .objective { d
 .toast { border-left: 3px solid var(--ember); }
 .toast.warn { border-left-color: var(--danger); background: var(--grain), linear-gradient(180deg, #3a1b16, #221210); }
 .toast.good { border-left-color: var(--gold); }
+/* Phase 3: info cards (press and hold) and alerts with a Go button */
+.toast.has-go { display: flex; align-items: center; gap: 10px; pointer-events: auto; }
+.tgo, .lgo { flex: none; min-width: 44px; height: 32px; padding: 0 10px; border-radius: 16px; border: 1px solid var(--rim); background: var(--slab-dk); box-shadow: var(--bevel); color: var(--ember); font: 700 14px/1 var(--font-ui); cursor: pointer; }
+.tgo:active, .lgo:active { background: var(--ember-hot); color: #1a0f0a; }
+.logrow.has-go { grid-template-columns: 52px 1fr auto; align-items: center; cursor: pointer; }
+#infoCard { pointer-events: auto; position: relative; box-sizing: border-box; width: min(360px, calc(100vw - 24px)); padding: 10px 12px 12px; border: 2px solid var(--rim); border-radius: 10px; background: var(--rivets), var(--slab); box-shadow: var(--bevel), var(--drop); font: 500 14px/1.3 var(--font-ui); color: var(--fg); animation: tin .2s ease-out; }
+.ic-head { display: flex; align-items: center; gap: 9px; padding-right: 40px; }
+.ic-chip { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font: 700 15px/1 var(--font-ui); color: #1a0f0a; box-shadow: var(--carve), 0 0 0 2px var(--rim); }
+.ic-name { font: 700 20px/1.05 var(--font-display); color: var(--ember); text-shadow: 0 0 8px rgba(255, 122, 47, .4); }
+.ic-sub { font-size: 12px; color: var(--muted); }
+.ic-x { position: absolute; right: 6px; top: 6px; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--rim); background: var(--slab-dk); box-shadow: var(--bevel); color: var(--fg); font: 400 22px/1 var(--font-ui); cursor: pointer; }
+.ic-bars { display: grid; gap: 5px; margin-top: 8px; }
+.ic-bar { display: grid; grid-template-columns: 50px 1fr 64px; gap: 8px; align-items: center; font-size: 12px; }
+.ic-bar b { font-weight: 600; color: var(--muted); }
+.ic-bar span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.ic-bar .meter { width: auto; height: 8px; }
+.ic-bar .meter.hp i { background: #d9534a; } .ic-bar .meter.xp i { background: #ffd36b; } .ic-bar .meter.md i { background: #8fd06b; }
+.ic-stat { margin-top: 8px; font-weight: 600; }
+.ic-why { margin: 4px 0 0; padding: 0; list-style: none; font-size: 13px; color: var(--muted); }
+.ic-why li.p { color: #b9e39a; } .ic-why li.m { color: #ffb3a6; }
+.ic-nums { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ic-nums b { color: var(--fg); font-weight: 600; }
+.ic-body { margin-top: 6px; } .ic-body .dim { color: var(--muted); }
+.ic-acts { display: flex; gap: 8px; margin-top: 10px; }
+.ic-acts button { flex: 1; height: 40px; border-radius: 8px; border: 1px solid var(--rim); background: var(--slab-dk); box-shadow: var(--bevel); color: var(--fg); font: 700 15px/1 var(--font-ui); cursor: pointer; }
+.ic-acts button[aria-pressed="true"], .ic-acts button:active { background: var(--ember-hot); color: #1a0f0a; }
 #tooltip { border-width: 1px; }
 /* Meters are carved grooves holding a glowing ember bar. */
 .meter, .prog { background: #0c0807; box-shadow: var(--carve); border-radius: 4px; }
@@ -521,6 +547,7 @@ button.choice:hover { border-color: var(--ember); box-shadow: var(--carve), inse
       </div>
     </div>
     <div class="bottom">
+      <div id="infoCard" hidden role="dialog" aria-label="Details"></div>
       <div id="toasts" aria-live="polite"></div>
       <div id="handTray" hidden></div>
       <div id="curTool" hidden><button class="ct-body" id="ctBody" aria-label="Show the cards for this tool"><span class="ct-ico" id="ctIco"></span><span class="ct-name" id="ctName"></span><span class="ct-cost" id="ctCost"></span></button><button class="ct-x" id="ctX" aria-label="Put it away">&times;</button></div>
@@ -554,6 +581,7 @@ button.choice:hover { border-color: var(--ember); box-shadow: var(--carve), inse
           <dl class="keys">
             <dt>Left click, drag</dt><dd>Use the selected tool</dd>
             <dt>Right click</dt><dd>Drop a creature, slap one, or put a spell away</dd>
+            <dt>Hold left click</dt><dd>Details of a creature, hero or room</dd>
             <dt>Right drag, WASD</dt><dd>Move the view</dd>
             <dt>Q, E, middle drag</dt><dd>Rotate</dd>
             <dt>Wheel, Z, X</dt><dd>Zoom</dd>
@@ -570,6 +598,8 @@ button.choice:hover { border-color: var(--ember); box-shadow: var(--carve), inse
             <dt>Tap, drag</dt><dd>Use the selected tool</dd>
             <dt>Hand tool</dt><dd>Tap a creature to lift it, tap your ember floor to drop it. Drag to move the view.</dd>
             <dt>Two fingers</dt><dd>Move the view, pinch to zoom, twist to rotate</dd>
+            <dt>Press and hold</dt><dd>Details of a creature, hero or room (not while a dig, room or trap tool is chosen)</dd>
+            <dt>Go</dt><dd>On a message or a log row: jump to where it happened</dd>
             <dt>Minimap</dt><dd>Tap to jump there</dd>
           </dl>
         </section>
@@ -817,7 +847,7 @@ function updateVision() {
   for (n = 0; n < N; n++) if (vis[n] && !explored[n]) { explored[n] = 1; changed = true; }
   if (changed) {
     wallDirty = floorDirty = decorDirty = true;
-    if (cfg.fog && !toldAltar && altar && explored[altar.tile] && NET.role !== "guest") { toldAltar = true; toast("You've found the heroes' fortress and its Sun Altar.", "good"); }
+    if (cfg.fog && !toldAltar && altar && explored[altar.tile] && NET.role !== "guest") { toldAltar = true; toast("You've found the heroes' fortress and its Sun Altar.", "good", altar.tile); }
   }
 }
 function rebuildTrapList() { trapTiles.length = 0; for (var n = 0; n < N; n++) if (trap[n]) trapTiles.push(n); }
@@ -908,7 +938,7 @@ function recount() {
   for (var ci = 0; ci < compTiles.length; ci++) {
     var lst = compTiles[ci], t0 = lst[0]; if (owner[t0] !== ME) continue;
     var nt = roomTier(t0), old = 0; lst.forEach(function (t) { if (prevTier[t] > old) old = prevTier[t]; });
-    if (tierInit && nt > old && nt >= 1 && NET.role !== "guest") { /* the host sends the guest this message */ var rn = ROOMS[room[t0]].name; toast(old === 0 ? "New " + (nt > 1 ? TIER_NAMES[nt] : "") + rn + " finished (" + lst.length + " tiles)." : "Your " + rn + " has grown into a " + TIER_NAMES[nt].trim() + " " + rn + ".", "good"); }
+    if (tierInit && nt > old && nt >= 1 && NET.role !== "guest") { /* the host sends the guest this message */ var rn = ROOMS[room[t0]].name; toast(old === 0 ? "New " + (nt > 1 ? TIER_NAMES[nt] : "") + rn + " finished (" + lst.length + " tiles)." : "Your " + rn + " has grown into a " + TIER_NAMES[nt].trim() + " " + rn + ".", "good", lst[lst.length >> 1]); }
   }
   prevTier.fill(0); for (ci = 0; ci < compTiles.length; ci++) { var l2 = compTiles[ci]; if (owner[l2[0]] !== ME) continue; var tr = roomTier(l2[0]); l2.forEach(function (t) { prevTier[t] = tr; }); }
   tierInit = true;
@@ -4224,7 +4254,7 @@ function moveAlong(e, dt, sp) {
     if (doorBlocks(e, n)) {
       e.heading = Math.atan2(tcx(n) - e.x, tcz(n) - e.z);
       if (e.cd <= 0) { var du = UT[e.type]; e.cd = du.cd; e.atkAnim = 0.35; snd("door", tcx(n), tcz(n)); doorHp[n] -= du.dmg * lvlMul(e.level); decorDirty = true; burst(tcx(n), 0.6, tcz(n), 3, 0x9aa0a8, 1.4);
-        if (doorHp[n] <= 0) { doorHp[n] = 0; trap[n] = 0; rebuildTrapList(); toast(owner[n] === OTH ? "Your creatures broke down a rival door." : "Enemies smashed through an Iron Door.", owner[n] === OTH ? "good" : "warn"); } }
+        if (doorHp[n] <= 0) { doorHp[n] = 0; trap[n] = 0; rebuildTrapList(); toast(owner[n] === OTH ? "Your creatures broke down a rival door." : "Enemies smashed through an Iron Door.", owner[n] === OTH ? "good" : "warn", n); } }
       return;
     }
     var tx = n % W + 0.5, tz = ((n / W) | 0) + 0.5, dx = tx - e.x, dz = tz - e.z, d = Math.hypot(dx, dz);
@@ -4327,6 +4357,15 @@ function doAttack(e, f) {
   if (u.range > 0) spawnProj(e, f, dmg, u.proj, e.type === "ashdrake" ? 2 : e.type === "fletcher" ? 1 : 0);
   else hit(e, f, dmg);
 }
+/* "your fire is under attack", with a Go button, at most every 25 s per keeper */
+var fireWarnT = [0, -99, -99];
+function fireAlert(f) {
+  if (NET.role === "guest" || cfg.duel) return;
+  var k = !K ? 1 : f === heart ? KI : 3 - KI; if (elapsed - fireWarnT[k] < 25) return; fireWarnT[k] = elapsed;
+  var k0 = KI; if (K && k !== KI) useK(k);
+  toast("Your fire is under attack!", "warn", heart);
+  if (K && KI !== k0) useK(k0);
+}
 function hitK(src, f, dmg) {
   if (!f || f.dead || f.hp <= 0 || f.ko) return;
   if (src && UT[src.type] && UT[src.type].drain && !src.dead) src.hp = Math.min(src.maxhp, src.hp + dmg * UT[src.type].drain);
@@ -4336,7 +4375,7 @@ function hitK(src, f, dmg) {
   if (f.type === "sunblade" && dmg >= 15 && heroMove(f, "DefendStance", 0.9, 6)) f.guardT = Math.max(f.guardT || 0, 2);
   f.hp -= dmg; f.flash = 0.15;
   if (f.struct) snd("thud", f.x, f.z); else snd(src && !src.struct && UT[src.type].range > 0 ? "impact" : "swing", f.x, f.z);
-  if (f.struct) { burst(f.x, 1, f.z, 6, f.kind === "heart" ? 0xff5a2a : 0xffe7a0, 2); if (Math.hypot(f.x - cam.tx, f.z - cam.tz) < 12) camShake = Math.min(0.25, camShake + 0.05); return; }
+  if (f.struct) { burst(f.x, 1, f.z, 6, f.kind === "heart" ? 0xff5a2a : 0xffe7a0, 2); if (Math.hypot(f.x - cam.tx, f.z - cam.tz) < 12) camShake = Math.min(0.25, camShake + 0.05); if (f === heart || (K && f === rheart)) fireAlert(f); return; }
   f.lastHit = elapsed;
   burst(f.x, 0.5, f.z, 3, f.side === "hero" ? 0xcfe4ff : 0xb3362f, 1.4); burst(f.x, 0.6, f.z, 4, 0xfff0c0, 2.6);
   if (dmg >= 18 && Math.hypot(f.x - cam.tx, f.z - cam.tz) < 10) camShake = Math.min(0.22, camShake + dmg * 0.004);
@@ -4615,7 +4654,7 @@ function updateImp(e, dt) {
       if (claimP[c] >= 1) {
         owner[c] = ME; claimP[c] = 0; mapDirty = true; snd("claim", tcx(c), tcz(c)); releaseJob(e); e.st = "idle"; e.think = 0;
         burst(tcx(c), 0.1, tcz(c), 6, 0xff7a2f, 1.8);
-        if (c === portalTile) toast("The portal is yours. Creatures will come once you have a Den.", "good");
+        if (c === portalTile) toast("The portal is yours. Creatures will come once you have a Den.", "good", portalTile);
       }
       break;
     case "fortify":
@@ -4723,7 +4762,7 @@ function moodTick(e, dt, u) {
     if (near && Math.random() < 0.015 && e.st !== "sleep") floater(e.x, 1.2, e.z, "Grr", "#ff9a7a");
   }
   if (e.nearDis) { e.happy -= dt * 0.004; e.moodWhy.push("-Can't stand the " + UT[M.dislikes].name); }
-  if (e.happy < 0.25 && !e.toldSad && !e.leaving) { e.toldSad = true; toast("Your " + u.name + " is very unhappy. " + (e.nearDis ? "It can't stand the " + UT[M.dislikes].name + "." : unmetText(e)) + (roomCount[R_TEMPLE] ? "" : " A Temple would help."), "warn"); }
+  if (e.happy < 0.25 && !e.toldSad && !e.leaving) { e.toldSad = true; toast("Your " + u.name + " is very unhappy. " + (e.nearDis ? "It can't stand the " + UT[M.dislikes].name + "." : unmetText(e)) + (roomCount[R_TEMPLE] ? "" : " A Temple would help."), "warn", e); }
   if (e.happy > 0.5) e.toldSad = false;
 }
 function unmetText(e) { return e.hunger >= 1 ? "It's starving." : e.tired >= 1 ? "It has nowhere to sleep." : "It wants better pay and conditions."; }
@@ -4743,7 +4782,7 @@ function updateCreature(e, dt) {
   if (u.mends) { e.mendT = (e.mendT || 0) - dt; if (e.mendT <= 0) { e.mendT = 2; ents.forEach(function (o) { if (o.side === CR && !o.dead && !o.held && o !== e && o.hp < o.maxhp && Math.hypot(o.x - e.x, o.z - e.z) < 2.5) { o.hp = Math.min(o.maxhp, o.hp + 6 * lvlMul(e.level)); } }); } }
   if (e.happy <= 0 && !e.leaving) {
     e.leaving = true; releaseWork(e); releaseBed(e); e.st = "idle"; e.think = 0;
-    toast("Your " + u.name + " is fed up and leaving the dungeon.", "warn");
+    toast("Your " + u.name + " is fed up and leaving the dungeon.", "warn", e);
   }
   if (e.stunT > 0) { e.stunT -= dt; return; }
   switch (e.st) {
@@ -5471,7 +5510,7 @@ function updateHero(e, dt) {
       if (!heroDiggable(tiles[m])) { e.st = "idle"; e.think = 0; break; }
       e.heading = Math.atan2(tcx(m) - e.x, tcz(m) - e.z);
       digP[m] += dt / (fort[m] ? 16 : 3.2); wallDirty = true;
-      if (fort[m] && !e.toldFort) { e.toldFort = true; if (owner[ti(e)] !== ME || Math.random() < 0.3) toast(e.side === "hero" ? "Heroes are battering at your fortified walls." : "The rival's army is battering at your fortified walls.", "warn"); }
+      if (fort[m] && !e.toldFort) { e.toldFort = true; if (owner[ti(e)] !== ME || Math.random() < 0.3) toast(e.side === "hero" ? "Heroes are battering at your fortified walls." : "The rival's army is battering at your fortified walls.", "warn", m); }
       e.t -= dt; if (e.t <= 0) { e.t = 0.25; e.atkAnim = 0.3; burst(tcx(m), 0.5, tcz(m), 1, 0x8a7a6a, 1.2); }
       e.think -= dt;
       if (e.think <= 0) { e.think = 0.6; var hf = findFoe(e, 4); if (hf) { startFight(e, hf); break; } }
@@ -5490,7 +5529,7 @@ function updateHero(e, dt) {
       if (e.think <= 0) { e.think = 0.6; var df = findFoe(e, 2.5); if (df) { startFight(e, df); break; } }
       if (e.cd <= 0) {
         e.cd = u.cd; e.atkAnim = 0.35; snd("door", tcx(dn), tcz(dn)); doorHp[dn] -= u.dmg * lvlMul(e.level); decorDirty = true; burst(tcx(dn), 0.6, tcz(dn), 3, 0x9aa0a8, 1.4);
-        if (doorHp[dn] <= 0) { doorHp[dn] = 0; trap[dn] = 0; rebuildTrapList(); if (owner[dn] === ME) toast(e.side === "hero" ? "Heroes smashed through an Iron Door." : "The rival army smashed through an Iron Door.", "warn"); e.st = "walk"; }
+        if (doorHp[dn] <= 0) { doorHp[dn] = 0; trap[dn] = 0; rebuildTrapList(); if (owner[dn] === ME) toast(e.side === "hero" ? "Heroes smashed through an Iron Door." : "The rival army smashed through an Iron Door.", "warn", dn); e.st = "walk"; }
       }
       break;
     case "fight": fightUpdate(e, dt); break;
@@ -5600,13 +5639,13 @@ function tryCapture(e) {
   if (owner[ti(e)] !== ME || freeCells() <= 0) return false;
   e.ko = true; e.hp = 1; e.koT = 0; e.st = "ko"; e.path = []; e.target = null; e.guard = -1; e.convert = 0; e.cell = -1; e.prison = -1;
   kills++; snd("ko", e.x, e.z); floater(e.x, 1, e.z, "Knocked out", "#c8ccd4");
-  if (!toldCapture) { toldCapture = true; toast("A hero is down. Your Scuttlers will drag it to the Prison.", "good"); }
+  if (!toldCapture) { toldCapture = true; toast("A hero is down. Your Scuttlers will drag it to the Prison.", "good", e); }
   return true;
 }
 function escapePrison(e) {
   if (e.prison >= 0 && cellOwner[e.prison] === e.id) cellOwner[e.prison] = 0;
   e.prison = -1; e.cell = -1; e.ko = false; e.hp = e.maxhp * 0.3; e.st = "idle"; e.think = 0; e.noCapture = true;
-  toast("A " + UT[e.type].name + " broke out of your Prison.", "warn");
+  toast("A " + UT[e.type].name + " broke out of your Prison.", "warn", e);
 }
 function convertHero(e) {
   if (e.prison >= 0 && cellOwner[e.prison] === e.id) cellOwner[e.prison] = 0;
@@ -5614,7 +5653,7 @@ function convertHero(e) {
   e.hp = e.maxhp * 0.6; e.happy = 0.75; e.hunger = 0.2; e.tired = 0.2; e.st = "idle"; e.think = 0.5;
   markConverted(e);
   burst(e.x, 0.6, e.z, 14, 0xff7a2f, 2);
-  toast("A captured " + UT[e.type].name + " has turned to your side.", "good");
+  toast("A captured " + UT[e.type].name + " has turned to your side.", "good", e);
 }
 function markConverted(e) {
   if (e.bar) scene.remove(e.bar);
@@ -5673,7 +5712,7 @@ function launchRaid() {
   waveNo++; raidWarned = false; raidT = cfg.raidInterval;
   var n = clamp(2 + waveNo + cfg.raidSize, 1, 12), lvl = clamp(1 + Math.floor((waveNo - 1) / 2) + cfg.raidLvl, 1, 10);
   for (var i = 0; i < n; i++) { var ty = PARTY[i % PARTY.length]; if (cfg.partyLantern && i % 2 === 1) ty = "lantern"; pending.push({ type: ty, level: lvl }); }
-  toast("Raid " + waveNo + ": " + n + " heroes march out of the gate.", "warn");
+  toast("Raid " + waveNo + ": " + n + " heroes march out of the gate.", "warn", gateTile);
 }
 function spawnGarrison() {
   var FX = fortX(), pt = symTile(31 + FX, 8);
@@ -5698,7 +5737,7 @@ function attract() {
   var ne = spawnUnit(pick, tcx(portalTile), tcz(portalTile), 1); if (ne) ne.reg = false;
   burst(tcx(portalTile), 0.6, tcz(portalTile), 14, 0xa070ff, 2); pulsePortal(KI === LOCALK ? portalFx : rportalFx);
   snd("portal", tcx(portalTile), tcz(portalTile));
-  toast("A " + UT[pick].name + " has come through the portal.", "good");
+  toast("A " + UT[pick].name + " has come through the portal.", "good", portalTile);
 }
 function payday() {
   var paid = 0, unpaid = 0;
@@ -5743,7 +5782,7 @@ function die(e) {
       ents.forEach(function (h) { if (h.side === "hero" && !h.dead && Math.hypot(h.x - e.x, h.z - e.z) <= 1.8) { h.hp -= 60; h.flash = 0.2; } });
       beam(e.x, e.z, 0xff7a2f, 0.9); burst(e.x, 0.4, e.z, 16, 0xff8a2a, 3);
     }
-    toast("Your " + UT[e.type].name + " has been slain.", "warn");
+    toast("Your " + UT[e.type].name + " has been slain.", "warn", e);
   }
   removeEnt(e);
 }
@@ -5781,7 +5820,7 @@ function simStep(dt) {
   researchTick();
   if (altar.hp > 0) {
     raidT -= dt;
-    if (!raidWarned && raidT <= 20) { raidWarned = true; toast("The hero gate is stirring. A raid is coming.", "warn"); }
+    if (!raidWarned && raidT <= 20) { raidWarned = true; toast("The hero gate is stirring. A raid is coming.", "warn", gateTile); }
     if (raidT <= 0) launchRaid();
     if (pending.length) {
       spawnCd -= dt;
@@ -5794,7 +5833,7 @@ function simStep(dt) {
   }
   if (countSide(IMP) === 0) {
     impRescueT += dt;
-    if (impRescueT > 20) { impRescueT = 0; spawnUnit("scuttler", heart.x, heart.z + 1, 1); toast("A Scuttler crawls out of the dungeon fire."); }
+    if (impRescueT > 20) { impRescueT = 0; spawnUnit("scuttler", heart.x, heart.z + 1, 1); toast("A Scuttler crawls out of the dungeon fire.", "", heart); }
   } else impRescueT = 0;
   payT -= dt; if (payT <= 0) { payT = 150; payday(); }
   portalT -= dt; if (portalT <= 0) { portalT = 26 * cfg.portalMul; attract(); }
@@ -6214,22 +6253,38 @@ function updateTray() {
 }
 var lastToast = "", lastToastT = 0;
 var msgLog = [], logUnread = 0;
-function toast(msg, kind) {
+function toast(msg, kind, at) {
   var now = performance.now();
   if (msg === lastToast && now - lastToastT < 1500) return;
-  msgLog.push({ t: elapsed, msg: msg, kind: kind || "" }); if (msgLog.length > 80) msgLog.shift();
+  at = toastAt(at);
+  msgLog.push({ t: elapsed, msg: msg, kind: kind || "", at: at }); if (msgLog.length > 80) msgLog.shift();
   var lo = document.getElementById("logOv");
   if (lo && !lo.hidden) renderLog(); else { logUnread++; var bd = document.getElementById("logBadge"); if (bd) { bd.textContent = logUnread > 9 ? "9+" : logUnread; bd.hidden = false; } }
   lastToast = msg; lastToastT = now;
-  var el = document.createElement("div"); el.className = "toast" + (kind ? " " + kind : ""); el.textContent = msg;
+  var el = document.createElement("div"); el.className = "toast" + (kind ? " " + kind : "");
+  if (at && !cfg.duel) { /* a place to go: the Go button moves the view there */
+    el.classList.add("has-go"); var sp = document.createElement("span"); sp.textContent = msg; el.appendChild(sp);
+    var gb = document.createElement("button"); gb.className = "tgo"; gb.type = "button"; gb.textContent = "Go"; gb.setAttribute("aria-label", "Go there");
+    gb.addEventListener("click", function (ev) { ev.stopPropagation(); goTo(at); el.classList.add("out"); setTimeout(function () { el.remove(); }, 300); });
+    el.appendChild(gb);
+  } else el.textContent = msg;
   toastsEl.appendChild(el);
   while (toastsEl.children.length > 3) toastsEl.removeChild(toastsEl.firstChild);
-  setTimeout(function () { el.classList.add("out"); setTimeout(function () { el.remove(); }, 450); }, kind === "warn" ? 4500 : 3200);
+  setTimeout(function () { el.classList.add("out"); setTimeout(function () { el.remove(); }, 450); }, at ? 6500 : kind === "warn" ? 4500 : 3200);
 }
+/* where a message happened: [x, z] in world units, a unit or a tile number */
+function toastAt(at) {
+  if (at == null || at === false) return null;
+  if (typeof at === "number") return at >= 0 && at < W * H ? [tcx(at), tcz(at)] : null;
+  if (at.length === 2) return [Math.round(at[0] * 10) / 10, Math.round(at[1] * 10) / 10];
+  if (at.x != null) return [Math.round(at.x * 10) / 10, Math.round(at.z * 10) / 10];
+  return null;
+}
+function goTo(at) { if (!at || possessed) return; snd("click"); infoFollow(null); focusOn(at[0], at[1]); clampCam(); if (cam.distT > 18) cam.distT = 14; }
 function renderLog() {
   var el = document.getElementById("logList"); if (!el) return;
   if (!msgLog.length) { el.innerHTML = '<p style="opacity:.7">Nothing has happened yet. Raids, arrivals, finished rooms and other events will appear here.</p>'; return; }
-  el.innerHTML = msgLog.slice().reverse().map(function (m) { return '<div class="logrow ' + m.kind + '"><time>' + fmtTime(m.t) + '</time><span>' + m.msg.replace(/&/g, "&amp;").replace(/</g, "&lt;") + "</span></div>"; }).join("");
+  el.innerHTML = msgLog.slice().reverse().map(function (m, i) { return '<div class="logrow ' + m.kind + (m.at ? ' has-go" data-i="' + (msgLog.length - 1 - i) : "") + '"><time>' + fmtTime(m.t) + '</time><span>' + m.msg.replace(/&/g, "&amp;").replace(/</g, "&lt;") + "</span>" + (m.at ? '<button class="lgo" type="button" aria-label="Go there">Go</button>' : "") + "</div>"; }).join("");
 }
 function openLog() { renderLog(); logUnread = 0; var bd = document.getElementById("logBadge"); if (bd) bd.hidden = true; document.getElementById("logOv").hidden = false; if (!paused) { togglePause(); logPaused = true; } }
 function closeLog() { document.getElementById("logOv").hidden = true; if (logPaused && paused) togglePause(); logPaused = false; }
@@ -6506,7 +6561,7 @@ cv.addEventListener("pointerdown", function (ev) {
   if (dockOpen && compactUI()) setDock(false);
   if (objBox.classList.contains("open") && compactUI()) setObjOpen(false);
   try { cv.setPointerCapture(ev.pointerId); } catch (e) {}
-  ptrs[ev.pointerId] = { x: ev.clientX, y: ev.clientY, sx: ev.clientX, sy: ev.clientY, moved: false, type: type };
+  ptrs[ev.pointerId] = { x: ev.clientX, y: ev.clientY, sx: ev.clientX, sy: ev.clientY, moved: false, type: type, t0: performance.now() };
   var count = Object.keys(ptrs).length, lp = local(ev);
   if (type === "touch" && count === 2) { endPaint(); drag = null; startGesture(); if (cfg.duel) { CINE.user = 10; CINE.tx = null; } return; }
   if (count > 1) return;
@@ -6522,7 +6577,11 @@ cv.addEventListener("pointerdown", function (ev) {
   if (cfg.duel) { CINE.user = 10; CINE.tx = null; drag = { kind: "tap", g: groundAt(lp[0], lp[1]) }; return; } /* the duel: the viewer only moves the camera */
   if (isPaintTool(tool)) { startPaint(lp); return; }
   drag = { kind: "tap", g: groundAt(lp[0], lp[1]) };
+  /* press and hold without moving: the info card for what's under the finger */
+  var hp = ptrs[ev.pointerId], hd = drag; clearTimeout(holdT);
+  holdT = setTimeout(function () { if (drag === hd && hd.kind === "tap" && !hp.moved && ptrs[ev.pointerId] === hp && Object.keys(ptrs).length === 1) { drag = null; openInfoAt(lp, type); } }, 450);
 });
+var holdT = 0;
 cv.addEventListener("pointermove", function (ev) {
   var lp = local(ev);
   if (ev.pointerType === "mouse") { hoverOn = true; hoverX = lp[0]; hoverY = lp[1]; }
@@ -6533,7 +6592,7 @@ cv.addEventListener("pointermove", function (ev) {
   if (paint.on) { paintTo(lp); return; }
   if (!drag) return;
   if (drag.kind === "rotate") { cam.yaw -= (lp[0] - drag.x) * 0.008; cam.yawT = cam.yaw; drag.x = lp[0]; return; }
-  if ((drag.kind === "tap" || drag.kind === "rmb") && p.moved) drag.kind = drag.kind === "rmb" ? "rpan" : "pan";
+  if ((drag.kind === "tap" || drag.kind === "rmb") && p.moved) { drag.kind = drag.kind === "rmb" ? "rpan" : "pan"; if (INFO.follow) infoFollow(null); }
   if (drag.kind === "pan" || drag.kind === "rpan") panTo(drag.g, lp);
 });
 function onUp(ev) {
@@ -6548,6 +6607,8 @@ function onUp(ev) {
   var lp = local(ev);
   if (possessed && d.kind === "rotate" && p.type === "touch" && !p.moved) { pAttack = true; return; }
   if (cfg.duel) return;
+  clearTimeout(holdT);
+  if (d.kind === "tap" && !p.moved && performance.now() - p.t0 >= 450) { openInfoAt(lp, p.type); return; } /* a held press whose timer was late */
   if (d.kind === "tap") primaryAction(lp, p.type);
   else if (d.kind === "rmb") secondaryAction(lp);
 }
@@ -6650,6 +6711,7 @@ function objTap() {
 $("objectiveBox").addEventListener("click", objTap);
 $("objectiveBox").addEventListener("keydown", function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); objTap(); } });
 $("btnLog").addEventListener("click", openLog); $("logClose").addEventListener("click", closeLog);
+$("logList").addEventListener("click", function (ev) { var r = ev.target.closest ? ev.target.closest(".logrow.has-go") : null; if (!r) return; var m = msgLog[+r.dataset.i]; if (m && m.at) { closeLog(); goTo(m.at); } });
 $("logOv").addEventListener("click", function (ev) { if (ev.target.id === "logOv") closeLog(); });
 
 $("helpClose").addEventListener("click", closeHelp);
@@ -6889,6 +6951,84 @@ function updateHover() {
   if (x + tw > vw - 8) x = hoverX - tw - 12;
   if (y2 + th > vh - 8) y2 = hoverY - th - 12;
   tooltipEl.style.transform = "translate(" + Math.round(x) + "px," + Math.round(y2) + "px)";
+}
+
+/* ---------- info cards: press and hold a creature, hero or tile (UI Phase 3) ---------- */
+var INFO = { e: null, n: -1, follow: null, t: 0, h: "" }, infoEl = $("infoCard");
+function moodName(p) { return p >= 75 ? "Happy" : p >= 45 ? "Content" : p >= 25 ? "Unhappy" : "Furious"; }
+function escH(t) { return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
+function openInfoAt(lp, type) {
+  var e = unitAt(lp, type, false);
+  if (e) return openInfo(e, -1);
+  var n = pickTile(lp[0], lp[1]); if (n >= 0) openInfo(null, n);
+}
+function openInfo(e, n) {
+  INFO.e = e; INFO.n = e ? -1 : n; INFO.h = ""; if (INFO.follow && INFO.follow !== e) INFO.follow = null;
+  if (navigator.vibrate) try { navigator.vibrate(12); } catch (x) {}
+  snd("click");
+  if (dockOpen && compactUI()) setDock(false);
+  if (objBox.classList.contains("open") && compactUI()) setObjOpen(false);
+  renderInfo(); infoEl.hidden = false;
+}
+function closeInfo() { infoEl.hidden = true; INFO.e = null; INFO.n = -1; INFO.follow = null; INFO.h = ""; }
+function infoFollow(e) { INFO.follow = e; INFO.h = ""; if (!infoEl.hidden) renderInfo(); }
+function bar(label, cls, v, max, txt) { var f = max > 0 ? clamp(v / max, 0, 1) : 0; return '<div class="ic-bar"><b>' + label + '</b><span class="meter ' + cls + '"><i style="width:' + (f * 100).toFixed(0) + '%"></i></span><span>' + txt + "</span></div>"; }
+function infoUnitHtml(e) {
+  var U = UT[e.type], mine = !foreign(e) && e.side !== "hero", h = "";
+  h += '<div class="ic-head"><span class="ic-chip" style="background:' + U.col + '">' + U.name.charAt(0) + '</span><div><div class="ic-name">' + U.name + '</div><div class="ic-sub">Level ' + e.level + " · " + (e.side === "hero" ? "Hero" : mine ? (e.side === IMP ? "Your worker" : "Your creature") : "The rival keeper's") + "</div></div></div>";
+  h += '<div class="ic-bars">' + bar("Health", "hp", e.hp, e.maxhp, Math.ceil(Math.max(0, e.hp)) + " / " + e.maxhp);
+  if (e.side !== "hero" && e.xp != null) h += e.level >= 10 ? bar("XP", "xp", 1, 1, "Top level") : bar("XP", "xp", e.xp, 60 * e.level, Math.floor(e.xp) + " / " + 60 * e.level);
+  if (mine && e.side === CR) { var hp2 = Math.round((e.happy || 0) * 100); h += bar("Mood", "md", hp2, 100, moodName(hp2)); }
+  h += '</div><div class="ic-stat">' + escH(statusText(e)) + "</div>";
+  if (mine && e.side === CR && e.moodWhy && e.moodWhy.length) h += '<ul class="ic-why">' + e.moodWhy.map(function (w) { return w[0] === "+" ? '<li class="p">+ ' + escH(w.slice(1)) + "</li>" : w[0] === "-" ? '<li class="m">− ' + escH(w.slice(1)) + "</li>" : "<li>" + escH(w) + "</li>"; }).join("") + "</ul>";
+  var dmg = Math.round(U.dmg * lvlMul(e.level));
+  h += '<div class="ic-nums"><span>Hits <b>' + dmg + "</b></span><span><b>" + (U.range > 0 ? "Ranged" : "Melee") + "</b></span><span>Speed <b>" + U.speed + "</b></span>" + (mine && e.side === CR ? "<span>Wage <b>" + wageOf(e) + "</b> gold</span>" : "") + "</div>";
+  if (mine && !e.ko && !cfg.duel) h += '<div class="ic-acts"><button type="button" data-a="pick">Pick up</button><button type="button" data-a="follow" aria-pressed="' + (INFO.follow === e) + '">Follow</button><button type="button" data-a="poss">Possess</button></div>';
+  else if (!cfg.duel) h += '<div class="ic-acts"><button type="button" data-a="follow" aria-pressed="' + (INFO.follow === e) + '">Follow</button></div>';
+  return h;
+}
+function infoTileHtml(n) {
+  var t = tileText(n), m = /^<b>([^<]*)<\/b>(?:<br>)?([\s\S]*)$/.exec(t), title = m ? m[1] : "Here", rest = m ? m[2] : t;
+  var h = '<div class="ic-head"><div><div class="ic-name">' + title + "</div></div></div>";
+  var r = room[n];
+  if (r === R_TREAS) rest = rest.replace(/ · \d+ \/ \d+ gold here/, "");
+  if (rest) h += '<div class="ic-body">' + rest + "</div>";
+  if (r && !isBr(r) && owner[n] === ME && complete(n)) {
+    var c = roomComp[n], cnt = {}, tot = 0, gold = 0, cap = 0;
+    if (r === R_TREAS) for (var i = 0; i < N; i++) if (roomComp[i] === c && room[i] === r) { gold += tgold[i]; cap += tileStore(i); }
+    ents.forEach(function (o) { if (o.dead || o.held || foreign(o) || o.side === "hero") return; var k = ti(o); if (room[k] === r && roomComp[k] === c) { cnt[o.type] = (cnt[o.type] || 0) + 1; tot++; } });
+    if (r === R_TREAS) h += '<div class="ic-bars">' + bar("Gold", "xp", gold, cap, fmt(Math.floor(gold)) + " / " + fmt(cap)) + "</div>";
+    h += '<div class="ic-nums">' + (tot ? "<span>Here now:</span>" + Object.keys(cnt).map(function (k) { return "<span><b>" + cnt[k] + "</b> " + UT[k].name + "</span>"; }).join("") : "<span>Nobody is here right now</span>") + "</div>";
+  }
+  return h;
+}
+function renderInfo() {
+  var e = INFO.e, h;
+  if (e) { if (e.dead) { closeInfo(); return; } h = infoUnitHtml(e); }
+  else if (INFO.n >= 0) h = infoTileHtml(INFO.n);
+  else { closeInfo(); return; }
+  h = '<button class="ic-x" type="button" data-a="x" aria-label="Close">&times;</button>' + h;
+  if (h !== INFO.h) { INFO.h = h; infoEl.innerHTML = h; }
+}
+infoEl.addEventListener("click", function (ev) {
+  var b = ev.target.closest ? ev.target.closest("button[data-a]") : null; if (!b) return;
+  var a = b.dataset.a, e = INFO.e;
+  if (a === "x") { snd("click"); closeInfo(); return; }
+  if (!e || e.dead) { closeInfo(); return; }
+  if (a === "pick") { if (setTool) setTool("hand"); var ok = pickUp(e); if (ok !== false) closeInfo(); }
+  else if (a === "follow") { snd("click"); infoFollow(INFO.follow === e ? null : e); if (INFO.follow) { focusOn(e.x, e.z); if (cam.distT > 16) cam.distT = 12; } }
+  else if (a === "poss") { closeInfo(); startPossess(e); }
+});
+/* each frame: the card's ring, following, and a refresh four times a second */
+function infoTick(rdt) {
+  var f = INFO.follow;
+  if (f && (f.dead || f.held || possessed)) { INFO.follow = null; INFO.h = ""; f = null; }
+  if (f) { var k = Math.min(1, rdt * 6); cam.tx += (f.x + (f.ox || 0) - cam.tx) * k; cam.tz += (f.z + (f.oz || 0) - cam.tz) * k; }
+  if (infoEl.hidden) return;
+  if (possessed || mode === "none") { closeInfo(); return; }
+  var e = INFO.e;
+  if (e && !e.dead && !e.held && !selRing.visible) { selRing.visible = true; selRing.position.set(e.x + (e.ox || 0), 0.03, e.z + (e.oz || 0)); var rs = 0.3 * (UT[e.type].scale || 1); selRing.scale.set(rs, rs, rs); }
+  INFO.t -= rdt; if (INFO.t <= 0) { INFO.t = 0.25; renderInfo(); }
 }
 
 
@@ -7864,10 +8004,11 @@ function netWrapFx() {
     if (name === "burst") burst = w; else if (name === "shock") shock = w; else if (name === "beam") beam = w; else if (name === "floater") floater = w; else snd = w;
   });
   var t0 = toast;
-  toast = function (msg, kind) {
-    if (NET.gpu) { if (NET.fx.length < 140) NET.fx.push(["t", msg, kind || ""]); return; } /* about the guest's possession */
-    if (K) { if (KI === LOCALK) return t0(msg, kind); if (VS && NET.role === "host" && NET.fx.length < 140) NET.fx.push(["t", msg, kind || ""]); return; } /* versus: only the keeper it's about sees it */
-    if (NET.role === "host" && (NET.inSim || NET.from === "guest") && NET.fx.length < 80) NET.fx.push(["t", msg, kind || ""]); if (NET.from === "guest") return; return t0(msg, kind); };
+  toast = function (msg, kind, at) {
+    at = toastAt(at);
+    if (NET.gpu) { if (NET.fx.length < 140) NET.fx.push(["t", msg, kind || "", at]); return; } /* about the guest's possession */
+    if (K) { if (KI === LOCALK) return t0(msg, kind, at); if (VS && NET.role === "host" && NET.fx.length < 140) NET.fx.push(["t", msg, kind || "", at]); return; } /* versus: only the keeper it's about sees it */
+    if (NET.role === "host" && (NET.inSim || NET.from === "guest") && NET.fx.length < 80) NET.fx.push(["t", msg, kind || "", at]); if (NET.from === "guest") return; return t0(msg, kind, at); };
   var p0 = spawnProj;
   spawnProj = function (src, f, dmg, color, kind) { if (NET.role === "host" && NET.fx.length < 80) NET.fx.push(["p", Math.round(src.x * 100) / 100, Math.round(src.z * 100) / 100, f.struct ? -1 : f.id, Math.round(f.x * 100) / 100, Math.round(f.z * 100) / 100, color, kind || 0]); return p0(src, f, dmg, color, kind); };
 }
@@ -7944,7 +8085,7 @@ function netPlayFx(f) {
     case "a": beam.apply(null, a); break;
     case "f": floater.apply(null, a); break;
     case "n": snd.apply(null, a); break;
-    case "t": toast(a[0], a[1] || undefined); break;
+    case "t": toast(a[0], a[1] || undefined, a[2] || null); break;
     case "po": { /* the host started or ended this guest's possession */
       var pe = a[0] ? NET.map[a[0]] : null;
       if (pe) { possessed = pe; possUi(pe); } else if (possessed) { possessed = null; possUiOff(); }
@@ -8108,7 +8249,7 @@ function simStepVS(dt) {
     if (tryCapture(d)) { useK(1); continue; }
     var mine = d.side === "imp" || d.side === "cr" || d.side === "rimp" || d.side === "rcr";
     die(d); any = true;
-    if (mine && kk !== vk) { useK(vk); toast("Your " + UT[d.type].name + " has been slain.", "warn"); }
+    if (mine && kk !== vk) { useK(vk); toast("Your " + UT[d.type].name + " has been slain.", "warn", d); }
     useK(1);
   }
   if (any) ents = ents.filter(function (o) { return !o.dead; });
@@ -8123,14 +8264,14 @@ function simStepVS(dt) {
     researchTick();
     if (altar.hp > 0 && heart.hp > 0) {
       raidT -= dt;
-      if (!raidWarned && raidT <= 20) { raidWarned = true; toast("The hero gate is stirring. A raid is coming for you.", "warn"); }
+      if (!raidWarned && raidT <= 20) { raidWarned = true; toast("The hero gate is stirring. A raid is coming for you.", "warn", gateTile); }
       if (raidT <= 0) launchRaid();
       if (pending.length) {
         spawnCd -= dt;
         if (spawnCd <= 0) { var p = pending.shift(), h = spawnUnit(p.type, tcx(gateTile) + (Math.random() - 0.5) * 0.4, tcz(gateTile) + (Math.random() - 0.5) * 0.4, p.level); h.think = 0; spawnCd = 1.4; burst(h.x, 0.6, h.z, 8, 0xbfe3ff, 2); }
       }
     }
-    if (countSide(IMP) === 0) { impRescueT += dt; if (impRescueT > 20) { impRescueT = 0; spawnUnit("scuttler", heart.x, heart.z + 1, 1); toast("A Scuttler crawls out of the dungeon fire."); } } else impRescueT = 0;
+    if (countSide(IMP) === 0) { impRescueT += dt; if (impRescueT > 20) { impRescueT = 0; spawnUnit("scuttler", heart.x, heart.z + 1, 1); toast("A Scuttler crawls out of the dungeon fire.", "", heart); } } else impRescueT = 0;
     payT -= dt; if (payT <= 0) { payT = 150; payday(); }
     portalT -= dt; if (portalT <= 0) { portalT = 26 * cfg.portalMul; attract(); }
     if (rally) { rally.t -= dt; if (rally.t <= 0) { rally = null; toast("Your creatures stand down."); buildStrip(); } }
@@ -8185,7 +8326,7 @@ function frame(now) {
   var t = now / 1000;
   rdtA = rdt; animateWorld(t, rdt);
   updateEntityMeshes(rdt, t);
-  updateHover();
+  updateHover(); infoTick(rdt);
   gfxRender(rdt);
   hudT -= rdt; if (hudT <= 0) { hudT = 0.25; updateHud(); updateCards(); }
   mmT -= rdt; if (mmT <= 0) { mmT = 0.4; drawMinimap(); }
@@ -8279,6 +8420,7 @@ window.__ed = { handDbg: function () { var ud = VW.obj.userData, out = []; [0, 1
   giveGold: function (a) { return addGoldAny(a); },
   setRaid: function (t) { raidT = t; },
   ents: function () { return ents; },
+  info: function (e, n) { if (e || n >= 0) openInfo(e || null, e ? -1 : n); return { open: !infoEl.hidden, e: INFO.e && INFO.e.type, n: INFO.n, follow: INFO.follow && INFO.follow.type, drag: drag && drag.kind, tool: tool }; },
   heart: function () { return heart; },
   win: function () { endGame(true); }, lose: function () { heart.hp = 0; }, mode: function () { return { mode: mode, run: run, cfg: cfg, meta: meta, screen: screenName }; }, acts: ACTS,
   pick: pickTile, project: project, setTool: setTool, focus: function (x, z, d) { focusOn(x, z); cam.dist = cam.distT = d || 12; }, unlockAll: function () { RESEARCH.forEach(function (r) { unlocked[r.id] = 1; }); researchIdx = RESEARCH.length; buildStrip(); }

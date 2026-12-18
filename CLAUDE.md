@@ -263,7 +263,7 @@ These notes hand the project over from a long claude.ai chat, so a new session c
 
 ## UI overhaul
 - Backup of the game from before the overhaul: branch `backup/pre-ui-overhaul-2026-12-17`.
-- The owner's plan: Phase 1 layout for the phone (done), Phase 2 a carved stone, iron and ember look (done; CSS and SVG only, no heavy images, no `backdrop-filter`), Phase 3 creature and room info cards and alerts with a "go there" tap, Phase 4 menus.
+- The owner's plan: Phase 1 layout for the phone (done), Phase 2 a carved stone, iron and ember look (done; CSS and SVG only, no heavy images, no `backdrop-filter`), Phase 3 creature and room info cards and alerts with a "go there" tap (done), Phase 4 menus.
 - **Phase 1 (done):**
   - `.top` is a grid (`res`, `obj`, `left`, `right` areas). On a phone in portrait the resources are one bar across the top, with the objective under it.
   - The objective (`objectiveBox`) is a one-line banner on small screens. Tap it to open it (`setObjOpen`, `objTap`). A new objective opens it for 8 s, and tapping the map closes it.
@@ -280,6 +280,15 @@ These notes hand the project over from a long claude.ai chat, so a new session c
   - `--ember-hot` and `--ember-shine`: the glowing look for whatever is active or pressed.
   - Round buttons are iron studs. Tabs are carved slots. Cards are stone tablets with the icon in a round socket. Meters are grooves with a glowing ember fill. The dock has an ember seam along its top (`#dock::before`). The objective label and titles use the display font.
   - Responsive layout stays in the media queries that come after this block, so keep colours here and layout there.
+- **Phase 3 (done): info cards and alerts with Go.**
+  - Press and hold (450 ms without moving, `holdT` in the canvas `pointerdown`, with a fallback check in `onUp` in case the timer runs late) a creature, hero or tile to open `#infoCard` (`openInfoAt`, `openInfo`, `renderInfo`, `closeInfo`; refreshed four times a second by `infoTick` in `frame`). It doesn't open while a paint tool (dig, sell, rooms, traps) is chosen, because the press paints. On a mouse, holding the left button does the same.
+    - Creature card: name, level, owner, health, XP and mood bars, what it's doing (`statusText`), its mood reasons (`moodWhy`), hits, melee or ranged, speed and wage (`wageOf`). Your own get Pick up, Follow and Possess; heroes and the rival's get Follow.
+    - Follow (`INFO.follow`) eases the camera after the unit until you pan, tap Follow again, or close the card.
+    - Tile card: the tile's `tileText`. A finished room of yours adds who is in it now, and a Treasury adds a gold bar for the whole room.
+    - The card sits in `.bottom` above the toasts; its look is in the `Phase 3` CSS block after the toast rules.
+  - `toast(msg, kind, at)`: `at` is a unit, a tile number or `[x, z]` (`toastAt`). A toast with a place shows a Go button (`goTo`, which moves the camera there) and stays 6.5 s. The log keeps the place, and rows with one are tappable. The network wrapper and the guest's `"t"` effect carry it.
+  - Places are passed for: room finished or grown, portal claimed, portal arrivals, raids and the raid warning (the gate), slain creatures, unhappy or leaving creatures, captures, breakouts and conversions, doors broken, fortified walls under attack, the Scuttler from the fire, the Sun Altar found, and the new "Your fire is under attack!" (`fireAlert`, from `hitK`, at most every 25 s per keeper).
+  - `__ed.info(e, n)` opens a card for a unit or tile and reports the card's state.
 
 ## Open ideas and pending work
 - The owner may supply free model packs or Blender models. Put them in `assets/models/` and wire them in through `CHAR_FILES` or `PROP_FILES`. Keep them light.
