@@ -1831,10 +1831,21 @@ function roomTexFor(r) {
       for (i = 0; i < 3; i++) { c.fillStyle = "rgba(70,40,28,.22)"; c.beginPath(); c.ellipse(R() * S, R() * S, 10 + R() * 22, 6 + R() * 12, R() * 3, 0, 7); c.fill(); }
       c.lineWidth = 1.6; for (i = 0; i < 26; i++) { var sx0 = R() * S, sy0 = R() * S, sa = R() * 6.3, sl = 8 + R() * 16; c.strokeStyle = "rgba(200,168,96," + (0.25 + R() * 0.3) + ")"; c.beginPath(); c.moveTo(sx0, sy0); c.lineTo(sx0 + Math.cos(sa) * sl, sy0 + Math.sin(sa) * sl); c.stroke(); }
     } else if (r === R_WORK) {
-      c.fillStyle = "#4a3220"; c.fillRect(0, 0, S, S);
-      for (i = 0; i < 6; i++) { var v3 = 110 + R() * 30; c.fillStyle = "rgb(" + (v3 * 0.85 | 0) + "," + (v3 * 0.68 | 0) + "," + (v3 * 0.5 | 0) + ")"; c.fillRect(2, i * 43 + 2, S - 4, 39); for (var g2 = 0; g2 < 4; g2++) stroke("rgba(40,20,10,.22)", 1, [4, i * 43 + 8 + g2 * 8, S - 4, i * 43 + 9 + g2 * 8]); c.fillStyle = "#2a2018"; c.fillRect(10, i * 43 + 18, 4, 4); c.fillRect(S - 14, i * 43 + 18, 4, 4); }
-      for (i = 0; i < 500; i++) { c.fillStyle = "rgba(230,200,140,.5)"; c.fillRect(R() * S, R() * S, 2, 1); }
-      c.fillStyle = "rgba(10,8,6,.35)"; c.beginPath(); c.ellipse(S * 0.7, S * 0.3, 30, 18, 0.4, 0, 7); c.fill();
+      /* the Workshop upgrade: worn planks with staggered joints and nails, soot and scorch marks, sawdust and curls of metal shavings */
+      c.fillStyle = "#2a1c12"; c.fillRect(0, 0, S, S);
+      for (i = 0; i < 6; i++) {
+        var py = i * 43 + 2, pj = (0.25 + R() * 0.5) * S;
+        [[2, pj - 2], [pj + 2, S - 2]].forEach(function (seg) {
+          var v3 = 96 + R() * 34; c.fillStyle = "rgb(" + (v3 * 0.86 | 0) + "," + (v3 * 0.66 | 0) + "," + (v3 * 0.46 | 0) + ")"; c.fillRect(seg[0], py, seg[1] - seg[0], 39);
+          for (var g2 = 0; g2 < 4; g2++) stroke("rgba(40,20,10,.22)", 1, [seg[0] + 2, py + 6 + g2 * 8 + R() * 3, seg[1] - 2, py + 7 + g2 * 8 + R() * 3]);
+          c.fillStyle = "#1e160f"; c.fillRect(seg[0] + 6, py + 17, 4, 4); c.fillRect(seg[1] - 10, py + 17, 4, 4);
+        });
+      }
+      noise(1600, 0.12, 0.05, 2);
+      blot(c, S, R, 6, "rgba(120,90,60,.08)", "rgba(8,6,4,.28)", 0.1, 0.24); /* soot */
+      for (i = 0; i < 2; i++) { var scx = R() * S, scy = R() * S, scr = 14 + R() * 16, sg = c.createRadialGradient(scx, scy, 2, scx, scy, scr); sg.addColorStop(0, "rgba(10,6,4,.55)"); sg.addColorStop(1, "rgba(10,6,4,0)"); c.fillStyle = sg; c.beginPath(); c.arc(scx, scy, scr, 0, 7); c.fill(); }
+      for (i = 0; i < 380; i++) { c.fillStyle = "rgba(230,200,140," + (0.25 + R() * 0.35) + ")"; c.fillRect(R() * S, R() * S, 2, 1); } /* sawdust */
+      c.lineWidth = 1.4; for (i = 0; i < 14; i++) { var mx = R() * S, my = R() * S, mr = 3 + R() * 4; c.strokeStyle = "rgba(190,196,205," + (0.35 + R() * 0.3) + ")"; c.beginPath(); c.arc(mx, my, mr, R() * 6, R() * 6 + 3.5); c.stroke(); } /* metal shavings */
     } else if (r === R_GRAVE) {
       c.fillStyle = "#2e3226"; c.fillRect(0, 0, S, S);
       blot(c, S, R, 40, "rgba(80,110,60,.25)", "rgba(20,16,10,.3)", 0.03, 0.12); noise(5000, 0.15, 0.06, 2);
@@ -2057,7 +2068,8 @@ var SC = {}, SC_FILES = ["nest_gnarl", "nest_cinderwisp", "nest_mothwitch", "nes
   "bookcase_a", "bookcase_b", "bookcase_c", "book_pile", "reading_desk", "reading_stand", "candles", "bookcase_mid_a", "bookcase_mid_b", "globe", "scroll_basket",
   "dummy_pell", "dummy_target", "weapon_rack", "shield_pile", "weights",
   "rune_stone_a", "rune_stone_b", "ember_cluster", "ember_crack",
-  "wall_chains", "straw_pallet", "bucket", "chain_post", "stocks"]; /* the Prison's are made by tools/blender/prison.py */
+  "wall_chains", "straw_pallet", "bucket", "chain_post", "stocks", /* the Prison's are made by tools/blender/prison.py */
+  "tool_rack", "parts_shelf", "lumber_pile", "workbench", "door_build", "grindstone", "gear_crate", "mine_casings"]; /* the Workshop's by tools/blender/workshop.py */
 var scLit = new THREE.MeshLambertMaterial({ vertexColors: true }), scGlow = new THREE.MeshBasicMaterial({ vertexColors: true });
 function scMerge(root) {
   var L = { lit: [], glow: [] }, out = {};
@@ -2136,7 +2148,7 @@ function cpFromModel(g, M, r, tier, k) {
   });
   g.add(m);
   var L = CP_LIGHT[r];
-  if (L && L[tier === 3 ? 2 : 1]) cpLight(g.position.x, L[3] * k, g.position.z + (r === R_WORK ? 0.4 : 0), L[0], L[tier === 3 ? 2 : 1]);
+  if (L && L[tier === 3 ? 2 : 1]) cpLight(g.position.x, L[3] * k, g.position.z + (r === R_WORK ? 0.1 : 0), L[0], L[tier === 3 ? 2 : 1]);
 }
 var crLoading = false;
 function loadCreatureModels(loader) {
@@ -3133,6 +3145,27 @@ function rebuildDecor() {
         break;
       case R_WORK:
         var we = edgeDirs(n);
+        if (SC.workbench && SC.tool_rack) { /* the Workshop upgrade (models: tools/blender/workshop.py): loose and scattered, with the Library's rules */
+          var wb = libRoom(n), wsol = we.filter(function (d) { var ex = x + DIRS[d][0], ey = y + DIRS[d][1]; return !inb(ex, ey) || tiles[ey * W + ex] <= T_HWALL; });
+          if (cpNear[n]) break;
+          if (wsol.length < we.length && wb.walled && wsol.length < 2) break; /* keep a walled room's ways in clear */
+          if (wsol.length && hash(x, y, 63) < 0.6) { /* against the rock: tool racks, shelves of parts, lumber */
+            var ww = DIRS[wsol[0]], wsl = (hash(x, y, 64) - 0.5) * 0.3, wk = hash(x, y, 65), wr = faceIn(wsol[0]) + (hash(x, y, 66) - 0.5) * 0.12;
+            treasBits.push([cx + ww[0] * 0.38 - ww[1] * wsl, cz + ww[1] * 0.38 + ww[0] * wsl, wk < 0.4 ? "tool_rack" : wk < 0.75 ? "parts_shelf" : "lumber_pile", wr]);
+            if (wsol.length >= 2 && hash(x, y, 67) < 0.5) pp(hash(x, y, 73) < 0.5 ? "boxes" : "barrelL", cx + DIRS[wsol[1]][0] * 0.25, 0, cz + DIRS[wsol[1]][1] * 0.25, 0.2, rot);
+            break;
+          }
+          var wh = hash(x, y, 68) * (wb.walled ? 1 : 0.74), wox = (hash(x, y, 69) - 0.5) * 0.3, woz = (hash(x, y, 70) - 0.5) * 0.3;
+          we.forEach(function (d) { wox -= DIRS[d][0] * 0.12; woz -= DIRS[d][1] * 0.12; }); /* in from the edge */
+          if (wh < 0.2) { if ((x + y) % 2 === 0) treasBits.push([cx + wox * 0.5, cz + woz * 0.5, "workbench", rot]); else put(imAnvil, can++, cx + wox, 0, cz + woz, 0.32, 0.26, 0.18, rot); }
+          else if (wh < 0.3) { if ((x + y) % 2 === 0) treasBits.push([cx + wox * 0.4, cz + woz * 0.4, "door_build", rot]); }
+          else if (wh < 0.39) put(imAnvil, can++, cx + wox, 0, cz + woz, 0.32, 0.26, 0.18, rot);
+          else if (wh < 0.47) treasBits.push([cx + wox, cz + woz, "grindstone", rot]);
+          else if (wh < 0.56) treasBits.push([cx + wox, cz + woz, "gear_crate", rot]);
+          else if (wh < 0.63) treasBits.push([cx + wox, cz + woz, "mine_casings", rot]);
+          else if (wh < 0.69) { put(imBrazier, cbr++, cx + wox, 0, cz + woz, 0.16, 0.22, 0.16); flameList.push([cx + wox, 0.22, cz + woz, 0.12]); }
+          break; /* the rest stays clear for the crafters */
+        }
         if (we.length >= 2) { pp(hash(x, y, 73) < 0.5 ? "boxes" : "barrelL", cx + DIRS[we[0]][0] * 0.2, 0, cz + DIRS[we[0]][1] * 0.2, 0.22, rot); break; }
         if (!we.length && (x + y) % 2 === 0 && pp("tableL", cx, 0, cz, 0.22, (x % 2) * Math.PI / 2)) { pp("stool", cx + 0.3, 0, cz + 0.3, 0.2, rot); break; }
         if ((x + y) % 2 !== 0 && pp("crates", cx, 0, cz, 0.18, rot)) {}
