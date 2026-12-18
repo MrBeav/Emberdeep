@@ -468,6 +468,61 @@ button.choice:hover { border-color: var(--ember); box-shadow: var(--carve), inse
 .trail i.now { color: #1a0f0a; transform: translateY(2px) scale(1.12); }
 .trail b { width: 10px; height: 4px; background: #070505; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06); }
 @media (max-width: 520px) { .grp { padding: 10px 10px 0; } .grp .field { grid-template-columns: 1fr; gap: 6px; } .trail { flex-wrap: nowrap; } .trail i { width: 27px; height: 28px; font-size: 13px; } .trail b { width: 5px; } }
+
+/* PC layout (owner's reference: a strategy-game HUD). Only on wide screens with a mouse (pcMq), never in the AI duel.
+   pcLayout() moves the real elements into #pcBar and back, so every handler keeps working. */
+#pcBar[hidden] { display: none; }
+body.pc #hud { padding-bottom: 0; }
+body.pc .top { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); grid-template-rows: auto 1fr; grid-template-areas: "obj res right" "left left right"; }
+body.pc .top > .res { justify-self: center; display: flex; gap: 4px; padding: 6px 14px 7px; border: 2px solid var(--rim); border-top: 0; border-radius: 0 0 14px 14px; background: var(--rivets), var(--slab); box-shadow: var(--bevel), var(--drop); margin-top: -10px; }
+body.pc .top > .objective { max-width: 440px; }
+body.pc .top-right { gap: 6px; }
+body.pc .bottom { position: absolute; right: 16px; bottom: calc(var(--pcH) + 12px); align-items: flex-end; max-width: 440px; }
+body.pc #curTool { display: none; }
+:root { --pcH: 196px; }
+#pcBar { position: absolute; left: 0; right: 0; bottom: 0; height: var(--pcH); box-sizing: border-box; z-index: 2; pointer-events: auto;
+  display: grid; grid-template-columns: 236px minmax(300px, 360px) minmax(0, 1fr) 64px; gap: 12px; padding: 12px 16px 12px 14px;
+  background: var(--rivets), var(--slab); border-top: 2px solid var(--rim); box-shadow: 0 -6px 18px rgba(0, 0, 0, .55), var(--bevel); }
+#pcBar::before { content: ""; position: absolute; left: 0; right: 0; top: -3px; height: 2px; background: linear-gradient(90deg, transparent, var(--ember) 18%, #ffb25a 50%, var(--ember) 82%, transparent); opacity: .7; }
+#pcBar > div { min-width: 0; min-height: 0; }
+#pcMap { position: relative; }
+body.pc #minimap { width: 172px; height: 172px; border-radius: 50%; border: 3px solid var(--rim); box-shadow: 0 0 0 2px #070505, 0 0 0 7px rgba(28, 22, 18, .95), 0 0 0 8px #070505, inset 0 0 18px #000, 0 0 14px rgba(255, 122, 47, .18); margin: 0 0 0 4px; }
+body.pc #pcMap .row { position: absolute; right: 0; top: 0; flex-direction: column; gap: 6px; }
+body.pc #pcMap .rbtn { width: 38px; height: 38px; }
+#pcInfo { position: relative; display: flex; flex-direction: column; border: 2px solid var(--rim); border-radius: 10px; background: rgba(10, 7, 5, .55); box-shadow: inset 0 2px 8px rgba(0, 0, 0, .6); overflow: hidden; }
+body.pc #infoCard { width: 100%; height: 100%; max-height: none; margin: 0; overflow-y: auto; border: 0; border-radius: 8px; box-shadow: none; background: transparent; padding: 8px 10px; }
+#pcInfo #infoCard:not([hidden]) ~ #pcSum { display: none; }
+#pcSum { padding: 9px 12px; font: 500 13px/1.35 var(--font-ui); color: var(--fg); display: flex; flex-direction: column; gap: 6px; height: 100%; box-sizing: border-box; }
+#pcSum h4 { margin: 0; font: 400 17px/1 var(--font-display); color: var(--ember); letter-spacing: .02em; }
+#pcSum .ps-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; }
+#pcSum .ps-grid span { display: flex; justify-content: space-between; gap: 6px; color: var(--muted); }
+#pcSum .ps-grid b { color: var(--fg); font-variant-numeric: tabular-nums; }
+#pcSum .ps-rooms { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#pcSum .ps-res { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+#pcSum .ps-res .meter { height: 8px; }
+#pcSum .ps-tip { margin-top: auto; font-size: 11.5px; color: var(--muted); opacity: .85; }
+body.pc #dock { max-width: none; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; background: none; box-shadow: none;
+  display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "tools tabs" "tools strip" "tools hint"; column-gap: 12px; row-gap: 6px; }
+body.pc #dock::before { display: none; }
+body.pc #dock .dock-head { display: contents; }
+body.pc #dock .tools { grid-area: tools; display: grid; grid-template-columns: repeat(2, 76px); grid-auto-rows: 1fr; gap: 6px; padding-right: 12px; border-right: 2px solid rgba(0, 0, 0, .45); box-shadow: 1px 0 0 rgba(255, 220, 170, .06); }
+body.pc #dock .tool { height: auto; flex-direction: column; gap: 5px; padding: 6px 4px; font-size: 13px; position: relative; }
+body.pc #dock .tool svg { width: 24px; height: 24px; }
+body.pc #dock .tool kbd { position: absolute; top: 4px; right: 4px; font-size: 9px; padding: 1px 3px; }
+body.pc #dock .tabs { grid-area: tabs; flex-wrap: nowrap; }
+body.pc #dock .tab { height: 32px; font-size: 12.5px; }
+body.pc #dock .strip { grid-area: strip; order: 0; align-items: stretch; }
+body.pc #dock .hint { grid-area: hint; order: 0; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.pc #dock.closed .strip, body.pc #dock.closed .hint { display: flex; }
+#pcSpeed { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; border-left: 2px solid rgba(0, 0, 0, .45); box-shadow: -1px 0 0 rgba(255, 220, 170, .06); }
+body.pc #pcSpeed .rbtn { width: 48px; height: 48px; }
+@media (max-width: 1399px) {
+  #pcBar { grid-template-columns: 200px minmax(240px, 280px) minmax(0, 1fr) 56px; gap: 10px; }
+  body.pc #minimap { width: 146px; height: 146px; margin-top: 12px; }
+  body.pc #dock .tools { grid-template-columns: repeat(2, 66px); }
+  body.pc #dock .tab { padding: 0 9px; font-size: 11.5px; }
+  body.pc #pcSpeed .rbtn { width: 44px; height: 44px; }
+}
 @media (hover: none) { kbd { display: none; } }
 @media (max-width: 640px) {
   .pill { font-size: 14px; padding: 5px 8px; gap: 5px; }
@@ -619,6 +674,7 @@ button.choice:hover { border-color: var(--ember); box-shadow: var(--carve), inse
       </div>
     </div>
   </div>
+  <div id="pcBar" hidden aria-label="Command bar"><div id="pcMap"></div><div id="pcInfo"><div id="pcSum"></div></div><div id="pcDock"></div><div id="pcSpeed"></div></div>
   <div id="joy" hidden><div id="joyKnob"></div></div>
   <button id="phAttack" hidden aria-label="Attack">Attack</button>
   <div id="tooltip" hidden></div>
@@ -1206,7 +1262,43 @@ function startDuel(terr) {
   CINE.t = 6; CINE.user = 0; CINE.cap = 0; duelCaption("Two keepers wake in the deep. Each must dig, build and raise an army.");
 }
 var CINE = { t: 0, user: 0, cap: 0, tx: null, tz: null, pick: 0 };
-function setCine(on) { document.body.classList.toggle("cine", !!on); if (on) { setDock(false); if (possessed) stopPossess(); } }
+
+/* ---------- PC layout: the strategy-game command bar (see the CSS block "PC layout") ---------- */
+var PC = { on: false, homes: [], sumT: 0 }, pcMq = window.matchMedia ? window.matchMedia("(min-width: 1100px) and (min-height: 680px) and (hover: hover) and (pointer: fine)") : null;
+function pcMove(el, to, before) { if (!el) return; var c = document.createComment("pc"); el.parentNode.insertBefore(c, el); PC.homes.push([el, c]); if (before) to.insertBefore(el, before); else to.appendChild(el); }
+function pcLayout() {
+  var want = !!(pcMq && pcMq.matches) && !document.body.classList.contains("cine");
+  if (want === PC.on) return;
+  PC.on = want; document.body.classList.toggle("pc", want); $("pcBar").hidden = !want;
+  if (want) {
+    var mm = $("minimap"), rr = mm.parentNode.querySelector(".row:last-of-type");
+    pcMove(mm, $("pcMap")); pcMove(rr, $("pcMap"));
+    pcMove($("infoCard"), $("pcInfo"), $("pcSum"));
+    pcMove($("dock"), $("pcDock"));
+    pcMove($("btnPause"), $("pcSpeed")); pcMove($("btnSpeed"), $("pcSpeed"));
+    setDock(true); pcSum(true);
+  } else {
+    while (PC.homes.length) { var h = PC.homes.pop(); h[1].parentNode.insertBefore(h[0], h[1]); h[1].remove(); }
+    if (compactUI()) setDock(false);
+  }
+}
+function pcSum(now) {
+  if (!PC.on) return;
+  var t = performance.now(); if (!now && t - PC.sumT < 500) return; PC.sumT = t;
+  var rc = [], tiles = 0;
+  for (var r = 1; r < ROOMS.length; r++) if (roomCount[r] > 0 && ROOMS[r] && !isBr(r)) { tiles += roomCount[r]; rc.push([roomCount[r], ROOMS[r].name]); }
+  rc.sort(function (a, b) { return b[0] - a[0]; });
+  var rs = researchIdx < RESEARCH.length ? RESEARCH[researchIdx] : null, rf = rs ? clamp(researchPts / rs.pts, 0, 1) : 1;
+  var pt = Math.max(0, Math.ceil(payT)), h = '<h4>Your dungeon</h4><div class="ps-grid">' +
+    "<span>Creatures <b>" + countSide(CR) + "</b></span><span>Scuttlers <b>" + countSide(IMP) + "</b></span>" +
+    "<span>Room tiles <b>" + tiles + "</b></span><span>Payday in <b>" + Math.floor(pt / 60) + ":" + ("0" + pt % 60).slice(-2) + "</b></span></div>" +
+    '<div class="ps-rooms">' + (rc.length ? rc.slice(0, 4).map(function (a) { return a[1] + " " + a[0]; }).join(" &middot; ") : "No rooms yet") + "</div>" +
+    '<div class="ps-res"><span>Research</span><span class="meter"><i style="width:' + (rf * 100).toFixed(0) + '%"></i></span><span>' + (rs ? escH(rs.name) : "All done") + "</span></div>" +
+    '<div class="ps-tip">Hold left click on a creature, hero or room for its details here.</div>';
+  var el = $("pcSum"); if (el.innerHTML !== h) el.innerHTML = h;
+}
+if (pcMq) { if (pcMq.addEventListener) pcMq.addEventListener("change", pcLayout); else if (pcMq.addListener) pcMq.addListener(pcLayout); }
+function setCine(on) { document.body.classList.toggle("cine", !!on); pcLayout(); if (on) { setDock(false); if (possessed) stopPossess(); } }
 function duelCaption(msg) { var el = $("cineCap"); if (!el) return; el.textContent = msg; el.classList.add("on"); CINE.cap = 6; }
 /* the director: every few seconds, unless the viewer moved the camera, cut to a fight, a War Horn, or one of the dungeons */
 function cineTick(dt) {
@@ -6234,6 +6326,7 @@ function resize() {
   renderer.setSize(vw, vh, false); camera.aspect = aspect; camera.updateProjectionMatrix();
   if (GFX.composer) { GFX.composer.setPixelRatio(renderer.getPixelRatio()); GFX.composer.setSize(vw, vh); }
   if (VW) { VW.cam.aspect = aspect; VW.cam.updateProjectionMatrix(); }
+  if (typeof pcLayout === "function") pcLayout();
 }
 
 /* =========================================================
@@ -6549,6 +6642,7 @@ function objective() {
   return pre + objectiveBase() + sv;
 }
 function updateHud() {
+  pcSum();
   if (cfg.duel) cineScore();
   if (possessed) $("phHp").style.width = (Math.max(0, possessed.hp) / possessed.maxhp * 100).toFixed(1) + "%";
   goldEl.textContent = fmt(totalGold()); goldCapEl.textContent = "/ " + fmt(goldCap()); $("pGold").classList.toggle("full", totalGold() >= goldCap());
