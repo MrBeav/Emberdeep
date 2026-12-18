@@ -1847,9 +1847,12 @@ function roomTexFor(r) {
       for (i = 0; i < 380; i++) { c.fillStyle = "rgba(230,200,140," + (0.25 + R() * 0.35) + ")"; c.fillRect(R() * S, R() * S, 2, 1); } /* sawdust */
       c.lineWidth = 1.4; for (i = 0; i < 14; i++) { var mx = R() * S, my = R() * S, mr = 3 + R() * 4; c.strokeStyle = "rgba(190,196,205," + (0.35 + R() * 0.3) + ")"; c.beginPath(); c.arc(mx, my, mr, R() * 6, R() * 6 + 3.5); c.stroke(); } /* metal shavings */
     } else if (r === R_GRAVE) {
-      c.fillStyle = "#2e3226"; c.fillRect(0, 0, S, S);
-      blot(c, S, R, 40, "rgba(80,110,60,.25)", "rgba(20,16,10,.3)", 0.03, 0.12); noise(5000, 0.15, 0.06, 2);
-      for (i = 0; i < 160; i++) { x = R() * S; y = R() * S; stroke("rgba(" + (70 + R() * 40 | 0) + "," + (100 + R() * 50 | 0) + ",50,.7)", 1, [x, y, x + (R() - 0.5) * 4, y - 5 - R() * 6]); }
+      /* the Graveyard upgrade: dark turned earth with patches of sickly grass and moss, fallen leaves, and pebbles */
+      c.fillStyle = "#2b241c"; c.fillRect(0, 0, S, S);
+      blot(c, S, R, 18, "rgba(70,96,52,.32)", "rgba(14,10,8,.32)", 0.06, 0.2); noise(4200, 0.16, 0.05, 2);
+      for (i = 0; i < 220; i++) { x = R() * S; y = R() * S; stroke("rgba(" + (70 + R() * 40 | 0) + "," + (96 + R() * 46 | 0) + ",50,.75)", 1, [x, y, x + (R() - 0.5) * 4, y - 4 - R() * 6]); }
+      for (i = 0; i < 40; i++) { var lx0 = R() * S, ly0 = R() * S, lc = R() < 0.5 ? "rgba(120,78,40,.7)" : "rgba(92,70,36,.7)"; c.fillStyle = lc; c.beginPath(); c.ellipse(lx0, ly0, 3 + R() * 2, 1.5 + R(), R() * 3, 0, 7); c.fill(); }
+      for (i = 0; i < 30; i++) { c.fillStyle = "rgba(150,146,136," + (0.4 + R() * 0.3) + ")"; c.beginPath(); c.arc(R() * S, R() * S, 1 + R() * 2.2, 0, 7); c.fill(); }
     } else if (r === R_TEMPLE) {
       c.fillStyle = "#cfc6b4"; c.fillRect(0, 0, S, S);
       [[0, 0], [128, 0], [0, 128], [128, 128]].forEach(function (b, k) { c.fillStyle = k % 3 === 0 ? "#ddd4c2" : "#bdb29c"; c.fillRect(b[0] + 2, b[1] + 2, 124, 124); });
@@ -1896,9 +1899,9 @@ var PROP_FILES = { coinL: "coin_stack_large", coinM: "coin_stack_medium", coinS:
    loads (or if it fails), buildCenterpiece draws the built-in shapes. */
 var CP_FILES = {}, CP_LIGHT = {};
 CP_FILES[R_LIB] = "library"; CP_FILES[R_TREAS] = "treasury"; CP_FILES[R_LAIR] = "den"; CP_FILES[R_HATCH] = "feastery";
-CP_FILES[R_TRAIN] = "training"; CP_FILES[R_WORK] = "workshop"; CP_FILES[R_PRISON] = "prison"; CP_FILES[R_SHRINE] = "shrine";
+CP_FILES[R_TRAIN] = "training"; CP_FILES[R_WORK] = "workshop"; CP_FILES[R_PRISON] = "prison"; CP_FILES[R_SHRINE] = "shrine"; CP_FILES[R_GRAVE] = "graveyard";
 CP_LIGHT[R_LIB] = [0xb98cff, 1.1, 1.8, 1.4]; CP_LIGHT[R_TREAS] = [0xffc14a, 0, 1.4, 1.6]; CP_LIGHT[R_LAIR] = [0xff8a2a, 1.1, 1.6, 0.8];
-CP_LIGHT[R_WORK] = [0xff7a2f, 1.0, 1.5, 0.6]; CP_LIGHT[R_PRISON] = [0xff5a2a, 0.7, 1.3, 0.35]; CP_LIGHT[R_SHRINE] = [0xff6a1a, 1.3, 2.0, 1.2];
+CP_LIGHT[R_WORK] = [0xff7a2f, 1.0, 1.5, 0.6]; CP_LIGHT[R_PRISON] = [0xff5a2a, 0.7, 1.3, 0.35]; CP_LIGHT[R_SHRINE] = [0xff6a1a, 1.3, 2.0, 1.2]; CP_LIGHT[R_GRAVE] = [0x7fffa0, 0.8, 1.3, 0.7];
 var cpComp = null, cpTiles = {}, cpNear = {}; /* cpNear: also the tiles round a Grand centerpiece, which spills onto them */ /* the tiles of the room whose centerpiece is being built */
 var CP_ANIM = { sway: ["sway"], hoard: ["hoard"], spin: ["spiny", 0.8], spinr: ["spiny", -0.5], spinz: ["spinz", 1], bob: ["bob"], flick: ["flick", 0], flick2: ["flick", 1] };
 var WEAPON_PARTS = ["1H_Sword_Offhand", "Badge_Shield", "Rectangle_Shield", "Round_Shield", "Spike_Shield", "1H_Sword", "2H_Sword", "Spellbook", "Spellbook_open", "1H_Wand", "2H_Staff",
@@ -2069,7 +2072,8 @@ var SC = {}, SC_FILES = ["nest_gnarl", "nest_cinderwisp", "nest_mothwitch", "nes
   "dummy_pell", "dummy_target", "weapon_rack", "shield_pile", "weights",
   "rune_stone_a", "rune_stone_b", "ember_cluster", "ember_crack",
   "wall_chains", "straw_pallet", "bucket", "chain_post", "stocks", /* the Prison's are made by tools/blender/prison.py */
-  "tool_rack", "parts_shelf", "lumber_pile", "workbench", "door_build", "grindstone", "gear_crate", "mine_casings"]; /* the Workshop's by tools/blender/workshop.py */
+  "tool_rack", "parts_shelf", "lumber_pile", "workbench", "door_build", "grindstone", "gear_crate", "mine_casings", /* the Workshop's by tools/blender/workshop.py */
+  "ossuary", "wall_tomb", "dead_tree", "headstone_round", "headstone_lean", "cross_stone", "tomb_slab", "grave_mound", "open_grave", "coffin", "soul_lantern"]; /* the Graveyard's by tools/blender/graveyard.py */
 var scLit = new THREE.MeshLambertMaterial({ vertexColors: true }), scGlow = new THREE.MeshBasicMaterial({ vertexColors: true });
 function scMerge(root) {
   var L = { lit: [], glow: [] }, out = {};
@@ -2935,6 +2939,7 @@ function rebuildRoomProps() {
     var mid = lst.reduce(function (b, t) { return Math.hypot(tcx(t) - sx, tcz(t) - sz) < Math.hypot(tcx(b) - sx, tcz(b) - sz) ? t : b; }, t0);
     lst.forEach(function (t) {
       var x = t % W, y = (t / W) | 0, cx = x + 0.5, cz = y + 0.5, h = hash(x, y, 41), g = new THREE.Group(); g.position.set(cx, 0, cz); g.rotation.y = Math.floor(h * 4) * Math.PI / 2;
+      if (r === R_GRAVE && SC.headstone_round && SC.ossuary) return; /* the Graveyard upgrade is laid out in rebuildDecor */
       if (r === R_GRAVE) {
         if (t === mid && lst.length >= 9 && scProp(g, "crypt")) { }
         else if (t === mid && lst.length >= 9) { P(g, gBoxC, stoneD, 0.5, 0.5, 0.4, 0, 0.25, 0); P(g, gConeB, stone, 0.32, 0.4, 0.28, 0, 0.5, 0, 0, Math.PI / 4); P(g, gSphLo, bas(0x7fffa0), 0.05, 0.05, 0.05, 0, 0.42, 0.21); }
@@ -2981,6 +2986,25 @@ function rebuildDecor() {
         else if (ed.length === 1 && (x + y) % 3 === 1) { var d3 = ed[0]; treasBits.push([cx + DIRS[d3][0] * 0.3, cz + DIRS[d3][1] * 0.3, hash(x, y, 82) < 0.5 ? "coin_sack" : "bar_stack", faceIn(d3)]); }
         if (tgold[n] > 0.5) { var f = tgold[n] / tileStore(n); if (!pp(f > 0.66 ? "coinL" : f > 0.33 ? "coinM" : "coinS", cx, 0, cz, 0.3, rot)) put(imCoin, cc++, cx, 0, cz, 0.22 + 0.16 * f, 0.05 + 0.4 * f, 0.22 + 0.16 * f, rot); }
         break;
+      case R_GRAVE:
+        if (!(SC.headstone_round && SC.ossuary)) break; /* until the models load, rebuildRoomProps draws the old graves */
+        var ge = edgeDirs(n), gb = libRoom(n), gsol = ge.filter(function (d) { var ex = x + DIRS[d][0], ey = y + DIRS[d][1]; return !inb(ex, ey) || tiles[ey * W + ex] <= T_HWALL; });
+        if (cpNear[n]) break;
+        if (gsol.length < ge.length && gb.walled && gsol.length < 2) break; /* keep a walled room's ways in clear */
+        if (gsol.length && hash(x, y, 53) < 0.4) { /* against the rock: bone niches, wall tombs, a dead tree */
+          var gw = DIRS[gsol[0]], gsl = (hash(x, y, 54) - 0.5) * 0.3, gk = hash(x, y, 55);
+          treasBits.push([cx + gw[0] * 0.36 - gw[1] * gsl, cz + gw[1] * 0.36 + gw[0] * gsl, gk < 0.4 ? "ossuary" : gk < 0.75 ? "wall_tomb" : "dead_tree", faceIn(gsol[0]) + (gk < 0.75 ? 0 : hash(x, y, 56) * TAU)]);
+          break;
+        }
+        var gox = (hash(x, y, 57) - 0.5) * 0.18, goz = (hash(x, y, 58) - 0.5) * 0.12, gh = hash(x, y, 59), grot = (hash(x, y, 60) - 0.5) * 0.35;
+        ge.forEach(function (d) { gox -= DIRS[d][0] * 0.08; goz -= DIRS[d][1] * 0.08; });
+        if (y % 3 !== 2) { /* loose rows of graves, all facing the same way, a path every third row */
+          var gkey = gh < 0.2 ? "headstone_round" : gh < 0.34 ? "headstone_lean" : gh < 0.45 ? "cross_stone" : gh < 0.58 ? "tomb_slab" : gh < 0.71 ? "grave_mound" : gh < 0.76 ? "open_grave" : gh < 0.81 ? "coffin" : gh < 0.96 ? ["grave_a", "grave_b", "grave_c"][Math.floor(hash(x, y, 61) * 3)] : "";
+          if (gkey && SC[gkey]) treasBits.push([cx + gox, cz + goz, gkey, grot]);
+        }
+        else if (gh < 0.14 && (x + y) % 2 === 1) treasBits.push([cx + gox, cz + goz, "soul_lantern", rot]);
+        else if (gh < 0.22) treasBits.push([cx + gox * 2, cz + goz * 2, "bones", rot]);
+        break; /* the rows between stay as paths */
       case R_TEMPLE:
         var tpe = edgeDirs(n);
         if (tpe.length && (x + y) % 2 === 0 && hash(x, y, 41) < 0.5) pp("pillarD", cx, 0, cz, 0.2, 0);
@@ -8598,6 +8622,7 @@ window.__ed = { handDbg: function () { var ud = VW.obj.userData, out = []; [0, 1
     }
     return L;
   }, makeUnit: makeUnit, triCount: triCount, creatureModels: function (v) { if (v) { opts.creatures = v; loadCreatureModels(); swapModels(); } return opts.creatures; }, heroModels: function (v) { if (v) { opts.heroes = v; loadHeroModels(); pickHeroModels(); swapModels(); } return opts.heroes; }, loose: function () { var t = 0, c = 0; for (var n = 0; n < N; n++) if (looseGold[n] > 0) { t += looseGold[n]; c++; } return Math.round(t) + " on " + c + " tiles"; }, totalGold: function () { return Math.round(totalGold()); }, rdbg: function () { var a = []; for (var n = 0; n < N; n++) if (rmark[n]) a.push((n % W) + "," + ((n / W) | 0) + ":" + tiles[n] + (fort[n] ? "f" : "")); return { pp: rv && rv.portalPath, marks: a.slice(0, 30), tile441: tiles[3 * W + 44], tile442: tiles[2 * W + 44], own442: owner[2 * W + 44] }; }, rport: function () { return rportalTile >= 0 ? { owner: owner[rportalTile], x: tcx(rportalTile), z: tcz(rportalTile) } : null; }, win: function () { altar.hp = 0; if (rheart) rheart.hp = 0; }, keepPath: function () { var hx = rheart.tile % W, hy = (rheart.tile / W) | 0, gate = (hy - 8) * W + hx; if (cfg.opp !== "rival") gate = hy * W + hx + 8; var g = bfsFrom(gate, function (c) { return adj4(c, rheart.tile); }, 400); var len = 0; while (g >= 0 && bprev[g] >= 0) { len++; g = bprev[g]; } return { gateFloor: tiles[gate] === T_FLOOR, door: trap[gate] === 3, steps: len }; }, abil: function () { return abilUses; }, rv: function () { return rv && { gold: Math.round(rv.gold), terr: rv.terr, atk: Math.round(rv.atkT), hp: Math.round(rheart.hp), x: rheart.x, z: rheart.z, forts: (function () { var a = 0; for (var n = 0; n < N; n++) if (rfort[n]) a++; return a; })(), doors: (function () { var a = 0; for (var n = 0; n < N; n++) if (trap[n] === 3 && owner[n] === 3) a++; return a; })(), lair: (function () { var a = 0, b = 0; for (var n = 0; n < N; n++) if (owner[n] === 3 && room[n] === R_LAIR) { a++; if (complete(n)) b++; } return a + '/' + b; })() }; }, BUILD: BUILD, THREE: THREE, portalFx: function (open) { if (open) { owner[portalTile] = 1; mapDirty = true; } pulsePortal(portalFx); return [tcx(portalTile), tcz(portalTile)]; }, shock: shock, killAltar: function () { altar.hp = 0; }, where: function (k, rx, rz) { if (rx === undefined) { rx = heart.x; rz = heart.z; } if (k === "portal") return [tcx(portalTile), tcz(portalTile)]; if (k === "lava" || k === "water" || k === "gold" || k === "gem") { var tt = { lava: T_LAVA, water: T_WATER, gold: T_GOLD, gem: T_GEM }[k], best = -1, bd = 1e9; for (var n = 0; n < N; n++) if (tiles[n] === tt) { var d = Math.hypot(tcx(n) - rx, tcz(n) - rz); if (d < bd) { bd = d; best = n; } } return best < 0 ? null : [tcx(best), tcz(best)]; } return k === "altar" ? [altar.x, altar.z] : k === "gate" ? [tcx(gateTile), tcz(gateTile)] : [heart.x, heart.z]; }, sc: function () { return Object.keys(SC); },
+  bits: function () { var c = {}; treasBits.forEach(function (b) { c[b[2]] = (c[b[2]] || 0) + 1; }); return c; }, /* counts of the shared room props, by model */
   rooms: function () { return compTiles.filter(function (l) { return l.length && room[l[0]]; }).map(function (l) { var x = 0, z = 0; l.forEach(function (t) { x += tcx(t); z += tcz(t); }); return { r: room[l[0]], name: ROOMS[room[l[0]]].name, tiles: l.length, tier: roomTier(l[0]), x: x / l.length, z: z / l.length }; }); },
   gfx: function (q) { if (q) { opts.quality = q; saveOpts(); applyOpts(); } var ri = renderer.info.render; return { quality: opts.quality, ultra: GFX.ultra, post: !!GFX.composer, calls: ri.calls, tris: ri.triangles, programs: renderer.info.programs.length }; }, nests: function () { return Object.keys(nests).length; }, buildNest: buildNest,
   run: function (sec) { var steps = Math.round(sec / 0.05); for (var i = 0; i < steps && !gameOver; i++) simStep(0.05); },
