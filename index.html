@@ -6748,8 +6748,8 @@ function toggleFs() {
 }
 function fsUi() {
   var on = fsOn(), b = $("btnFs");
-  if (b) { b.hidden = !fsOk(); b.innerHTML = fsIcon(); b.setAttribute("aria-label", on ? "Leave full screen" : "Full screen"); b.setAttribute("aria-pressed", on ? "true" : "false"); }
-  var m = menuSheet && menuSheet.parentNode && menuOv.querySelector(".mm-fs"); if (m) { m.innerHTML = fsIcon(); m.setAttribute("aria-label", on ? "Leave full screen" : "Full screen"); }
+  if (b) { b.hidden = !fsOk() || on; /* the owner asked: hidden while full screen, since the phone shows how to leave it */ b.innerHTML = fsIcon(); b.setAttribute("aria-label", on ? "Leave full screen" : "Full screen"); b.setAttribute("aria-pressed", on ? "true" : "false"); }
+  var m = menuSheet && menuSheet.parentNode && menuOv.querySelector(".mm-fs"); if (m) { m.hidden = on; m.innerHTML = fsIcon(); m.setAttribute("aria-label", on ? "Leave full screen" : "Full screen"); }
   setTimeout(resize, 120);
 }
 document.addEventListener("fullscreenchange", fsUi); document.addEventListener("webkitfullscreenchange", fsUi);
@@ -7540,7 +7540,7 @@ var SCREENS = {
   main: function () {
     var cl = continueLabel();
     function tile(act, label, ic, arg) { return '<button class="mtile" data-act="' + act + '"' + (arg ? ' data-arg="' + arg + '"' : "") + ">" + svg(ic) + "<span>" + label + "</span></button>"; }
-    return (fsOk() ? '<button class="rbtn fsbtn mm-fs" data-act="fullscreen" aria-label="' + (fsOn() ? "Leave full screen" : "Full screen") + '">' + fsIcon() + "</button>" : "") + '<div class="mm-top"><h1 class="menu-title">Emberdeep</h1><p class="menu-sub">Dig deep, burn bright, and keep the lanterns out.</p></div>' +
+    return (fsOk() && !fsOn() ? '<button class="rbtn fsbtn mm-fs" data-act="fullscreen" aria-label="' + (fsOn() ? "Leave full screen" : "Full screen") + '">' + fsIcon() + "</button>" : "") + '<div class="mm-top"><h1 class="menu-title">Emberdeep</h1><p class="menu-sub">Dig deep, burn bright, and keep the lanterns out.</p></div>' +
       '<div class="mm-panel"><div class="menu-list">' +
       (cl ? '<button class="mbtn primary" data-act="continue">Continue<small>' + cl + "</small></button>" : "") +
       '<button class="mbtn' + (cl ? "" : " primary") + '" data-act="campaign">Campaign<small>Roguelite runs</small></button>' +
