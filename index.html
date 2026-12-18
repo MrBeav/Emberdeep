@@ -1854,11 +1854,17 @@ function roomTexFor(r) {
       for (i = 0; i < 40; i++) { var lx0 = R() * S, ly0 = R() * S, lc = R() < 0.5 ? "rgba(120,78,40,.7)" : "rgba(92,70,36,.7)"; c.fillStyle = lc; c.beginPath(); c.ellipse(lx0, ly0, 3 + R() * 2, 1.5 + R(), R() * 3, 0, 7); c.fill(); }
       for (i = 0; i < 30; i++) { c.fillStyle = "rgba(150,146,136," + (0.4 + R() * 0.3) + ")"; c.beginPath(); c.arc(R() * S, R() * S, 1 + R() * 2.2, 0, 7); c.fill(); }
     } else if (r === R_TEMPLE) {
-      c.fillStyle = "#cfc6b4"; c.fillRect(0, 0, S, S);
-      [[0, 0], [128, 0], [0, 128], [128, 128]].forEach(function (b, k) { c.fillStyle = k % 3 === 0 ? "#ddd4c2" : "#bdb29c"; c.fillRect(b[0] + 2, b[1] + 2, 124, 124); });
-      for (i = 0; i < 10; i++) { x = R() * S; y = R() * S; stroke("rgba(120,110,95,.35)", 1, [x, y, x + (R() - 0.5) * 60, y + (R() - 0.5) * 60, x + (R() - 0.5) * 90, y + (R() - 0.5) * 90]); }
-      c.strokeStyle = "#b8923a"; c.lineWidth = 4; c.strokeRect(2, 2, S - 4, S - 4);
-      c.fillStyle = "#b8923a"; c.beginPath(); c.moveTo(S / 2, S / 2 - 14); c.lineTo(S / 2 + 14, S / 2); c.lineTo(S / 2, S / 2 + 14); c.lineTo(S / 2 - 14, S / 2); c.fill();
+      /* the Temple upgrade: warm polished sandstone slabs with thin gold inlay, a red and gold mosaic star where four tiles meet, wear and fine cracks */
+      c.fillStyle = "#8a7454"; c.fillRect(0, 0, S, S);
+      [[0, 0], [128, 0], [0, 128], [128, 128]].forEach(function (b, k) { var v = 196 + R() * 18 - (k === 1 || k === 2 ? 14 : 0); c.fillStyle = "rgb(" + (v | 0) + "," + (v * 0.89 | 0) + "," + (v * 0.72 | 0) + ")"; c.fillRect(b[0] + 3, b[1] + 3, 122, 122); });
+      noise(1800, 0.06, 0.06, 2);
+      blot(c, S, R, 6, "rgba(255,240,210,.12)", "rgba(110,80,50,.12)", 0.1, 0.25);
+      c.strokeStyle = "rgba(214,170,70,.85)"; c.lineWidth = 2; c.strokeRect(14, 14, 100, 100); c.strokeRect(142, 14, 100, 100); c.strokeRect(14, 142, 100, 100); c.strokeRect(142, 142, 100, 100);
+      [[0, 0], [S, 0], [0, S], [S, S], [128, 128]].forEach(function (p) { /* a little mosaic star at each corner and in the middle, so tiles join into a pattern */
+        c.fillStyle = "#9a2a1c"; c.beginPath(); c.moveTo(p[0], p[1] - 16); c.lineTo(p[0] + 16, p[1]); c.lineTo(p[0], p[1] + 16); c.lineTo(p[0] - 16, p[1]); c.closePath(); c.fill();
+        c.fillStyle = "#d8a848"; c.beginPath(); c.moveTo(p[0], p[1] - 9); c.lineTo(p[0] + 9, p[1]); c.lineTo(p[0], p[1] + 9); c.lineTo(p[0] - 9, p[1]); c.closePath(); c.fill();
+      });
+      for (i = 0; i < 6; i++) { x = R() * S; y = R() * S; stroke("rgba(110,90,60,.35)", 1, [x, y, x + (R() - 0.5) * 40, y + (R() - 0.5) * 40, x + (R() - 0.5) * 60, y + (R() - 0.5) * 60]); }
     } else { c.fillStyle = "#777"; c.fillRect(0, 0, S, S); }
   });
 }
@@ -1899,9 +1905,9 @@ var PROP_FILES = { coinL: "coin_stack_large", coinM: "coin_stack_medium", coinS:
    loads (or if it fails), buildCenterpiece draws the built-in shapes. */
 var CP_FILES = {}, CP_LIGHT = {};
 CP_FILES[R_LIB] = "library"; CP_FILES[R_TREAS] = "treasury"; CP_FILES[R_LAIR] = "den"; CP_FILES[R_HATCH] = "feastery";
-CP_FILES[R_TRAIN] = "training"; CP_FILES[R_WORK] = "workshop"; CP_FILES[R_PRISON] = "prison"; CP_FILES[R_SHRINE] = "shrine"; CP_FILES[R_GRAVE] = "graveyard";
+CP_FILES[R_TRAIN] = "training"; CP_FILES[R_WORK] = "workshop"; CP_FILES[R_PRISON] = "prison"; CP_FILES[R_SHRINE] = "shrine"; CP_FILES[R_GRAVE] = "graveyard"; CP_FILES[R_TEMPLE] = "temple";
 CP_LIGHT[R_LIB] = [0xb98cff, 1.1, 1.8, 1.4]; CP_LIGHT[R_TREAS] = [0xffc14a, 0, 1.4, 1.6]; CP_LIGHT[R_LAIR] = [0xff8a2a, 1.1, 1.6, 0.8];
-CP_LIGHT[R_WORK] = [0xff7a2f, 1.0, 1.5, 0.6]; CP_LIGHT[R_PRISON] = [0xff5a2a, 0.7, 1.3, 0.35]; CP_LIGHT[R_SHRINE] = [0xff6a1a, 1.3, 2.0, 1.2]; CP_LIGHT[R_GRAVE] = [0x7fffa0, 0.8, 1.3, 0.7];
+CP_LIGHT[R_WORK] = [0xff7a2f, 1.0, 1.5, 0.6]; CP_LIGHT[R_PRISON] = [0xff5a2a, 0.7, 1.3, 0.35]; CP_LIGHT[R_SHRINE] = [0xff6a1a, 1.3, 2.0, 1.2]; CP_LIGHT[R_GRAVE] = [0x7fffa0, 0.8, 1.3, 0.7]; CP_LIGHT[R_TEMPLE] = [0xffb060, 0.55, 0.85, 1.4]; /* pale sandstone washes out under a close light */
 var cpComp = null, cpTiles = {}, cpNear = {}; /* cpNear: also the tiles round a Grand centerpiece, which spills onto them */ /* the tiles of the room whose centerpiece is being built */
 var CP_ANIM = { sway: ["sway"], hoard: ["hoard"], spin: ["spiny", 0.8], spinr: ["spiny", -0.5], spinz: ["spinz", 1], bob: ["bob"], flick: ["flick", 0], flick2: ["flick", 1] };
 var WEAPON_PARTS = ["1H_Sword_Offhand", "Badge_Shield", "Rectangle_Shield", "Round_Shield", "Spike_Shield", "1H_Sword", "2H_Sword", "Spellbook", "Spellbook_open", "1H_Wand", "2H_Staff",
@@ -2073,7 +2079,8 @@ var SC = {}, SC_FILES = ["nest_gnarl", "nest_cinderwisp", "nest_mothwitch", "nes
   "rune_stone_a", "rune_stone_b", "ember_cluster", "ember_crack",
   "wall_chains", "straw_pallet", "bucket", "chain_post", "stocks", /* the Prison's are made by tools/blender/prison.py */
   "tool_rack", "parts_shelf", "lumber_pile", "workbench", "door_build", "grindstone", "gear_crate", "mine_casings", /* the Workshop's by tools/blender/workshop.py */
-  "ossuary", "wall_tomb", "dead_tree", "headstone_round", "headstone_lean", "cross_stone", "tomb_slab", "grave_mound", "open_grave", "coffin", "soul_lantern"]; /* the Graveyard's by tools/blender/graveyard.py */
+  "ossuary", "wall_tomb", "dead_tree", "headstone_round", "headstone_lean", "cross_stone", "tomb_slab", "grave_mound", "open_grave", "coffin", "soul_lantern", /* the Graveyard's by tools/blender/graveyard.py */
+  "temple_banner", "shrine_niche", "candle_rack", "prayer_mat", "incense_burner", "offering_table", "temple_column", "gong"]; /* the Temple's by tools/blender/temple.py */
 var scLit = new THREE.MeshLambertMaterial({ vertexColors: true }), scGlow = new THREE.MeshBasicMaterial({ vertexColors: true });
 function scMerge(root) {
   var L = { lit: [], glow: [] }, out = {};
@@ -2134,7 +2141,7 @@ function loadScModels(loader) {
   SC_FILES.forEach(function (k) {
     MODELS.total++;
     loader.load(MODEL_BASE + "sculta/" + k + ".glb", function (g) {
-      try { SC[k] = scMerge(g.scene); scApply(k); } catch (e) {}
+      try { SC[k] = scMerge(g.scene); scApply(k); } catch (e) { console.warn("model " + k + ": " + e.message); }
       MODELS.loaded++;
     }, undefined, function () { MODELS.loaded++; });
   });
@@ -2939,6 +2946,7 @@ function rebuildRoomProps() {
     var mid = lst.reduce(function (b, t) { return Math.hypot(tcx(t) - sx, tcz(t) - sz) < Math.hypot(tcx(b) - sx, tcz(b) - sz) ? t : b; }, t0);
     lst.forEach(function (t) {
       var x = t % W, y = (t / W) | 0, cx = x + 0.5, cz = y + 0.5, h = hash(x, y, 41), g = new THREE.Group(); g.position.set(cx, 0, cz); g.rotation.y = Math.floor(h * 4) * Math.PI / 2;
+      if (r === R_TEMPLE && SC.prayer_mat && SC.temple_banner) return; /* the Temple upgrade is laid out in rebuildDecor */
       if (r === R_GRAVE && SC.headstone_round && SC.ossuary) return; /* the Graveyard upgrade is laid out in rebuildDecor */
       if (r === R_GRAVE) {
         if (t === mid && lst.length >= 9 && scProp(g, "crypt")) { }
@@ -2970,6 +2978,7 @@ function rebuildDecor() {
   rebuildRoomProps();
   var cc = 0, cs = 0, cn = 0, cle = 0, cbo = 0, cca = 0, cpo = 0, cba = 0, cdh = 0, cbr = 0, cbars = 0, can = 0, csh = 0, cbk = 0, pc = {};
   function pp(k, x, y, z, sc, ry) { if (!PR[k]) return false; var i = pc[k] || 0; put(PR[k], i, x, y, z, sc, sc, sc, ry || 0); pc[k] = i + 1; return true; }
+  var tmids = {}; /* the Temple's prayer mats face their room's middle */
   henList.length = 0; henPig = {}; libBox = {}; flameList.length = 0; troughs = []; dummies = []; denBits = []; treasBits = []; shrineBits = []; prisonFence = []; prisonBits = [];
   for (var lg = 0; lg < N; lg++) if (looseGold[lg] > 0.5 && tiles[lg] === T_FLOOR && seen(lg)) {
     var lf = Math.min(1, looseGold[lg] / 400), lx = tcx(lg), lz = tcz(lg), lr = hash(lg % W, (lg / W) | 0, 13) * TAU;
@@ -3007,6 +3016,26 @@ function rebuildDecor() {
         break; /* the rows between stay as paths */
       case R_TEMPLE:
         var tpe = edgeDirs(n);
+        if (SC.prayer_mat && SC.temple_banner) { /* the Temple upgrade (models: tools/blender/temple.py), with the Library's rules */
+          var tb = libRoom(n), tsol = tpe.filter(function (d) { var ex = x + DIRS[d][0], ey = y + DIRS[d][1]; return !inb(ex, ey) || tiles[ey * W + ex] <= T_HWALL; });
+          if (cpNear[n]) break;
+          if (tsol.length < tpe.length && tb.walled && tsol.length < 2) break; /* keep a walled room's ways in clear */
+          var tci = roomComp[n], tmid = tmids[tci];
+          if (!tmid) { var tmx = 0, tmz = 0, tl = compTiles[tci] || [n]; tl.forEach(function (t) { tmx += tcx(t); tmz += tcz(t); }); tmid = tmids[tci] = [tmx / tl.length, tmz / tl.length, 0]; }
+          if (tsol.length && hash(x, y, 33) < 0.55) { /* against the rock: banners, statue niches, candle racks */
+            var tw = DIRS[tsol[0]], tsl = (hash(x, y, 34) - 0.5) * 0.25, tk = hash(x, y, 35);
+            treasBits.push([cx + tw[0] * (tk < 0.35 ? 0.44 : 0.36) - tw[1] * tsl, cz + tw[1] * (tk < 0.35 ? 0.44 : 0.36) + tw[0] * tsl, tk < 0.35 ? "temple_banner" : tk < 0.65 ? "shrine_niche" : "candle_rack", faceIn(tsol[0])]);
+            break;
+          }
+          if (tpe.length && (x + y) % 2 === 0 && hash(x, y, 36) < 0.6) { treasBits.push([cx + DIRS[tpe[0]][0] * 0.28, cz + DIRS[tpe[0]][1] * 0.28, "temple_column", 0]); break; } /* a colonnade round the edge */
+          var th = hash(x, y, 37), tox = (hash(x, y, 38) - 0.5) * 0.12, toz = (hash(x, y, 39) - 0.5) * 0.12, tface = Math.atan2(-(tmid[0] - cx), -(tmid[1] - cz));
+          if (th < 0.55) treasBits.push([cx + tox, cz + toz, "prayer_mat", tface + (hash(x, y, 40) - 0.5) * 0.2]); /* rows of mats, all facing the middle */
+          else if (th < 0.66) treasBits.push([cx + tox * 2, cz + toz * 2, "incense_burner", rot]);
+          else if (th < 0.74 && (x + y) % 2 === 1) treasBits.push([cx + tox, cz + toz, "offering_table", tface]);
+          else if (th < 0.8) treasBits.push([cx + tox * 2, cz + toz * 2, "candles", rot]);
+          else if (th < 0.83 && !tmid[2]) { tmid[2] = 1; treasBits.push([cx, cz, "gong", tface]); } /* one gong per Temple */
+          break;
+        }
         if (tpe.length && (x + y) % 2 === 0 && hash(x, y, 41) < 0.5) pp("pillarD", cx, 0, cz, 0.2, 0);
         else if (tpe.length === 1 && (x + y) % 2 === 1) pp("bannerY", cx + DIRS[tpe[0]][0] * 0.44, 0.15, cz + DIRS[tpe[0]][1] * 0.44, 0.22, faceIn(tpe[0]));
         break;
