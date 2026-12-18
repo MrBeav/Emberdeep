@@ -753,7 +753,7 @@ var ROOMS = [null,
   { id: 2, name: "Den", cost: 50, col: [0.56, 0.41, 0.46], text: "One bed per creature. Without beds, no creature will come.", icon: "lair" },
   { id: 3, name: "Feastery", cost: 60, col: [0.62, 0.55, 0.32], text: "Cave hens and piglets feed hungry creatures.", icon: "hatchery" },
   { id: 4, name: "Library", cost: 80, col: [0.42, 0.44, 0.66], text: "Creatures research new spells and rooms here.", icon: "library" },
-  { id: 5, name: "Training Ground", cost: 90, col: [0.66, 0.47, 0.31], text: "Creatures train up to level 4. Each trainee costs 1 gold every 3 seconds.", icon: "train", research: "train" },
+  { id: 5, name: "Training Ground", cost: 90, col: [0.66, 0.47, 0.31], text: "Creatures train up to level 6. Each trainee costs 1 gold every 3 seconds.", icon: "train", research: "train" },
   { id: 6, name: "Ember Shrine", cost: 120, col: [0.78, 0.31, 0.22], text: "More ember income and storage. Lanterns can't douse ember within 3 tiles.", icon: "shrine", research: "shrine" },
   { id: 7, name: "Prison", cost: 70, col: [0.46, 0.48, 0.52], text: "Each tile holds one hero. Heroes beaten on your ember are knocked out, dragged here by Scuttlers and turn to your side.", icon: "prison", research: "prison" },
   { id: 8, name: "Workshop", cost: 100, col: [0.55, 0.52, 0.36], text: "Lets you place traps and doors. Every tile supports 2 traps.", icon: "workshop", research: "workshop" },
@@ -4086,12 +4086,20 @@ function updateParts(dt) {
     if (p.life <= 0 || p.m.position.y < 0) { p.m.visible = false; partPool.push(p.m); parts.splice(i, 1); }
   }
 }
-var projGeo = new THREE.SphereGeometry(1, 8, 6);
+/* projectiles fly in straight lines and stop at walls: rock, gold, gems, fortified walls and doors block them, water and lava don't */
+function shotOpen(n) { var t = tiles[n]; return (t === T_FLOOR || t === T_WATER || t === T_LAVA) && trap[n] !== 3; }
+function clearShot(ax, az, bx, bz) {
+  var dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz), st = Math.max(1, Math.ceil(L / 0.2)), a = ti({ x: ax, z: az }), b = ti({ x: bx, z: bz });
+  for (var k = 1; k < st; k++) { var x = ax + dx * k / st, z = az + dz * k / st; if (!inb(Math.floor(x), Math.floor(z))) return false; var n = Math.floor(z) * W + Math.floor(x); if (n !== a && n !== b && !shotOpen(n)) return false; }
+  return true;
+}
+var projGeo = new THREE.SphereGeometry(1, 8, 6), PSTAT = { fired: 0, hit: 0, wall: 0 }; /* __ed.projStats() */
 function spawnProj(src, f, dmg, color, kind) {
   var m = new THREE.Mesh(projGeo, bas(color, true)), s = kind === 2 ? 0.14 : kind === 1 ? 0.05 : 0.09;
   m.scale.set(s, s, kind === 1 ? s * 4 : s);
   m.position.set(src.x, 0.6, src.z); scene.add(m);
   snd(kind === 1 ? "shoot" : kind === 2 || color === 0xff8a2a ? "fire" : "magic", src.x, src.z);
+  PSTAT.fired++;
   projs.push({ x: src.x, y: 0.6, z: src.z, t: f, dmg: dmg, src: src, m: m, sp: kind === 2 ? 7 : 10, color: color });
 }
 function updateProjs(dt) {
@@ -4100,10 +4108,15 @@ function updateProjs(dt) {
     if (!f || f.dead || f.hp <= 0 || f.held || f.ko) { scene.remove(p.m); projs.splice(i, 1); continue; }
     var ty = f.struct ? 0.9 : 0.45, dx = f.x - p.x, dy = ty - p.y, dz = f.z - p.z, d = Math.hypot(dx, dy, dz), step = p.sp * dt;
     if (d <= step + 0.25) {
-      hit(p.src, f, p.dmg); burst(f.x, ty, f.z, 4, p.color, 1.2);
+      PSTAT.hit++; hit(p.src, f, p.dmg); burst(f.x, ty, f.z, 4, p.color, 1.2);
       scene.remove(p.m); projs.splice(i, 1); continue;
     }
-    p.x += dx / d * step; p.y += dy / d * step; p.z += dz / d * step;
+    var nx = p.x + dx / d * step, nz = p.z + dz / d * step, nt = Math.floor(nz) * W + Math.floor(nx);
+    if (inb(Math.floor(nx), Math.floor(nz)) && nt !== ti(f) && !(f.struct && nt === f.tile) && !shotOpen(nt)) { /* it hit a wall or a door */
+      PSTAT.wall++; burst(p.x, p.y, p.z, 5, p.color, 1.1); if (Math.random() < 0.5) snd("thud", p.x, p.z);
+      scene.remove(p.m); projs.splice(i, 1); continue;
+    }
+    p.x = nx; p.y += dy / d * step; p.z = nz;
     p.m.position.set(p.x, p.y, p.z); p.m.rotation.y = Math.atan2(dx, dz);
   }
 }
@@ -4464,11 +4477,16 @@ function wanderOwned(e) {
   if (!opts.length) return;
   e.path = [opts[Math.floor(Math.random() * opts.length)]]; e.st = "walk"; e.goal = "wander";
 }
+/* XP to go from level L to L+1. It grows faster than the level (it used to be 60 x L, and creatures reached level 4 within
+   about a minute of training): 80, 260, 518, 847, 1244, 1683, 2186, 2742, 3350. Training stops at TRAIN_CAP; above that only
+   fighting levels a creature, until a room for the top levels is added. */
+var TRAIN_CAP = 6, TRAIN_XP = 2.5;
+function xpNeed(L) { return Math.round(80 * Math.pow(L, 1.7)); }
 function gainXp(e, amt) {
   if (e.side === "hero" || e.struct) return;
   e.xp += amt;
-  while (e.level < 10 && e.xp >= 60 * e.level) {
-    e.xp -= 60 * e.level; e.level++;
+  while (e.level < 10 && e.xp >= xpNeed(e.level)) {
+    e.xp -= xpNeed(e.level); e.level++;
     var ratio = e.hp / e.maxhp; e.maxhp = Math.round(UT[e.type].hp * lvlMul(e.level) * cfg.crHpMul); e.hp = Math.max(1, e.maxhp * ratio);
     snd("level", e.x, e.z); floater(e.x, 1.1, e.z, "Level " + e.level, "#ffd36b"); burst(e.x, 0.6, e.z, 8, 0xffd36b, 2); shock(e.x, e.z, 0xffd36b, 0.9, 0.7);
   }
@@ -4509,7 +4527,7 @@ function heroMove(e, key, dur, cd) {
 }
 function heroFight(e, f, d, u) {
   var dmg = u.dmg * lvlMul(e.level);
-  if (e.type === "lantern" && !f.struct && d > 1.8 && d < 4.5 && heroMove(e, "ThrowFlask", 0.9, 9)) {
+  if (e.type === "lantern" && !f.struct && d > 1.8 && d < 4.5 && clearShot(e.x, e.z, f.x, f.z) && heroMove(e, "ThrowFlask", 0.9, 9)) {
     e.heading = Math.atan2(f.x - e.x, f.z - e.z); spawnProj(e, f, dmg * 1.6, 0xffb050, 0);
   } else if (e.type === "sunblade" && d > 2.2) heroMove(e, "Charge", 0.3, 0);
   else if (e.type === "paladin" && !f.struct) {
@@ -4610,9 +4628,10 @@ function fightUpdate(e, dt) {
   if (e.guard >= 0 && Math.hypot(tcx(e.guard) - e.x, tcz(e.guard) - e.z) > 9) { e.target = null; e.st = "idle"; e.think = 0; return; }
   var range = u.range > 0 ? u.range : (f.struct ? 1.5 : 0.95);
   var d = Math.hypot(f.x - e.x, f.z - e.z);
-  if (d <= range + 0.4 && ABIL[e.type] && e.abCd <= 0) { e.heading = Math.atan2(f.x - e.x, f.z - e.z); useAbility(e, f, d); }
+  var sight = u.range > 0 ? clearShot(e.x, e.z, f.x, f.z) : true; /* a ranged unit needs a clear line to shoot */
+  if (d <= range + 0.4 && sight && ABIL[e.type] && e.abCd <= 0) { e.heading = Math.atan2(f.x - e.x, f.z - e.z); useAbility(e, f, d); }
   if (e.side === "hero" && !isPoss(e)) heroFight(e, f, d, u);
-  if (d <= range) {
+  if (d <= range && sight) {
     e.path = []; e.heading = Math.atan2(f.x - e.x, f.z - e.z);
     if (u.range > 2 && !f.struct && d < 1.4 && !(UT[f.type].range > 0) && e !== possessed) {
       var ax = e.x - (f.x - e.x) / (d || 1), az = e.z - (f.z - e.z) / (d || 1), an = ti({ x: ax, z: az });
@@ -4903,7 +4922,7 @@ function crThink(e) {
   for (var i = 0; i < wk.length; i++) {
     var r = wk[i];
     if (r === R_LIB && researchIdx >= RESEARCH.length) continue;
-    if (r === R_TRAIN && (e.level >= 4 || totalGold() < 1)) continue;
+    if (r === R_TRAIN && (e.level >= TRAIN_CAP || totalGold() < 1)) continue;
     if (goWork(e, r)) return;
   }
   wanderOwned(e); e.think = 1 + Math.random() * 2;
@@ -5001,8 +5020,8 @@ function updateCreature(e, dt) {
       e.think -= dt; if (e.think <= 0) { e.think = 0.8; crInterrupt(e); }
       break;
     case "train":
-      if (!workValid(e) || e.level >= 4) { releaseWork(e); e.st = "idle"; e.think = 0; break; }
-      gainXp(e, 5 * dt * tierBonus(e.work));
+      if (!workValid(e) || e.level >= TRAIN_CAP) { releaseWork(e); e.st = "idle"; e.think = 0; break; }
+      gainXp(e, TRAIN_XP * dt * tierBonus(e.work));
       e.thT = (e.thT || 0) - dt;
       if (e.thT <= 0) { e.thT = 0.8 + Math.random() * 0.5; var nd = null, ndd = 1.6; dummies.forEach(function (dm) { var d3 = Math.hypot(dm[0] - e.x, dm[1] - e.z); if (d3 < ndd) { ndd = d3; nd = dm; } }); if (nd) { e.heading = Math.atan2(nd[0] - e.x, nd[1] - e.z); burst(nd[0], 0.5, nd[1], 3, 0xd8b860, 1.2); } e.atkAnim = 0.35; if (cam.dist <= ZOOM_SND) { ambMul = clamp((ZOOM_SND - cam.dist) / 3, 0.3, 1.4); snd("thwack", e.x, e.z); } }
       e.t -= dt;
@@ -7178,7 +7197,7 @@ function infoUnitHtml(e) {
   var U = UT[e.type], mine = !foreign(e) && e.side !== "hero", h = "";
   h += '<div class="ic-head"><span class="ic-chip" style="background:' + U.col + '">' + U.name.charAt(0) + '</span><div><div class="ic-name">' + U.name + '</div><div class="ic-sub">Level ' + e.level + " · " + (e.side === "hero" ? "Hero" : mine ? (e.side === IMP ? "Your worker" : "Your creature") : "The rival keeper's") + "</div></div></div>";
   h += '<div class="ic-bars">' + bar("Health", "hp", e.hp, e.maxhp, Math.ceil(Math.max(0, e.hp)) + " / " + e.maxhp);
-  if (e.side !== "hero" && e.xp != null) h += e.level >= 10 ? bar("XP", "xp", 1, 1, "Top level") : bar("XP", "xp", e.xp, 60 * e.level, Math.floor(e.xp) + " / " + 60 * e.level);
+  if (e.side !== "hero" && e.xp != null) h += e.level >= 10 ? bar("XP", "xp", 1, 1, "Top level") : bar("XP", "xp", e.xp, xpNeed(e.level), Math.floor(e.xp) + " / " + xpNeed(e.level));
   if (mine && e.side === CR) { var hp2 = Math.round((e.happy || 0) * 100); h += bar("Mood", "md", hp2, 100, moodName(hp2)); }
   h += '</div><div class="ic-stat">' + escH(statusText(e)) + "</div>";
   if (mine && e.side === CR && e.moodWhy && e.moodWhy.length) h += '<ul class="ic-why">' + e.moodWhy.map(function (w) { return w[0] === "+" ? '<li class="p">+ ' + escH(w.slice(1)) + "</li>" : w[0] === "-" ? '<li class="m">− ' + escH(w.slice(1)) + "</li>" : "<li>" + escH(w) + "</li>"; }).join("") + "</ul>";
@@ -8371,6 +8390,8 @@ function netGuestFrame(dt) {
     var p = NET.projs[i], t = p.id >= 0 ? NET.map[p.id] : null, tx = t ? t.x : p.fx, tz = t ? t.z : p.fz, ty = p.id < 0 ? 0.9 : 0.45;
     var dx = tx - p.x, dy = ty - p.y, dz = tz - p.z, dd = Math.hypot(dx, dy, dz), step = p.sp * dt; p.life -= dt;
     if (dd <= step + 0.25 || p.life <= 0) { burst(tx, ty, tz, 4, p.color, 1.2); scene.remove(p.m); NET.projs.splice(i, 1); continue; }
+    var gx = Math.floor(p.x + (tx - p.x) / dd * step), gz = Math.floor(p.z + (tz - p.z) / dd * step), gn = gz * W + gx;
+    if (inb(gx, gz) && gn !== ti({ x: tx, z: tz }) && !shotOpen(gn)) { burst(p.x, p.y, p.z, 5, p.color, 1.1); scene.remove(p.m); NET.projs.splice(i, 1); continue; } /* the host's shot stopped at this wall */
     p.x += dx / dd * step; p.y += dy / dd * step; p.z += dz / dd * step; p.m.position.set(p.x, p.y, p.z); p.m.rotation.y = Math.atan2(dx, dz);
   }
   NET.visT -= dt; if (NET.visT <= 0) { NET.visT = 0.4; updateVision(); }
@@ -8657,6 +8678,7 @@ window.__ed = { handDbg: function () { var ud = VW.obj.userData, out = []; [0, 1
     }
     return L;
   }, makeUnit: makeUnit, triCount: triCount, creatureModels: function (v) { if (v) { opts.creatures = v; loadCreatureModels(); swapModels(); } return opts.creatures; }, heroModels: function (v) { if (v) { opts.heroes = v; loadHeroModels(); pickHeroModels(); swapModels(); } return opts.heroes; }, loose: function () { var t = 0, c = 0; for (var n = 0; n < N; n++) if (looseGold[n] > 0) { t += looseGold[n]; c++; } return Math.round(t) + " on " + c + " tiles"; }, totalGold: function () { return Math.round(totalGold()); }, rdbg: function () { var a = []; for (var n = 0; n < N; n++) if (rmark[n]) a.push((n % W) + "," + ((n / W) | 0) + ":" + tiles[n] + (fort[n] ? "f" : "")); return { pp: rv && rv.portalPath, marks: a.slice(0, 30), tile441: tiles[3 * W + 44], tile442: tiles[2 * W + 44], own442: owner[2 * W + 44] }; }, rport: function () { return rportalTile >= 0 ? { owner: owner[rportalTile], x: tcx(rportalTile), z: tcz(rportalTile) } : null; }, win: function () { altar.hp = 0; if (rheart) rheart.hp = 0; }, keepPath: function () { var hx = rheart.tile % W, hy = (rheart.tile / W) | 0, gate = (hy - 8) * W + hx; if (cfg.opp !== "rival") gate = hy * W + hx + 8; var g = bfsFrom(gate, function (c) { return adj4(c, rheart.tile); }, 400); var len = 0; while (g >= 0 && bprev[g] >= 0) { len++; g = bprev[g]; } return { gateFloor: tiles[gate] === T_FLOOR, door: trap[gate] === 3, steps: len }; }, abil: function () { return abilUses; }, rv: function () { return rv && { gold: Math.round(rv.gold), terr: rv.terr, atk: Math.round(rv.atkT), hp: Math.round(rheart.hp), x: rheart.x, z: rheart.z, forts: (function () { var a = 0; for (var n = 0; n < N; n++) if (rfort[n]) a++; return a; })(), doors: (function () { var a = 0; for (var n = 0; n < N; n++) if (trap[n] === 3 && owner[n] === 3) a++; return a; })(), lair: (function () { var a = 0, b = 0; for (var n = 0; n < N; n++) if (owner[n] === 3 && room[n] === R_LAIR) { a++; if (complete(n)) b++; } return a + '/' + b; })() }; }, BUILD: BUILD, THREE: THREE, portalFx: function (open) { if (open) { owner[portalTile] = 1; mapDirty = true; } pulsePortal(portalFx); return [tcx(portalTile), tcz(portalTile)]; }, shock: shock, killAltar: function () { altar.hp = 0; }, where: function (k, rx, rz) { if (rx === undefined) { rx = heart.x; rz = heart.z; } if (k === "portal") return [tcx(portalTile), tcz(portalTile)]; if (k === "lava" || k === "water" || k === "gold" || k === "gem") { var tt = { lava: T_LAVA, water: T_WATER, gold: T_GOLD, gem: T_GEM }[k], best = -1, bd = 1e9; for (var n = 0; n < N; n++) if (tiles[n] === tt) { var d = Math.hypot(tcx(n) - rx, tcz(n) - rz); if (d < bd) { bd = d; best = n; } } return best < 0 ? null : [tcx(best), tcz(best)]; } return k === "altar" ? [altar.x, altar.z] : k === "gate" ? [tcx(gateTile), tcz(gateTile)] : [heart.x, heart.z]; }, sc: function () { return Object.keys(SC); },
+  shot: function (ax, az, bx, bz) { return clearShot(ax, az, bx, bz); }, xpNeed: xpNeed, projStats: function () { return PSTAT; }, shootAt: function (a, b) { spawnProj(entById[a], entById[b], 1, 0xffffff, 0); }, /* clear line for a projectile; XP per level */
   bits: function () { var c = {}; treasBits.forEach(function (b) { c[b[2]] = (c[b[2]] || 0) + 1; }); return c; }, /* counts of the shared room props, by model */
   rooms: function () { return compTiles.filter(function (l) { return l.length && room[l[0]]; }).map(function (l) { var x = 0, z = 0; l.forEach(function (t) { x += tcx(t); z += tcz(t); }); return { r: room[l[0]], name: ROOMS[room[l[0]]].name, tiles: l.length, tier: roomTier(l[0]), x: x / l.length, z: z / l.length }; }); },
   gfx: function (q) { if (q) { opts.quality = q; saveOpts(); applyOpts(); } var ri = renderer.info.render; return { quality: opts.quality, ultra: GFX.ultra, post: !!GFX.composer, calls: ri.calls, tris: ri.triangles, programs: renderer.info.programs.length }; }, nests: function () { return Object.keys(nests).length; }, buildNest: buildNest,

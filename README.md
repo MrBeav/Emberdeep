@@ -71,7 +71,7 @@ The bonus means more gold per Treasury tile, faster sleep, eating, research, tra
 | **Den** | 50 | One bed per creature. Without beds, no creature will come. | Start |
 | **Feastery** | 60 | Cave hens and piglets feed hungry creatures. | Start |
 | **Library** | 80 | Creatures research new spells and rooms here. Lined with bookshelves; big ones get a floating tome. | Start |
-| **Training Ground** | 90 | Creatures train up to level 4. Each trainee costs 1 gold every 3 seconds. A sparring pit, training dummies and weapon racks. | Research |
+| **Training Ground** | 90 | Creatures train up to level 6. Each trainee costs 1 gold every 3 seconds. A sparring pit, training dummies and weapon racks. | Research |
 | **Ember Shrine** | 120 | More ember income and storage. Lanternbearers can't douse ember within 3 tiles of it. | Research |
 | **Prison** | 70 | Each tile holds one knocked-out hero, who slowly turns to your side. | Research |
 | **Workshop** | 100 | Lets you place traps and doors. Every tile supports 2 traps. | Research |
@@ -81,7 +81,7 @@ The bonus means more gold per Treasury tile, faster sleep, eating, research, tra
 | **Stone Bridge** | 90 | Builds across water or lava. Doesn't need 4 tiles. | Research (maps with lava) |
 
 ## Creatures
-Creatures come through your portal when you have a room they want. They need a bed in your Den, food from your Feastery and their wages. They level up by training and fighting, up to level 10, and get 12% stronger with each level.
+Creatures come through your portal when you have a room they want. They need a bed in your Den, food from your Feastery and their wages. They level up by training (up to level 6) and fighting (up to level 10), and get 12% stronger with each level. Each level takes more experience than the last: in a large Training Ground a creature reaches level 4 in about 4 to 5 minutes and level 6 in about 15.
 
 | Creature | Comes when you have | Likes | Can't stand | Works in | Special move | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
