@@ -263,7 +263,7 @@ These notes hand the project over from a long claude.ai chat, so a new session c
 
 ## UI overhaul
 - Backup of the game from before the overhaul: branch `backup/pre-ui-overhaul-2026-12-17`.
-- The owner's plan: Phase 1 layout for the phone (done), Phase 2 a carved stone, iron and ember look (done; CSS and SVG only, no heavy images, no `backdrop-filter`), Phase 3 creature and room info cards and alerts with a "go there" tap (done), Phase 4 menus.
+- The owner's plan: Phase 1 layout for the phone (done), Phase 2 a carved stone, iron and ember look (done; CSS and SVG only, no heavy images, no `backdrop-filter`), Phase 3 creature and room info cards and alerts with a "go there" tap (done), Phase 4 menus (done).
 - **Phase 1 (done):**
   - `.top` is a grid (`res`, `obj`, `left`, `right` areas). On a phone in portrait the resources are one bar across the top, with the objective under it.
   - The objective (`objectiveBox`) is a one-line banner on small screens. Tap it to open it (`setObjOpen`, `objTap`). A new objective opens it for 8 s, and tapping the map closes it.
@@ -289,6 +289,11 @@ These notes hand the project over from a long claude.ai chat, so a new session c
   - `toast(msg, kind, at)`: `at` is a unit, a tile number or `[x, z]` (`toastAt`). A toast with a place shows a Go button (`goTo`, which moves the camera there) and stays 6.5 s. The log keeps the place, and rows with one are tappable. The network wrapper and the guest's `"t"` effect carry it.
   - Places are passed for: room finished or grown, portal claimed, portal arrivals, raids and the raid warning (the gate), slain creatures, unhappy or leaving creatures, captures, breakouts and conversions, doors broken, fortified walls under attack, the Scuttler from the fire, the Sun Altar found, and the new "Your fire is under attack!" (`fireAlert`, from `hitK`, at most every 25 s per keeper).
   - `__ed.info(e, n)` opens a card for a unit or tile and reports the card's state.
+- **Phase 4 (done): menus.** CSS in the `Phase 4: menus` block just before `@media (hover: none)`.
+  - **Live main menu:** `toAttract` now builds a small working dungeon behind the menu (`attractDungeon`): five 5x5 rooms (Den, Feastery, Treasury, Library, Training Ground) as close to the fire as fit, joined by halls, plus eight creatures, fog off, no raids, plenty of gold. The simulation keeps running in `mode === "none"` while the menu is open (not while the Creature viewer is), toasts are dropped and sounds with a position are muted. The camera circles the dungeon's middle (`ATTRACT`); on a portrait screen the target is pulled 6 tiles towards the camera so the dungeon sits above the panel.
+  - `#menuOv.live` (only the main screen in mode none) lightens the overlay. `#menuSheet.mainmenu`: the title floats over the scene (`.mm-top`) and the buttons are a stone panel at the bottom (`.mm-panel`): Continue, Campaign, Skirmish and Multiplayer as big buttons, the rest as icon tiles (`.mtile`, `.mm-grid`). Wide screens put the panel on the left; phone landscape puts the big buttons in a row and the tiles in six columns.
+  - Skirmish and Options settings are in carved sections (`<section class="grp">`: The match / The map; Sound / Graphics / Game). Long screens (`#menuSheet.long`: skirmish, options, multiplayer, campaign, slots, cleared) pin their last `.sheet-actions` row to the bottom of the screen.
+  - End screens (`skEnd`, `mpEnd`, `runOver`, `duelEnd`, `cleared`) open with `endEmblem(win, tone)` (a sun for a win, a guttered fire for a loss, teal for a teal duel win). Stats are carved tiles, and the skirmish end shows `bestCrHtml()` (your highest-level living creature). The campaign depth trail is a row of carved stones.
 
 ## Open ideas and pending work
 - The owner may supply free model packs or Blender models. Put them in `assets/models/` and wire them in through `CHAR_FILES` or `PROP_FILES`. Keep them light.

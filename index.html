@@ -419,6 +419,47 @@ button.choice:hover { border-color: var(--ember); box-shadow: var(--carve), inse
 .pips i.on, .trail i.now { background: var(--ember-hot); box-shadow: 0 0 6px rgba(255, 122, 47, .6); }
 #joy { background: radial-gradient(circle, rgba(30, 24, 20, .7), rgba(14, 11, 9, .7)); border-color: var(--rim); box-shadow: var(--carve), 0 0 0 1px #070505; }
 #joyKnob, #phAttack { background: var(--ember-hot); box-shadow: var(--ember-shine); }
+/* Phase 4: menus. The main menu over the live dungeon, grouped settings, pinned actions, end screens, the depth path. */
+#menuOv.live { align-items: stretch; background: linear-gradient(180deg, rgba(6, 4, 3, .6) 0%, rgba(6, 4, 3, 0) 24%, rgba(6, 4, 3, 0) 42%, rgba(6, 4, 3, .55) 70%, rgba(6, 4, 3, .88) 100%); }
+#menuSheet.mainmenu { background: none; border: 0; box-shadow: none; padding: 0; max-width: 420px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; min-height: 100%; }
+.mm-top { text-align: center; padding-top: max(2vh, env(safe-area-inset-top, 0px)); }
+.mm-top .menu-sub { color: #e8d6c2; text-shadow: 0 1px 3px #000, 0 0 12px #000; }
+.mm-panel { margin-top: auto; background: var(--rivets), var(--slab); border: 2px solid var(--rim); border-radius: 12px; box-shadow: var(--bevel), var(--drop); padding: 14px; }
+.mm-panel .menu-list { margin: 0; max-width: none; }
+@media (min-aspect-ratio: 1/1) { #menuSheet.mainmenu { margin: 0 auto 0 4vw; } }
+@media (max-height: 520px) and (orientation: landscape) {
+  #menuSheet.mainmenu { max-width: 560px; gap: 6px; } .mm-top .menu-title { font-size: 48px; } .mm-top .menu-sub { display: none; }
+  .mm-panel { padding: 10px; } .mm-panel .menu-list { flex-direction: row; } .mm-panel .mbtn { flex: 1; min-height: 46px; justify-content: center; } .mm-panel .mbtn small { display: none; }
+  #menuSheet .mm-grid { grid-template-columns: repeat(6, 1fr); margin-top: 8px; } #menuSheet .mtile { min-height: 54px; font-size: 12px; } .mm-panel .menu-foot { margin-top: 6px !important; }
+}
+.mm-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+.mtile { min-height: 66px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 8px 4px; border-radius: 8px; border: 1px solid var(--rim); background: var(--slab-dk); box-shadow: var(--carve), 0 0 0 1px #070505; color: var(--fg); font: 600 14px/1.1 var(--font-ui); cursor: pointer; }
+.mtile svg { width: 24px; height: 24px; color: var(--ember); filter: drop-shadow(0 0 4px rgba(255, 122, 47, .45)); }
+.mtile:hover, .mtile:focus-visible { border-color: var(--ember); }
+.mtile:active { background: var(--ember-hot); color: #1a0f0a; } .mtile:active svg { color: #1a0f0a; filter: none; }
+.mm-panel .menu-foot { margin: 12px 0 0 !important; }
+.mbtn { white-space: nowrap; } .mbtn small { white-space: normal; max-width: 62%; }
+.grp { margin: 14px 0 4px; padding: 12px 12px 2px; border-radius: 10px; background: var(--slab-dk); box-shadow: var(--carve); border: 1px solid rgba(0, 0, 0, .55); }
+.grp h3 { margin-bottom: 12px; }
+#menuSheet.long > .sheet-actions:last-child { position: sticky; bottom: -20px; z-index: 2; margin: 14px -22px -22px; padding: 12px 22px calc(12px + env(safe-area-inset-bottom, 0px)); background: var(--slab); border-top: 2px solid var(--rim); border-radius: 0 0 10px 10px; box-shadow: 0 -8px 16px rgba(0, 0, 0, .45); }
+.end-emb { width: 84px; height: 84px; margin: 0 auto 8px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 50% 45%, #2a1a12, #0d0907 70%); box-shadow: var(--carve), 0 0 0 2px var(--rim), 0 0 0 4px #070505; }
+.end-emb svg { width: 58px; height: 58px; }
+.end-emb.win { color: #ffc46b; box-shadow: var(--carve), 0 0 0 2px #b8742e, 0 0 0 4px #070505, 0 0 26px rgba(255, 150, 60, .5); }
+.end-emb.win svg { filter: drop-shadow(0 0 6px rgba(255, 170, 70, .8)); }
+.end-emb.teal { color: #7fe0d0; box-shadow: var(--carve), 0 0 0 2px #2e8a7c, 0 0 0 4px #070505, 0 0 26px rgba(80, 220, 200, .45); }
+.end-emb.lose { color: #8a7a6c; }
+.end-emb + h2 { text-align: center; } .end-emb + h2 + p { margin-left: auto; margin-right: auto; text-align: center; }
+.stats div { text-align: center; }
+.stats dd { color: var(--gold); text-shadow: 0 0 10px rgba(255, 190, 90, .3); }
+.best-cr { display: flex; align-items: center; gap: 12px; margin: -6px 0 16px; padding: 10px 12px; border-radius: 8px; background: var(--slab-dk); box-shadow: var(--carve); }
+.best-cr small { display: block; font: 600 11px/1 var(--font-ui); letter-spacing: .09em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+.best-cr b { font: 700 18px/1 var(--font-display); color: var(--ember); } .best-cr span:not(.ic-chip) { color: var(--muted); }
+.trail { gap: 0; margin: 8px 0 14px; }
+.trail i { width: 32px; height: 32px; border-radius: 8px 8px 10px 10px; background: var(--slab-dk); border: 1px solid #070505; box-shadow: var(--carve), 0 0 0 1px var(--rim); color: #6f6156; }
+.trail i.done { color: #c79a6e; background: linear-gradient(180deg, #3a2a20, #1d1510); box-shadow: var(--bevel), 0 0 0 1px #6a4a32; }
+.trail i.now { color: #1a0f0a; transform: translateY(2px) scale(1.12); }
+.trail b { width: 10px; height: 4px; background: #070505; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06); }
+@media (max-width: 520px) { .grp { padding: 10px 10px 0; } .grp .field { grid-template-columns: 1fr; gap: 6px; } .trail { flex-wrap: nowrap; } .trail i { width: 27px; height: 28px; font-size: 13px; } .trail b { width: 5px; } }
 @media (hover: none) { kbd { display: none; } }
 @media (max-width: 640px) {
   .pill { font-size: 14px; padding: 5px 8px; gap: 5px; }
@@ -436,6 +477,7 @@ button.choice:hover { border-color: var(--ember); box-shadow: var(--carve), inse
   .objective { font-size: 13px; }
   .sheet { padding: 18px; }
   .sheet h2 { font-size: 38px; }
+  #menuSheet.long > .sheet-actions:last-child { margin: 14px -18px -18px; padding-left: 18px; padding-right: 18px; }
 }
 @media (max-height: 520px) and (orientation: landscape) {
   #minimap { width: 92px; height: 92px; }
@@ -4014,6 +4056,7 @@ function noise(dur, vol, type, freq, o) {
 var SND_GAP = { drip: 0.4, cluck: 0.5, oink: 0.5, page: 0.5, thwack: 0.15, crackle: 0.4, anvil: 0.5, wind: 1.5, chime: 1, chain: 0.6, snore: 0.8, dig: 0.09, swing: 0.05, impact: 0.05, coin: 0.06, claim: 0.12, shoot: 0.06, fire: 0.08, death: 0.1, hurt: 0.08, door: 0.1, thud: 0.15, fortify: 0.2, build: 0.04 };
 function snd(name, x, z) {
   if (!AU.ctx || AU.ctx.state !== "running" || opts.vol <= 0) return;
+  if (mode === "none" && x !== undefined) return; /* the menu's backdrop dungeon stays quiet */
   var now = AU.ctx.currentTime, gap = SND_GAP[name] || 0.03;
   if (AU.last[name] && now - AU.last[name] < gap) return;
   var v = 1, pan = 0;
@@ -6254,6 +6297,7 @@ function updateTray() {
 var lastToast = "", lastToastT = 0;
 var msgLog = [], logUnread = 0;
 function toast(msg, kind, at) {
+  if (mode === "none") return; /* the main menu's backdrop dungeon */
   var now = performance.now();
   if (msg === lastToast && now - lastToastT < 1500) return;
   at = toastAt(at);
@@ -7176,7 +7220,36 @@ function rand() { return Math.floor(Math.random() * 2147483647); }
 function hasSave() { try { return !!localStorage.getItem(SAVE_KEY); } catch (e) { return false; } }
 function saveRun() { writeJSON(RUN_KEY, run); }
 function maybeHelp() { var seen = false; try { seen = !!localStorage.getItem(HELP_KEY); } catch (e) {} if (!seen) openHelp(); }
-function toAttract() { mode = "none"; run = null; cfg = defaultCfg(); newGame(rand()); }
+var ATTRACT = null;
+function toAttract() {
+  mode = "none"; run = null; cfg = defaultCfg(); cfg.fog = false; cfg.firstRaid = 1e9; cfg.label = "Menu";
+  newGame(rand()); attractDungeon();
+}
+/* the main menu's backdrop (UI Phase 4): a small working dungeon round the fire, with no enemies, that runs behind the menu */
+function attractDungeon() {
+  var hx = heart.tile % W, hy = (heart.tile / W) | 0, x, y, n;
+  function ok(x0, y0, x1, y1) { for (y = y0 - 1; y <= y1 + 1; y++) for (x = x0 - 1; x <= x1 + 1; x++) { if (x < 2 || y < 2 || x > W - 3 || y > H - 3) return false; n = idx(x, y); if (struct[n] || tiles[n] === T_BED || room[n]) return false; } return true; }
+  function floor(n, r) { if (struct[n] || tiles[n] === T_BED) return; tiles[n] = T_FLOOR; under[n] = 0; owner[n] = 1; mark[n] = 0; if (r !== undefined) room[n] = r; }
+  function hall(x0, y0, x1, y1) { var sx = x1 > x0 ? 1 : -1, sy = y1 > y0 ? 1 : -1; for (x = x0; x !== x1; x += sx) floor(idx(x, y0)); for (y = y0; y !== y1 + sy; y += sy) floor(idx(x1, y)); }
+  var want = [R_LAIR, R_HATCH, R_TREAS, R_LIB, R_TRAIN], spots = [], k = 0, cx = heart.x, cz = heart.z;
+  [-14, -8, -2, 4, 10].forEach(function (ox) { [-14, -8, -2, 4, 10].forEach(function (oy) { if (ox !== -2 || oy !== -2) spots.push([ox, oy]); }); });
+  spots.sort(function (a, b) { return Math.hypot(a[0] + 2, a[1] + 2) - Math.hypot(b[0] + 2, b[1] + 2); });
+  for (var i = 0; i < spots.length && k < want.length; i++) {
+    var x0 = hx + spots[i][0], y0 = hy + spots[i][1], x1 = x0 + 4, y1 = y0 + 4; if (!ok(x0, y0, x1, y1)) continue;
+    for (y = y0; y <= y1; y++) for (x = x0; x <= x1; x++) floor(idx(x, y), want[k]);
+    hall(hx, hy, x0 + 2, y0 + 2); k++; cx += x0 + 2.5; cz += y0 + 2.5;
+  }
+  ATTRACT = { x: cx / (k + 1), z: cz / (k + 1) };
+  HEART_STORE = Math.max(HEART_STORE, 60000); heartGold = 40000; explored.fill(1);
+  recount(); updateVision();
+  for (n = 0; n < N; n++) if (room[n] === R_TREAS && owner[n] === 1) tgold[n] = tileStore(n) * 0.7;
+  ["gnarl", "gnarl", "cinderwisp", "mothwitch", "bonewarden", "cindermonk", "ashdrake", "gravewight"].forEach(function (t, j) {
+    var a = j * 0.8, e = spawnUnit(t, heart.x + Math.cos(a) * 2.4, heart.z + Math.sin(a) * 2.4, 1 + (j % 4));
+    if (e) { e.hunger = 0.1; e.tired = 0.1 + j * 0.08; e.happy = 1; e.claimNest = true; e.reg = true; }
+  });
+  mapDirty = wallDirty = floorDirty = decorDirty = true;
+  cam.tx = heart.x; cam.tz = heart.z; cam.dist = cam.distT = 21; cam.yaw = cam.yawT = 0.6;
+}
 function skirmishCfg(k) {
   var c = defaultCfg(); Object.assign(c, DIFF[k.diff] || {});
   c.startGold = { low: 1000, normal: 1500, high: 3000 }[k.gold] || 1500;
@@ -7278,6 +7351,19 @@ function segHtml(group, cur, items, act) {
   }).join("") + "</div>";
 }
 function field(label, html) { return '<div class="field"><span>' + label + "</span>" + html + "</div>"; }
+/* end screens (UI Phase 4): a carved emblem over the title, a burning sun for a win, a guttered fire for a loss */
+function endEmblem(win, tone) {
+  var d = win ? '<circle cx="32" cy="34" r="11" fill="currentColor" opacity=".9"/><path d="M32 8v8M32 52v8M6 34h8M50 34h8M13.6 15.6l5.7 5.7M44.7 46.7l5.7 5.7M13.6 52.4l5.7-5.7M44.7 21.3l5.7-5.7"/>'
+    : '<path d="M32 12c4 8 12 12 12 24a12 12 0 0 1-24 0c0-6 3-9 5-12 1 4 3 6 5 6-2-7 0-13 2-18z" opacity=".45"/><path d="M16 56h32"/><path d="M24 48h16"/>';
+  return '<div class="end-emb' + (win ? " win" : " lose") + (tone ? " " + tone : "") + '"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true">' + d + "</svg></div>";
+}
+/* the keeper's best creature this game: the highest level one still alive */
+function bestCrHtml() {
+  var b = null; ents.forEach(function (e) { if (e.dead || e.side !== CR || foreign(e)) return; if (!b || e.level > b.level || (e.level === b.level && e.xp > b.xp)) b = e; });
+  if (!b) return "";
+  var U = UT[b.type];
+  return '<div class="best-cr"><span class="ic-chip" style="background:' + U.col + '">' + U.name.charAt(0) + "</span><div><small>Your best creature</small><b>" + U.name + "</b> <span>level " + b.level + "</span></div></div>";
+}
 function statsHtml(list) { return '<dl class="stats">' + list.map(function (s) { return "<div><dt>" + s[0] + "</dt><dd>" + s[1] + "</dd></div>"; }).join("") + "</dl>"; }
 /* =========================================================
    Creature viewer (main menu). Shows every unit with the new (GLB) or built-in model,
@@ -7421,18 +7507,21 @@ function vwTick(dt) {
 var SCREENS = {
   main: function () {
     var cl = continueLabel();
-    return '<h1 class="menu-title">Emberdeep</h1><p class="menu-sub">Dig deep, burn bright, and keep the lanterns out.</p><div class="menu-list">' +
+    function tile(act, label, ic, arg) { return '<button class="mtile" data-act="' + act + '"' + (arg ? ' data-arg="' + arg + '"' : "") + ">" + svg(ic) + "<span>" + label + "</span></button>"; }
+    return '<div class="mm-top"><h1 class="menu-title">Emberdeep</h1><p class="menu-sub">Dig deep, burn bright, and keep the lanterns out.</p></div>' +
+      '<div class="mm-panel"><div class="menu-list">' +
       (cl ? '<button class="mbtn primary" data-act="continue">Continue<small>' + cl + "</small></button>" : "") +
       '<button class="mbtn' + (cl ? "" : " primary") + '" data-act="campaign">Campaign<small>Roguelite runs</small></button>' +
       '<button class="mbtn" data-act="skirmish">Skirmish<small>One dungeon, your rules</small></button>' +
-      '<button class="mbtn" data-act="tutorial">Tutorial<small>Learn the basics step by step</small></button>' +
-      '<button class="mbtn" data-act="viewer">Creature viewer<small>Models and animations</small></button>' +
-      '<button class="mbtn" data-act="showcaseMenu">Showcase<small>All rooms, or watch two AI keepers duel</small></button>' +
-      (anySlots() ? '<button class="mbtn" data-act="slots" data-arg="load">Load game<small>' + slotCount() + ' saved</small></button>' : "") +
-      '<button class="mbtn" data-act="multiplayer">Multiplayer<small>Versus or co-op with a friend online</small></button>' +
-      '<button class="mbtn" data-act="options">Options</button>' +
-      '<button class="mbtn" data-act="help">How to play</button></div>' +
-      '<p class="menu-foot">' + shardsHtml(meta.shards) + " embershards</p>";
+      '<button class="mbtn" data-act="multiplayer">Multiplayer<small>Versus or co-op online</small></button></div>' +
+      '<div class="mm-grid">' +
+      tile("tutorial", "Tutorial", '<path d="M4 5.5C6.5 4 9.5 4 12 6c2.5-2 5.5-2 8-.5V19c-2.5-1.5-5.5-1.5-8 .5-2.5-2-5.5-2-8-.5z"/><path d="M12 6v13.5"/>') +
+      tile("showcaseMenu", "Showcase", '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/>') +
+      tile("viewer", "Creatures", '<circle cx="12" cy="7" r="3.2"/><path d="M5 21c.6-4.6 3.3-7 7-7s6.4 2.4 7 7"/><path d="M8.5 5 6.5 2.5M15.5 5l2-2.5"/>') +
+      (anySlots() ? tile("slots", "Load game", '<path d="M3 7h6l2 2h10v10H3z"/><path d="M12 12v5M9.5 14.5 12 17l2.5-2.5"/>', "load") : "") +
+      tile("options", "Options", '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9 7 7M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/>') +
+      tile("help", "How to play", '<circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.2a2.8 2.8 0 1 1 3.8 2.6c-.8.3-1.1.9-1.1 1.7v.6"/><circle cx="12" cy="17.2" r=".6" fill="currentColor"/>') +
+      '</div><p class="menu-foot">' + shardsHtml(meta.shards) + " embershards</p></div>";
   },
   showcaseMenu: function () {
     return '<h2>Showcase</h2><p class="dim-p">Look around a finished dungeon, or sit back and watch.</p><div class="menu-list">' +
@@ -7441,7 +7530,7 @@ var SCREENS = {
       '<div class="sheet-actions"><button class="btn-sec" data-act="main">Back</button></div>';
   },
   duelEnd: function (win) {
-    return "<h2>" + (win ? "The ember keeper wins" : "The teal keeper wins") + "</h2><p>" + (win ? "The teal fire is out. The ember keeper rules the deep." : "The ember fire is out. The teal keeper rules the deep.") + "</p>" +
+    return endEmblem(true, win ? "" : "teal") + "<h2>" + (win ? "The ember keeper wins" : "The teal keeper wins") + "</h2><p>" + (win ? "The teal fire is out. The ember keeper rules the deep." : "The ember fire is out. The teal keeper rules the deep.") + "</p>" +
       statsHtml([["Time", fmtTime(elapsed)], ["Ember creatures at most", !K || KI === 1 ? peakCr : K[1].peakCr], ["Teal creatures at most", K ? (KI === 2 ? peakCr : K[2].peakCr) : 0]]) +
       '<div class="sheet-actions"><button class="btn-sec" data-act="main">Main menu</button><button class="btn-main" data-act="duel">Watch another</button></div>';
   },
@@ -7472,15 +7561,17 @@ var SCREENS = {
   skirmish: function () {
     var k = opts.sk;
     return "<h2>Skirmish</h2><p>One dungeon against the heroes, set up the way you like.</p>" +
+      '<section class="grp"><h3>The match</h3>' +
       field("Difficulty", segHtml("diff", k.diff, [["easy", "Easy"], ["normal", "Normal"], ["hard", "Hard"], ["brutal", "Brutal"]], "sk")) +
+      field("Opponents", segHtml("opp", k.opp || "heroes", [["heroes", "Heroes"], ["rival", "Rival keeper"], ["both", "Both"]], "sk")) +
+      field("Victory", segHtml("win", k.win, [["altar", "Burn the altar"], ["survive", "Altar or survive 6 raids"]], "sk")) +
       field("Starting gold", segHtml("gold", k.gold, [["low", "1,000"], ["normal", "1,500"], ["high", "3,000"]], "sk")) +
+      '</section><section class="grp"><h3>The map</h3>' +
       field("Gold seams", segHtml("map", k.map, [["sparse", "Sparse"], ["normal", "Normal"], ["rich", "Rich"]], "sk")) +
       field("Layout", segHtml("layout", k.layout || "random", [["random", "Random"], ["classic", "Classic"], ["lake", "Lake"], ["ridge", "Ridge"], ["tunnels", "Tunnels"], ["goldrush", "Gold rush"]], "sk")) +
       field("Terrain", segHtml("terrain", k.terrain || "caverns", [["caverns", "Caverns"], ["water", "Waterways"], ["flooded", "Flooded keep"], ["lava", "Lava fields"]], "sk")) +
-      field("Opponents", segHtml("opp", k.opp || "heroes", [["heroes", "Heroes"], ["rival", "Rival keeper"], ["both", "Both"]], "sk")) +
       field("Fog of war", segHtml("fog", k.fog || "on", [["on", "On"], ["off", "Off"]], "sk")) +
-      field("Victory", segHtml("win", k.win, [["altar", "Burn the altar"], ["survive", "Altar or survive 6 raids"]], "sk")) +
-      '<div class="field"><label for="skSeed">Map seed</label><input id="skSeed" inputmode="numeric" autocomplete="off" placeholder="Random" value="' + (k.seed || "") + '"></div>' +
+      '<div class="field"><label for="skSeed">Map seed</label><input id="skSeed" inputmode="numeric" autocomplete="off" placeholder="Random" value="' + (k.seed || "") + '"></div></section>' +
       (skFromMp ? '<div class="sheet-actions"><button class="btn-sec" data-act="multiplayer">Back</button><button class="btn-main" data-act="multiplayer">Confirm settings</button></div>'
         : '<div class="sheet-actions"><button class="btn-sec" data-act="main">Back</button><button class="btn-main" data-act="startsk">Start skirmish</button></div>');
   },
@@ -7506,26 +7597,28 @@ var SCREENS = {
     if (NET.keep) return "<h2>The other keeper left</h2><p>The game is saved. Choose Multiplayer, then Resume, and your friend can join with the new code to carry on where you stopped.</p>" +
       statsHtml([["Time", fmtTime(elapsed)], ["Raids survived", waveNo], ["Heroes slain", kills]]) +
       '<div class="sheet-actions"><button class="btn-main" data-act="multiplayer">Multiplayer</button><button class="btn-sec" data-act="main">Main menu</button></div>';
-    return "<h2>" + (win ? (vs ? "The other keeper falls" : "Victory in the deep") : "Your fire has been extinguished") + "</h2><p>" + (win ? (vs ? "Their teal fire is shattered. The deep is yours." : "Together you broke the enemies of the deep. The dungeon is yours.") : (vs ? "The other keeper put out your fire and the ember goes cold." : "The fire you shared has gone out and the ember goes cold.")) + "</p>" +
+    return endEmblem(win) + "<h2>" + (win ? (vs ? "The other keeper falls" : "Victory in the deep") : "Your fire has been extinguished") + "</h2><p>" + (win ? (vs ? "Their teal fire is shattered. The deep is yours." : "Together you broke the enemies of the deep. The dungeon is yours.") : (vs ? "The other keeper put out your fire and the ember goes cold." : "The fire you shared has gone out and the ember goes cold.")) + "</p>" +
       statsHtml([["Time", fmtTime(elapsed)], ["Raids survived", waveNo], ["Heroes slain", kills]]) +
       '<div class="sheet-actions"><button class="btn-main" data-act="main">Main menu</button></div>';
   },
   options: function () {
-    return "<h2>Options</h2>" +
+    return "<h2>Options</h2>" + '<section class="grp"><h3>Sound</h3>' +
       field("Volume", segHtml("vol", opts.vol, [[0, "Off"], [0.4, "Low"], [0.8, "Medium"], [1, "High"]], "opt")) +
       field("Music", segHtml("musVol", opts.musVol, [[0, "Off"], [0.3, "Low"], [0.6, "Medium"], [1, "High"]], "opt")) +
       field("Sound effects", segHtml("sfxVol", opts.sfxVol, [[0, "Off"], [0.4, "Low"], [0.85, "Medium"], [1, "High"]], "opt")) +
+      '</section><section class="grp"><h3>Graphics</h3>' +
       field("Graphics", segHtml("quality", opts.quality, [["low", "Low"], ["medium", "Medium"], ["high", "High"], ["ultra", "Ultra"]], "opt")) +
       field("Creature models", segHtml("creatures", opts.creatures, [["sculpted", "New"], ["classic", "Classic"]], "opt")) +
       field("Hero models", segHtml("heroes", opts.heroes, [["sculpted", "New"], ["kaykit", "KayKit"]], "opt")) +
       field("Particles", segHtml("particles", opts.particles, [["full", "Full"], ["low", "Reduced"]], "opt")) +
+      '</section><section class="grp"><h3>Game</h3>' +
       field("Control hints", segHtml("hints", opts.hints ? "on" : "off", [["on", "Shown"], ["off", "Hidden"]], "opt")) +
       field("Starting speed", segHtml("speed", opts.speed, [[1, "&times;1"], [2, "&times;2"], [3, "&times;3"]], "opt")) +
       field("Campaign progress", '<div><button class="btn-sec danger" data-act="reset">' + (pendingReset ? "Press again to erase all embershards and upgrades" : "Reset embershards and upgrades") + "</button></div>") +
-      '<div class="sheet-actions"><button class="btn-main" data-act="back">Done</button></div>';
+      '</section><div class="sheet-actions"><button class="btn-main" data-act="back">Done</button></div>';
   },
   cleared: function () {
-    var h = "<h2>Depth " + run.depth + " cleared</h2>" + trail(run.depth + 1) +
+    var h = endEmblem(true) + "<h2>Depth " + run.depth + " cleared</h2>" + trail(run.depth + 1) +
       "<p>" + (run.lastEarned ? "You earned " + shardsHtml(run.lastEarned) + " embershards. " : "") +
       (run.carry.length ? "Coming with you: " + run.carry.map(function (c) { return UT[c.type].name + " (level " + c.level + ")"; }).join(", ") + ". " : "None of your creatures survived to follow you. ") +
       "You carry " + fmt(run.gold) + " gold forward.</p><h3>Choose a bargain</h3>" +
@@ -7547,7 +7640,7 @@ var SCREENS = {
     }).join("") + "</div>";
   },
   runOver: function (a) {
-    return "<h2>" + (a.win ? "The Cathedral burns" : "The run is over") + "</h2><p>" +
+    return endEmblem(a.win) + "<h2>" + (a.win ? "The Cathedral burns" : "The run is over") + "</h2><p>" +
       (a.win ? "You broke the heroes in the deepest dark. " : "Your keeper fell on depth " + a.depth + ". ") +
       "This run earned " + shardsHtml(a.shards) + " embershards.</p>" +
       statsHtml([["Depth reached", a.depth], ["Heroes slain", a.kills], ["Bargains struck", a.bargains], ["Embershards", fmt(meta.shards)]]) +
@@ -7567,9 +7660,9 @@ var SCREENS = {
     return h + '</div><div class="sheet-actions"><button class="btn-sec" data-act="slotsBack">Back</button></div>';
   },
   skEnd: function (win) {
-    return "<h2>" + (win ? (cfg.opp === "rival" ? "The rival falls" : cfg.opp === "both" ? "Victory in the deep" : "The altar burns") : "Your fire has been extinguished") + "</h2><p>" +
+    return endEmblem(win) + "<h2>" + (win ? (cfg.opp === "rival" ? "The rival falls" : cfg.opp === "both" ? "Victory in the deep" : "The altar burns") : "Your fire has been extinguished") + "</h2><p>" +
       (win ? (cfg.opp === "rival" ? "The rival keeper's fire is shattered. The deep is yours." : cfg.opp === "both" ? "The heroes and the rival keeper are broken. The dungeon is yours." : "The heroes' light goes out of the deep. The dungeon is yours.") : (cfg.opp === "rival" ? "The rival keeper's army extinguished your fire and the ember goes cold." : "Your fire has been extinguished and the ember goes cold.")) + "</p>" +
-      statsHtml([["Time", fmtTime(elapsed)], ["Raids survived", waveNo], ["Heroes slain", kills], ["Most creatures", peakCr]]) +
+      statsHtml([["Time", fmtTime(elapsed)], ["Raids survived", waveNo], ["Heroes slain", kills], ["Most creatures", peakCr]]) + bestCrHtml() +
       '<div class="sheet-actions"><button class="btn-sec" data-act="main">Main menu</button><button class="btn-sec" data-act="skirmish">Change settings</button>' +
       (win ? '<button class="btn-sec" data-act="keepplay">Keep playing</button>' : '<button class="btn-sec" data-act="startsk">Retry map</button>') +
       '<button class="btn-main" data-act="nextmap">Next map</button></div>';
@@ -7581,7 +7674,10 @@ function showScreen(name, arg) {
   if (name === "options" && screenName !== "options") optsBack = screenName === "pause" ? "pause" : "main";
   if (name !== "options") pendingReset = false;
   screenName = name; menuSheet.innerHTML = SCREENS[name](arg);
-  menuSheet.classList.toggle("small", name === "main" || name === "pause");
+  menuSheet.classList.toggle("small", name === "pause");
+  menuSheet.classList.toggle("mainmenu", name === "main");
+  menuSheet.classList.toggle("long", /^(skirmish|options|multiplayer|campaign|slots|cleared)$/.test(name));
+  menuOv.classList.toggle("live", name === "main" && mode === "none");
   menuOv.hidden = false; tooltipEl.hidden = true; menuOv.scrollTop = 0;
   if (lastType === "mouse") { var f = menuSheet.querySelector("button:not([disabled])"); if (f) try { f.focus({ preventScroll: true }); } catch (e) {} }
 }
@@ -8294,12 +8390,16 @@ var hudEl = $("hud");
 function frame(now) {
   var rdt = Math.min(0.1, (now - last) / 1000 || 0); last = now;
   handleKeys(rdt);
-  if (mode === "none") cam.yawT += rdt * 0.06;
+  if (mode === "none") {
+    cam.yawT += rdt * 0.06;
+    /* the menu's dungeon: circle its middle, held in the top half of a phone screen above the menu panel */
+    if (ATTRACT) { var ad = vh > vw ? 6 : 0; cam.tx = ATTRACT.x + Math.sin(cam.yaw) * ad; cam.tz = ATTRACT.z + Math.cos(cam.yaw) * ad; }
+  }
   updateTension(rdt);
   var hudVis = mode === "none" ? "hidden" : ""; if (hudEl.style.visibility !== hudVis) hudEl.style.visibility = hudVis;
   updateCamera(rdt);
   if (NET.role === "guest") netGuestFrame(rdt);
-  else if (!paused && !gameOver && (NET.role === "host" || !overlayOpen())) { /* a co-op host's menus don't stop the game for the guest */
+  else if (!paused && !gameOver && (NET.role === "host" || !overlayOpen() || (mode === "none" && !(VW && VW.open)))) { /* the main menu's dungeon lives behind it */ /* a co-op host's menus don't stop the game for the guest */
     var sim = rdt * speed, steps = Math.max(1, Math.ceil(sim / 0.05)), sd = sim / steps;
     NET.inSim = true;
     for (var i = 0; i < steps && !gameOver; i++) simStep(sd);
