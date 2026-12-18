@@ -4,7 +4,7 @@ const { openGame } = require('./_page');
   const out = process.argv[2] || '.', dist = +(process.argv[3] || 6);
   const { browser, page, errors } = await openGame({ width: 1000, height: 700 });
   await page.evaluate(() => { localStorage.clear(); localStorage.setItem('emberdeep-help-v1', '1'); }); await page.reload(); await page.waitForTimeout(800);
-  await page.click('[data-act=showcase]'); await page.waitForTimeout(6000);
+  await page.click('[data-act=showcaseMenu]'); await page.waitForTimeout(400); await page.click('[data-act=showcase]'); await page.waitForTimeout(6000);
   const rooms = await page.evaluate(() => __ed.rooms());
   const seen = {};
   for (const r of rooms) {

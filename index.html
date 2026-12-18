@@ -1814,10 +1814,22 @@ function roomTexFor(r) {
       c.lineWidth = 2; c.beginPath(); for (i = 0; i < 5; i++) { var aa = i / 5 * 7 * 2 - Math.PI / 2; c.lineTo(S / 2 + Math.cos(aa * 0.9) * S * 0.33, S / 2 + Math.sin(aa * 0.9) * S * 0.33); } c.stroke();
       for (i = 0; i < 6; i++) { var ra = i / 6 * 6.283; c.fillStyle = "rgba(255,150,60,.8)"; c.fillRect(S / 2 + Math.cos(ra) * S * 0.42 - 4, S / 2 + Math.sin(ra) * S * 0.42 - 4, 8, 8); }
     } else if (r === R_PRISON) {
-      c.fillStyle = "#141210"; c.fillRect(0, 0, S, S); noise(1500, 0.2, 0.04, 3);
-      c.fillStyle = "#4a4640"; for (i = 0; i <= 8; i++) { c.fillRect(i * 32 - 4, 0, 8, S); c.fillRect(0, i * 32 - 4, S, 8); }
-      c.fillStyle = "rgba(255,255,255,.08)"; for (i = 0; i <= 8; i++) { c.fillRect(i * 32 - 4, 0, 2, S); c.fillRect(0, i * 32 - 4, S, 2); }
-      c.fillStyle = "rgba(120,70,40,.35)"; for (i = 0; i < 30; i++) c.fillRect(R() * S, R() * S, 4, 4);
+      /* the Prison upgrade: worn, uneven flagstones with dark mortar, damp stains and loose straw (the old iron grid read as a cage floor) */
+      c.fillStyle = "#16120f"; c.fillRect(0, 0, S, S);
+      var rows = [[0, 0.52], [0.52, 1]], cuts = [[0, 0.38, 0.7, 1], [0, 0.22, 0.64, 1]];
+      rows.forEach(function (rw, ri) {
+        var cs = cuts[ri];
+        for (var ci = 0; ci < cs.length - 1; ci++) {
+          var x0 = cs[ci] * S + 4, x1 = cs[ci + 1] * S - 4, y0 = rw[0] * S + 4, y1 = rw[1] * S - 4, j = function () { return (R() - 0.5) * 7; };
+          var v = 52 + R() * 16; c.fillStyle = "rgb(" + (v * 1.05 | 0) + "," + (v * 0.98 | 0) + "," + (v * 0.9 | 0) + ")";
+          c.beginPath(); c.moveTo(x0 + j(), y0 + j()); c.lineTo((x0 + x1) / 2 + j(), y0 + j()); c.lineTo(x1 + j(), y0 + j()); c.lineTo(x1 + j(), (y0 + y1) / 2 + j()); c.lineTo(x1 + j(), y1 + j()); c.lineTo((x0 + x1) / 2 + j(), y1 + j()); c.lineTo(x0 + j(), y1 + j()); c.lineTo(x0 + j(), (y0 + y1) / 2 + j()); c.closePath(); c.fill();
+          c.strokeStyle = "rgba(255,240,220,.07)"; c.lineWidth = 2; c.stroke();
+        }
+      });
+      noise(2200, 0.18, 0.05, 3);
+      blot(c, S, R, 7, "rgba(90,70,50,.10)", "rgba(0,0,0,.22)", 0.08, 0.2);
+      for (i = 0; i < 3; i++) { c.fillStyle = "rgba(70,40,28,.22)"; c.beginPath(); c.ellipse(R() * S, R() * S, 10 + R() * 22, 6 + R() * 12, R() * 3, 0, 7); c.fill(); }
+      c.lineWidth = 1.6; for (i = 0; i < 26; i++) { var sx0 = R() * S, sy0 = R() * S, sa = R() * 6.3, sl = 8 + R() * 16; c.strokeStyle = "rgba(200,168,96," + (0.25 + R() * 0.3) + ")"; c.beginPath(); c.moveTo(sx0, sy0); c.lineTo(sx0 + Math.cos(sa) * sl, sy0 + Math.sin(sa) * sl); c.stroke(); }
     } else if (r === R_WORK) {
       c.fillStyle = "#4a3220"; c.fillRect(0, 0, S, S);
       for (i = 0; i < 6; i++) { var v3 = 110 + R() * 30; c.fillStyle = "rgb(" + (v3 * 0.85 | 0) + "," + (v3 * 0.68 | 0) + "," + (v3 * 0.5 | 0) + ")"; c.fillRect(2, i * 43 + 2, S - 4, 39); for (var g2 = 0; g2 < 4; g2++) stroke("rgba(40,20,10,.22)", 1, [4, i * 43 + 8 + g2 * 8, S - 4, i * 43 + 9 + g2 * 8]); c.fillStyle = "#2a2018"; c.fillRect(10, i * 43 + 18, 4, 4); c.fillRect(S - 14, i * 43 + 18, 4, 4); }
@@ -1875,9 +1887,9 @@ var CP_FILES = {}, CP_LIGHT = {};
 CP_FILES[R_LIB] = "library"; CP_FILES[R_TREAS] = "treasury"; CP_FILES[R_LAIR] = "den"; CP_FILES[R_HATCH] = "feastery";
 CP_FILES[R_TRAIN] = "training"; CP_FILES[R_WORK] = "workshop"; CP_FILES[R_PRISON] = "prison"; CP_FILES[R_SHRINE] = "shrine";
 CP_LIGHT[R_LIB] = [0xb98cff, 1.1, 1.8, 1.4]; CP_LIGHT[R_TREAS] = [0xffc14a, 0, 1.4, 1.6]; CP_LIGHT[R_LAIR] = [0xff8a2a, 1.1, 1.6, 0.8];
-CP_LIGHT[R_WORK] = [0xff7a2f, 1.0, 1.5, 0.6]; CP_LIGHT[R_SHRINE] = [0xff6a1a, 1.3, 2.0, 1.2];
+CP_LIGHT[R_WORK] = [0xff7a2f, 1.0, 1.5, 0.6]; CP_LIGHT[R_PRISON] = [0xff5a2a, 0.7, 1.3, 0.35]; CP_LIGHT[R_SHRINE] = [0xff6a1a, 1.3, 2.0, 1.2];
 var cpComp = null, cpTiles = {}, cpNear = {}; /* cpNear: also the tiles round a Grand centerpiece, which spills onto them */ /* the tiles of the room whose centerpiece is being built */
-var CP_ANIM = { hoard: ["hoard"], spin: ["spiny", 0.8], spinr: ["spiny", -0.5], spinz: ["spinz", 1], bob: ["bob"], flick: ["flick", 0], flick2: ["flick", 1] };
+var CP_ANIM = { sway: ["sway"], hoard: ["hoard"], spin: ["spiny", 0.8], spinr: ["spiny", -0.5], spinz: ["spinz", 1], bob: ["bob"], flick: ["flick", 0], flick2: ["flick", 1] };
 var WEAPON_PARTS = ["1H_Sword_Offhand", "Badge_Shield", "Rectangle_Shield", "Round_Shield", "Spike_Shield", "1H_Sword", "2H_Sword", "Spellbook", "Spellbook_open", "1H_Wand", "2H_Staff",
   "Knife_Offhand", "1H_Crossbow", "2H_Crossbow", "Knife", "Throwable", "1H_Axe_Offhand", "Barbarian_Round_Shield", "1H_Axe", "2H_Axe", "Mug"];
 var CHAR_FILES = {
@@ -2044,7 +2056,8 @@ var SC = {}, SC_FILES = ["nest_gnarl", "nest_cinderwisp", "nest_mothwitch", "nes
   "grave_a", "grave_b", "grave_c", "crypt", "temple_altar", "temple_pillar", "hen", "piglet", "feed_sacks", "ham_rack",
   "bookcase_a", "bookcase_b", "bookcase_c", "book_pile", "reading_desk", "reading_stand", "candles", "bookcase_mid_a", "bookcase_mid_b", "globe", "scroll_basket",
   "dummy_pell", "dummy_target", "weapon_rack", "shield_pile", "weights",
-  "rune_stone_a", "rune_stone_b", "ember_cluster", "ember_crack"];
+  "rune_stone_a", "rune_stone_b", "ember_cluster", "ember_crack",
+  "wall_chains", "straw_pallet", "bucket", "chain_post", "stocks"]; /* the Prison's are made by tools/blender/prison.py */
 var scLit = new THREE.MeshLambertMaterial({ vertexColors: true }), scGlow = new THREE.MeshBasicMaterial({ vertexColors: true });
 function scMerge(root) {
   var L = { lit: [], glow: [] }, out = {};
@@ -2774,6 +2787,7 @@ function animateCenterpieces(t) {
   centerAnims.forEach(function (a, i) {
     if (a.kind === "bob") a.o.position.y = a.base + Math.sin(t * 1.6 + i) * 0.06;
     else if (a.kind === "spinz") a.o.rotation.z = t * a.sp;
+    else if (a.kind === "sway") { a.o.rotation.x = Math.sin(t * 1.1 + i) * 0.07; a.o.rotation.z = Math.sin(t * 0.8 + i * 2) * 0.05; } /* the Prison's hanging cage */
     else if (a.kind === "spiny") a.o.rotation.y = t * a.sp;
     else if (a.kind === "flick") a.o.scale.y = a.base * (1 + 0.2 * Math.sin(t * 11 + a.ph * 2));
     else if (a.kind === "pulse") a.o.material.opacity = 0.6 + 0.3 * Math.sin(t * 4);
@@ -3088,7 +3102,31 @@ function rebuildDecor() {
         else if (hash(x, y, 78) < 0.35) shrineBits.push([cx + (hash(x, y, 79) - 0.5) * 0.4, cz + (hash(x, y, 80) - 0.5) * 0.4, 1, rot]);
         break;
       case R_PRISON:
-        edgeDirs(n).forEach(function (dd) { prisonFence.push([cx + DIRS[dd][0] * 0.46, cz + DIRS[dd][1] * 0.46, DIRS[dd][1] !== 0]); });
+        var pe0 = edgeDirs(n);
+        if (SC.wall_chains && SC.chain_post) { /* the Prison upgrade (models: tools/blender/prison.py): loose and scattered, with the Library's rules */
+          var pb = libRoom(n), psol = pe0.filter(function (d) { var ex = x + DIRS[d][0], ey = y + DIRS[d][1]; return !inb(ex, ey) || tiles[ey * W + ex] <= T_HWALL; });
+          pe0.forEach(function (dd) { if (psol.indexOf(dd) < 0) prisonFence.push([cx + DIRS[dd][0] * 0.46, cz + DIRS[dd][1] * 0.46, DIRS[dd][1] !== 0]); }); /* bars on the open sides only */
+          if (cpNear[n]) break;
+          if (psol.length < pe0.length && pb.walled && psol.length < 2) break; /* keep a walled room's ways in clear */
+          if (psol.length && hash(x, y, 93) < 0.5) { /* against the rock: chains and manacles, a straw bed, or a bucket in a corner */
+            var pw = DIRS[psol[0]], psl = (hash(x, y, 94) - 0.5) * 0.35, pk = hash(x, y, 95);
+            if (pk < 0.55) treasBits.push([cx + pw[0] * 0.4 - pw[1] * psl, cz + pw[1] * 0.4 + pw[0] * psl, "wall_chains", faceIn(psol[0])]);
+            else if (pk < 0.82) treasBits.push([cx + pw[0] * 0.2 - pw[1] * psl * 0.5, cz + pw[1] * 0.2 + pw[0] * psl * 0.5, "straw_pallet", faceIn(psol[0]) + Math.PI / 2 + (hash(x, y, 96) - 0.5) * 0.3]);
+            else treasBits.push([cx + pw[0] * 0.3 - pw[1] * psl, cz + pw[1] * 0.3 + pw[0] * psl, "bucket", rot]);
+            if (psol.length >= 2 && hash(x, y, 81) < 0.5) pp("keys", cx + DIRS[psol[1]][0] * 0.4, 0.55, cz + DIRS[psol[1]][1] * 0.4, 0.2, faceIn(psol[1]));
+            break;
+          }
+          var ph = hash(x, y, 97) * (pb.walled ? 1 : 0.85), pox = (hash(x, y, 98) - 0.5) * 0.34, poz = (hash(x, y, 99) - 0.5) * 0.34;
+          pe0.forEach(function (d) { pox -= DIRS[d][0] * 0.12; poz -= DIRS[d][1] * 0.12; }); /* in from the edge */
+          if (ph < 0.24) prisonBits.push([cx + pox, cz + poz, rot]);
+          else if (ph < 0.36) { if ((x + y) % 2 === 0) treasBits.push([cx + pox, cz + poz, "chain_post", rot]); } /* never two side by side */
+          else if (ph < 0.45) treasBits.push([cx + pox, cz + poz, "bones", rot]);
+          else if (ph < 0.52) treasBits.push([cx + pox * 0.6, cz + poz * 0.6, "straw_pallet", rot]);
+          else if (ph < 0.57) treasBits.push([cx + pox, cz + poz, "bucket", rot]);
+          else if (ph < 0.61 && (x + y) % 2 === 0) treasBits.push([cx + pox * 0.5, cz + poz * 0.5, "stocks", rot]);
+          break; /* the rest stays bare, room for the prisoners */
+        }
+        pe0.forEach(function (dd) { prisonFence.push([cx + DIRS[dd][0] * 0.46, cz + DIRS[dd][1] * 0.46, DIRS[dd][1] !== 0]); });
         if ((x + y) % 2 === 0) prisonBits.push([cx, cz, rot]);
         var pe = edgeDirs(n); if (pe.length >= 2 && hash(x, y, 81) < 0.5) pp("keys", cx + DIRS[pe[0]][0] * 0.4, 0.55, cz + DIRS[pe[0]][1] * 0.4, 0.2, faceIn(pe[0]));
         /* no rubble piles: the owner found them reading as black blobs on the dark floor */
