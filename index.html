@@ -428,10 +428,16 @@ button.choice:hover { border-color: var(--ember); box-shadow: var(--carve), inse
 .mm-panel .menu-list { margin: 0; max-width: none; }
 @media (min-aspect-ratio: 1/1) { #menuSheet.mainmenu { margin: 0 auto 0 4vw; } }
 @media (max-height: 520px) and (orientation: landscape) {
-  #menuSheet.mainmenu { max-width: 560px; gap: 6px; } .mm-top .menu-title { font-size: 48px; } .mm-top .menu-sub { display: none; }
-  .mm-panel { padding: 10px; } .mm-panel .menu-list { flex-direction: row; } .mm-panel .mbtn { flex: 1; min-height: 46px; justify-content: center; } .mm-panel .mbtn small { display: none; }
-  #menuSheet .mm-grid { grid-template-columns: repeat(6, 1fr); margin-top: 8px; } #menuSheet .mtile { min-height: 54px; font-size: 12px; } .mm-panel .menu-foot { margin-top: 6px !important; }
+  /* phone on its side: a slim column on the left, the dungeon on the right */
+  #menuOv.live { padding: 8px max(12px, env(safe-area-inset-left, 0px)); }
+  #menuSheet.mainmenu { max-width: 330px; margin: 0 auto 0 1vw; gap: 4px; justify-content: center; }
+  .mm-top { padding-top: 0; } .mm-top .menu-title { font-size: 38px; } .mm-top .menu-sub { display: none; }
+  .mm-panel { margin-top: 0; padding: 9px; } .mm-panel .menu-list { gap: 6px; }
+  .mm-panel .mbtn { min-height: 38px; font-size: 16px; padding: 5px 12px; } .mm-panel .mbtn small { font-size: 12px; }
+  #menuSheet .mm-grid { gap: 6px; margin-top: 6px; } #menuSheet .mtile { min-height: 43px; font-size: 12px; gap: 3px; padding: 3px 2px; } #menuSheet .mtile svg { width: 19px; height: 19px; }
+  .mm-panel .menu-foot { display: none; }
 }
+
 .mm-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
 .mtile { min-height: 66px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 8px 4px; border-radius: 8px; border: 1px solid var(--rim); background: var(--slab-dk); box-shadow: var(--carve), 0 0 0 1px #070505; color: var(--fg); font: 600 14px/1.1 var(--font-ui); cursor: pointer; }
 .mtile svg { width: 24px; height: 24px; color: var(--ember); filter: drop-shadow(0 0 4px rgba(255, 122, 47, .45)); }
@@ -8393,7 +8399,8 @@ function frame(now) {
   if (mode === "none") {
     cam.yawT += rdt * 0.06;
     /* the menu's dungeon: circle its middle, held in the top half of a phone screen above the menu panel */
-    if (ATTRACT) { var ad = vh > vw ? 6 : 0; cam.tx = ATTRACT.x + Math.sin(cam.yaw) * ad; cam.tz = ATTRACT.z + Math.cos(cam.yaw) * ad; }
+    /* portrait: the panel is at the bottom, so pull the target towards the camera; landscape: the panel is on the left, so slide it left and the dungeon shows on the right */
+    if (ATTRACT) { var ad = vh > vw ? 6 : 0, as = vh > vw ? 0 : 6; cam.tx = ATTRACT.x + Math.sin(cam.yaw) * ad - Math.cos(cam.yaw) * as; cam.tz = ATTRACT.z + Math.cos(cam.yaw) * ad + Math.sin(cam.yaw) * as; }
   }
   updateTension(rdt);
   var hudVis = mode === "none" ? "hidden" : ""; if (hudEl.style.visibility !== hudVis) hudEl.style.visibility = hudVis;
