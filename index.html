@@ -7329,7 +7329,7 @@ function buildComposer() {
     if (renderer.capabilities.isWebGL2 && THREE.WebGLMultisampleRenderTarget) { rt = new THREE.WebGLMultisampleRenderTarget(vw, vh, { format: THREE.RGBAFormat }); rt.samples = 4; }
     var c = new THREE.EffectComposer(renderer, rt);
     c.addPass(new THREE.RenderPass(scene, camera));
-    GFX.bloom = new THREE.UnrealBloomPass(new THREE.Vector2(vw, vh), 0.55, 0.45, 0.8);
+    GFX.bloom = new THREE.UnrealBloomPass(new THREE.Vector2(vw, vh), 0.5, 0.45, 0.9); /* threshold 0.9: pale floors (the hero fortress, the Temple) sit near 0.8 and glowed */
     c.addPass(GFX.bloom);
     GFX.composer = c; resize();
   });
@@ -7370,8 +7370,13 @@ function gfxRender(dt) {
     if (sc.right !== r) { sc.left = sc.bottom = -r; sc.right = sc.top = r; sc.updateProjectionMatrix(); }
   }
   GFX.scanT -= dt; if (GFX.scanT <= 0) { GFX.scanT = 1; gfxScan(); }
-  if (GFX.ultra && GFX.composer) GFX.composer.render(); else renderer.render(scene, camera);
+  if (GFX.ultra) { /* per-pixel lighting puts a light's full strength on the floor right under it (High only lights tile corners), so pale floors burned to white: draw each light weaker */
+    ULTRA_LIGHTS.forEach(function (q) { q[0].userData.i0 = q[0].intensity; q[0].intensity *= q[1]; });
+    if (GFX.composer) GFX.composer.render(); else renderer.render(scene, camera);
+    ULTRA_LIGHTS.forEach(function (q) { q[0].intensity = q[0].userData.i0; });
+  } else renderer.render(scene, camera);
 }
+var ULTRA_LIGHTS = [[altarLight, 0.3], [gateLight, 0.55], [heartLight, 0.7], [portalLight, 0.7]].concat(torchPool.map(function (l) { return [l, 0.8]; }), centerLights.map(function (l) { return [l, 0.7]; }));
 function rand() { return Math.floor(Math.random() * 2147483647); }
 function hasSave() { try { return !!localStorage.getItem(SAVE_KEY); } catch (e) { return false; } }
 function saveRun() { writeJSON(RUN_KEY, run); }
