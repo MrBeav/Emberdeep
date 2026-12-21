@@ -1991,6 +1991,11 @@ var PROP_FILES = { coinL: "coin_stack_large", coinM: "coin_stack_medium", coinS:
   candle: "candle_lit", crates: "crates_stacked", barrel: "barrel_small", rack: "sword_shield", barrier: "barrier_column", torch: "torch_mounted", keg: "keg",
   chestG: "chest_gold", trunk: "trunk_large_A", barrelL: "barrel_large", boxes: "box_stacked", candle3: "candle_triple", chair: "chair", tableS: "table_small", tableL: "table_long",
   stool: "stool", keys: "keyring_hanging", pillarD: "pillar_decorated", bannerY: "banner_thin_yellow", rubble: "rubble_large", shelfC: "shelf_small_candles", bottle: "bottle_A_green" };
+/* Textured props made in Blender (tools/blender/ember_props.py): Poly Haven CC0 wood, iron and gold baked onto light meshes,
+   one 512 JPEG each, sized like the KayKit models they stand in for. If one fails to load, the KayKit file above is used. */
+var EMBER_PROPS = { chestG: "ember_chest_open", trunk: "ember_chest", coinL: "ember_gold_l", coinM: "ember_gold_m", coinS: "ember_gold_s",
+  barrelL: "ember_barrel", boxes: "ember_boxes", crates: "ember_crates" };
+var EMBER_LIT = 1.2; /* colour boost so the realistic textures hold up under the dungeon's dim light */
 /* Great and Grand room centerpieces modelled in Sculta: the scripts are tools/sculta/*.sculta, exported to assets/models/sculta/cp_*.glb.
    Named groups in each model animate: spin and spinr turn about y, spinz about z, bob floats, flick and flick2 flicker. Anything under a
    "grand" node only shows in Grand rooms. CP_LIGHT is each room's light: [colour, Great power, Grand power, height]. Until a file
@@ -2087,10 +2092,19 @@ function loadModels() {
   try { loader = new THREE.GLTFLoader(); } catch (e) { return; }
   Object.keys(PROP_FILES).forEach(function (k) {
     MODELS.total++;
-    loader.load(MODEL_BASE + "props/" + PROP_FILES[k] + ".glb", function (g) {
+    var ember = !!EMBER_PROPS[k];
+    function got(g) {
       try {
         var mesh = null; g.scene.updateMatrixWorld(true);
         g.scene.traverse(function (o) { if (o.isMesh && !mesh) mesh = o; });
+        if (mesh && ember) { /* read the baked texture as authored colours, like the other models (no sRGB decode) */
+          var em = mesh.material, map = em.map || null;
+          if (map) { map.encoding = THREE.LinearEncoding; map.needsUpdate = true; }
+          var gld = k.indexOf("coin") === 0; /* gold heaps glow a little, like the coin stacks they replace */
+          mesh.material = new THREE.MeshLambertMaterial({ map: map, emissiveMap: gld ? map : null, emissive: gld ? 0x5a4020 : 0x000000 });
+          mesh.material.color.setScalar(EMBER_LIT);
+          if (em.dispose) em.dispose();
+        }
         if (mesh) {
           var geo = mesh.geometry.clone(); geo.applyMatrix4(mesh.matrixWorld); geo.computeBoundingBox();
           var bb = geo.boundingBox; geo.translate(-(bb.min.x + bb.max.x) / 2, -bb.min.y, k === "torch" ? 0 : -(bb.min.z + bb.max.z) / 2);
@@ -2102,7 +2116,10 @@ function loadModels() {
         }
       } catch (e) {}
       MODELS.loaded++;
-    }, undefined, function () { MODELS.loaded++; });
+    }
+    function kaykit() { ember = false; loader.load(MODEL_BASE + "props/" + PROP_FILES[k] + ".glb", got, undefined, function () { MODELS.loaded++; }); }
+    if (ember) loader.load(MODEL_BASE + "props/" + EMBER_PROPS[k] + ".glb", got, undefined, function () { console.warn("model " + EMBER_PROPS[k] + " failed, using KayKit"); kaykit(); });
+    else kaykit();
   });
   loadCenterpieceModels(loader);
   loadScModels(loader);
