@@ -8681,7 +8681,7 @@ function simStepVS(dt) {
    Main loop
    ========================================================= */
 var last = 0, hudT = 0, mmT = 0, saveT = 0, firstFrame = true;
-var hudEl = $("hud");
+var hudEl = $("hud"), pcBarEl = $("pcBar");
 function frame(now) {
   var rdt = Math.min(0.1, (now - last) / 1000 || 0); last = now;
   handleKeys(rdt);
@@ -8693,6 +8693,7 @@ function frame(now) {
   }
   updateTension(rdt);
   var hudVis = mode === "none" ? "hidden" : ""; if (hudEl.style.visibility !== hudVis) hudEl.style.visibility = hudVis;
+  if (pcBarEl.style.visibility !== hudVis) pcBarEl.style.visibility = hudVis; /* the PC command bar sits outside #hud, so hide it with the menu too */
   updateCamera(rdt);
   if (NET.role === "guest") netGuestFrame(rdt);
   else if (!paused && !gameOver && (NET.role === "host" || !overlayOpen() || (mode === "none" && !(VW && VW.open)))) { /* the main menu's dungeon lives behind it */ /* a co-op host's menus don't stop the game for the guest */
