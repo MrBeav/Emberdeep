@@ -1774,6 +1774,19 @@ var fortTex = (function () {
   var t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
 })();
 var fortMat = addWarp(new THREE.MeshLambertMaterial({ map: fortTex }));
+/* Claimed and fortified walls: castle stone from the Emberdeep kit (Poly Haven CC0 castle_wall_slates, baked to one 512 JPEG
+   with relief shading from its height map). Mapped in world space so courses run on across faces; the canvas bricks stay
+   until it loads, or if it fails. */
+var WALL_STONE = { url: "assets/textures/wall_stone.jpg", rep: 0.55 };
+(function () {
+  try {
+    new THREE.TextureLoader().load(WALL_STONE.url, function (t) {
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      try { t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy()); } catch (e) {}
+      fortMat.map = t; fortMat.userData.wuv = WALL_STONE.rep; fortMat.needsUpdate = true;
+    });
+  } catch (e) {}
+})();
 var bedMat = new THREE.MeshLambertMaterial({ map: bedTex });
 var floorMat = new THREE.MeshLambertMaterial({ map: floorTex });
 var emberMat = new THREE.MeshBasicMaterial({ map: emberTex, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false });
@@ -1818,11 +1831,13 @@ function wallWarp(x, y, z) {
 }
 var WARP_GLSL = "vec2 wallWarp(vec3 p){ float yy = p.y * 2.3; return vec2(sin(p.z*3.1+yy)*0.5 + sin(p.z*7.3+p.x*1.7+yy*1.3)*0.3 + sin(p.z*1.3-p.x*0.7)*0.4, sin(p.x*2.9+yy*0.8)*0.5 + sin(p.x*6.7-p.z*1.9+yy)*0.3 + sin(p.x*1.1+p.z*0.9)*0.4) * " + WARP_AMP.toFixed(3) + "; }\n";
 function addWarp(mat, slab) {
-  mat.customProgramCacheKey = function () { return (slab ? "slab-" : "warp-") + mat.type; };
+  mat.customProgramCacheKey = function () { return (slab ? "slab-" : mat.userData.wuv ? "warpw-" : "warp-") + mat.type; };
   mat.onBeforeCompile = function (sh) {
     sh.vertexShader = WARP_GLSL + (slab ? "varying vec3 vWp;\n" : "") + sh.vertexShader.replace("#include <project_vertex>",
       "vec4 wpos = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nwpos = instanceMatrix * wpos;\n#endif\nwpos = modelMatrix * wpos; wpos.xz += wallWarp(wpos.xyz);\n" +
       (slab ? "vWp = wpos.xyz;\n#ifdef USE_UV\nvUv = abs(normal.y) > 0.5 ? wpos.xz * 0.3 : vec2(wpos.x + wpos.z, wpos.y * 1.3) * 0.3;\n#endif\n" : "") +
+      /* world-space UVs (userData.wuv = repeats per tile), so a texture runs on seamlessly from one wall face to the next */
+      (!slab && mat.userData.wuv ? "#ifdef USE_UV\nvUv = abs(normal.y) > 0.5 ? wpos.xz * " + mat.userData.wuv.toFixed(3) + " : vec2(wpos.x + wpos.z, wpos.y) * " + mat.userData.wuv.toFixed(3) + ";\n#endif\n" : "") +
       "vec4 mvPosition = viewMatrix * wpos;\ngl_Position = projectionMatrix * mvPosition;");
     if (slab) sh.uniforms.fogT = { value: fogTex };
     if (slab) sh.fragmentShader = "varying vec3 vWp;\nuniform sampler2D fogT;\n" + sh.fragmentShader.replace("#include <map_fragment>",
@@ -8820,7 +8835,7 @@ window.__ed = { handDbg: function () { var ud = VW.obj.userData, out = []; [0, 1
   setRaid: function (t) { raidT = t; },
   ents: function () { return ents; },
   info: function (e, n) { if (e || n >= 0) openInfo(e || null, e ? -1 : n); return { open: !infoEl.hidden, e: INFO.e && INFO.e.type, n: INFO.n, follow: INFO.follow && INFO.follow.type, drag: drag && drag.kind, tool: tool }; },
-  heart: function () { return heart; },
+  heart: function () { return heart; }, fortAll: function () { var c = 0; for (var n = 0; n < N; n++) { if (tiles[n] !== T_ROCK && tiles[n] !== T_GOLD) continue; var x = n % W, y = (n / W) | 0; if (DIRS.some(function (d) { var m = (y + d[1]) * W + x + d[0]; return inb(x + d[0], y + d[1]) && tiles[m] === T_FLOOR; })) { fort[n] = 1; c++; } } wallDirty = true; return c; },
   win: function () { endGame(true); }, lose: function () { heart.hp = 0; }, mode: function () { return { mode: mode, run: run, cfg: cfg, meta: meta, screen: screenName }; }, acts: ACTS,
   pick: pickTile, project: project, setTool: setTool, focus: function (x, z, d) { focusOn(x, z); cam.dist = cam.distT = d || 12; }, unlockAll: function () { RESEARCH.forEach(function (r) { unlocked[r.id] = 1; }); researchIdx = RESEARCH.length; buildStrip(); }
 };
